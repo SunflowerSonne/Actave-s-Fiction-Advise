@@ -1,20 +1,17 @@
 /**
  * ============================================================================
- * Actave's Fiction Advise — Story Director, Epistemic Firewall & Scene Trackers
+ * Actave's Fiction Advise — Backstage Playwright, Epistemic Firewall & Scene Ledger
  * Single-file self-contained SillyTavern UI Extension (Zero-Subfolder Edition)
  * ============================================================================
  */
 
-
-/* ================= src/constants.js ================= */
-/**
- * Actave's Fiction Advise — Constants & Default Configurations
- */
+/* ================= Constants & Default Configuration ================= */
 
 const MODULE_NAME = 'actaves_fiction_advise';
 const EXTENSION_PROMPT_KEY = 'actaves_fiction_advise_prompt';
 const METADATA_KEY = 'actaves_fiction_advise_state_v1';
 const MACRO_NAME = 'actave_advise';
+const DEFAULT_OUTLET_NAME = 'ActaveAdvise';
 
 const MAX_SNAPSHOTS = 30;
 
@@ -36,7 +33,7 @@ const SOURCE_TO_SECRET_KEY = Object.freeze({
 });
 
 const SUPPORTED_SAVED_SOURCES = Object.freeze([
-    { value: 'custom', label: 'Custom (OpenAI-compatible URL)', needsUrl: true },
+    { value: 'custom', label: 'Custom (OpenAI-compatible /v1 URL)', needsUrl: true },
     { value: 'openrouter', label: 'OpenRouter', needsUrl: false },
     { value: 'claude', label: 'Anthropic Claude', needsUrl: false },
     { value: 'makersuite', label: 'Google AI Studio (Gemini)', needsUrl: false },
@@ -48,28 +45,12 @@ const SUPPORTED_SAVED_SOURCES = Object.freeze([
     { value: 'zai', label: 'Z.AI (GLM)', needsUrl: false },
 ]);
 
-const THREAD_PHASES = Object.freeze({
+const ARC_PHASES = Object.freeze({
     DORMANT: 'dormant',
     SEED: 'seed',
     PRESSURE: 'pressure',
     READY: 'ready',
     RESOLVED: 'resolved',
-});
-
-const THREAD_PHASE_LABELS = Object.freeze({
-    dormant: 'Спящая',
-    seed: 'Посев',
-    pressure: 'Нагнетание',
-    ready: 'Созрела',
-    resolved: 'Завершена',
-});
-
-const MOMENTUM_LABELS = Object.freeze({
-    continuous: 'Сцена длится',
-    scene_shift: 'Смена сцены',
-    timeskip: 'Скачок времени',
-    climax: 'Кульминация',
-    stagnation: 'Затишье',
 });
 
 const PACING_LABELS = Object.freeze({
@@ -109,6 +90,7 @@ const DEFAULT_WORKER_SETTINGS = Object.freeze({
 
 const DEFAULT_SETTINGS = Object.freeze({
     enabled: true,
+    uiLanguage: 'en', // 'en' (default) | 'ru'
     windowOpen: true,
     windowPos: null,
     pillPos: null,
@@ -118,8 +100,9 @@ const DEFAULT_SETTINGS = Object.freeze({
     autoGenerateHooks: true,
     maxActiveThreads: 4,
     defaultRequiredSeeds: 2,
-    stateLanguage: 'ru', // 'ru' | 'en' | 'match'
+    stateLanguage: 'en', // 'en' (default) | 'ru' | 'match'
     injectionMode: 'auto', // 'auto' | 'extension_prompt' | 'macro_only'
+    outletName: DEFAULT_OUTLET_NAME,
     injectionPosition: 1, // 1 = IN_CHAT, 0 = IN_PROMPT, 2 = BEFORE_PROMPT
     injectionDepth: 2,
     injectionRole: 0, // 0 = SYSTEM
@@ -129,6 +112,659 @@ const DEFAULT_SETTINGS = Object.freeze({
     workers: DEFAULT_WORKER_SETTINGS,
     savedConnections: [],
 });
+
+/* ================= Bilingual Localization & Actave's Register ================= */
+
+const I18N = Object.freeze({
+    en: {
+        brandTitle: "Actave's Fiction Advise",
+        brandShort: "Actave's Advise",
+        dragHint: 'Drag by header to reposition this window',
+        closeHint: 'Collapse into a corner bookmark (Esc)',
+        pillHint: "Click to open Actave's Fiction Advise (draggable)",
+        wandHint: "Open or collapse Actave's Fiction Advise",
+        langToggleHint: 'Switch interface language (English / Русский)',
+
+        // Header controls
+        shieldOn: '✦ Spoiler Shield',
+        shieldOff: '✧ Co-Author',
+        shieldHint: 'Toggle Spoiler Shield (seal unripened twists behind the curtain) vs Co-Author view (inspect the entire mechanism openly)',
+        btnSyncScene: 'Sync Scene',
+        btnSyncSceneHint: 'Have Actave audit the latest exchange: update scene state, character blind spots, dynamics, and verify setup cues',
+        btnDramaturgy: 'Stage Direction',
+        btnDramaturgyHint: 'Have Actave recalibrate pacing, off-stage motion, plot arcs, and the next scene cue',
+
+        // Tabs
+        tabArcs: 'Plot Arcs',
+        tabKnowledge: 'Cast & Knowledge',
+        tabScene: 'Scene & Ledger',
+        tabDesk: "Playwright's Desk",
+        tabSettings: 'API & Settings',
+
+        // Statuses & Phases
+        statusReady: 'Idle',
+        statusErrorPrefix: 'Fault',
+        statusBusyPulse: '✦ Auditing the scene ledger…',
+        statusBusyDirector: '✦ Calibrating dramaturgy: {reason}…',
+        statusBusyDirectorManual: '✦ Reviewing dramatic structure…',
+        statusBusyDecompose: '✦ Structuring the premise into stages…',
+        statusBusyBlind: '✦ Sealing a hidden plot arc behind the curtain…',
+        statusBusyBrainstorm: '✦ Drafting three dramatic proposals…',
+        statusUpdateFailed: 'Update failed',
+        statusBusyToast: "Actave is already mid-inspection. Wait a moment.",
+        sceneWord: 'Scene',
+
+        phase_dormant: 'Dormant',
+        phase_seed: 'Setup',
+        phase_pressure: 'Escalation',
+        phase_ready: 'Primed',
+        phase_resolved: 'Resolved',
+
+        momentum_continuous: 'Scene holds',
+        momentum_scene_shift: 'Scene transition',
+        momentum_timeskip: 'Time jump',
+        momentum_climax: 'Climax',
+        momentum_stagnation: 'Stalling',
+
+        reasonManualDirector: 'Manual stage direction request',
+        reasonSceneShift: 'Scene transition (entering Scene #{num})',
+        reasonTimeskip: 'In-world time jump (Scene #{num})',
+        reasonStagnation: 'Scene momentum has stalled — calibrating an impulse',
+        reasonBootstrap: 'Initial dramatic assessment of the story',
+
+        // Tab 1: Plot Arcs & Active Cue
+        briefHeader: "Actave's Cue · {mode}",
+        briefMode_breathe: 'Room to Breathe',
+        briefMode_seed: 'Subtle Setup',
+        briefMode_pressure: 'Rising Pressure',
+        briefMode_payoff: 'Payoff Unlocked',
+        briefMode_nudge: 'Measured Impulse',
+        cyclePacingHint: 'Click to cycle or pin Pacing Mode (Auto / Drift / Arc / Aftermath)',
+        forceBreatheBtn: 'hold cue',
+        forceBreatheHint: 'Clear the active plot cue and let the current scene breathe uninterrupted',
+        briefMaskedText: 'A backstage cue is in place. Only an innocent surface detail is passed to the prose — the payoff stays sealed until earned.',
+        briefDefaultBreathe: 'No external complications are forced this beat. Let the scene inhabit its own silence and weight; not every pause requires an explosion.',
+        labelOpportunityWindow: 'Opportunity Window',
+        labelSubtleCue: 'Active Setup Cue',
+        labelPayoffTrigger: 'Payoff Condition',
+        confirmedSetupsSummary: 'Confirmed setups across scenes ({count})',
+        starsTitle: 'Confirmed setups across scenes: {done} of {req}',
+
+        sectionArcsTitle: "✦ Plot Arcs & Chekhov's Mechanisms",
+        btnNewArc: '+ new arc',
+        btnHiddenAiArc: '+ hidden AI arc',
+        btnHiddenAiArcHint: 'Let Actave engineer one spoiler-shielded plot arc behind the curtain',
+        emptyArcs: "No active plot arcs on the ledger. Draft one yourself, step over to the Playwright's Desk, or run Stage Direction — a story left entirely to chance tends to settle into lukewarm habits.",
+        resolvedArcsSummary: '✦ Concluded Arcs ({count}) ── .✦',
+        unnamedArc: 'Untitled Arc',
+        maskedArcFallback: 'Sealed Mechanism {roman}',
+        maskedArcBody: 'Payoff withheld behind the Spoiler Shield while groundwork accumulates across scenes. Premature spectacle is for amateurs.',
+
+        actEdit: 'edit',
+        actPause: 'pause',
+        actResume: 'resume',
+        actMarkSetup: '+ setup',
+        actMarkSetupHint: 'Manually record a setup cue for the current scene',
+        actUnlockPayoff: 'unlock payoff',
+        actUnlockPayoffHint: 'Immediately prime this arc and hand its payoff to the prose',
+        actResolve: 'resolve',
+        actReopen: 'reopen',
+        actDelete: 'delete',
+
+        // Tab 2: Cast & Knowledge
+        sectionFirewallTitle: '✦ Epistemic Firewall (Character Knowledge & Blind Spots)',
+        btnAddCharacter: '+ character',
+        emptyKnowledge: 'No character knowledge entries recorded yet. Click "Sync Scene" above or continue the story — characters cannot misbehave with facts we have not catalogued.',
+        badgeInScene: 'on stage',
+        badgeOffScene: 'off stage',
+        labelKnows: 'Knows',
+        labelBlindTo: 'Blind to',
+        labelFalseBelief: 'Misbelief',
+        labelAgenda: 'Motive',
+        maskedCount: 'sealed behind Spoiler Shield ({count})',
+        maskedSingle: 'sealed behind Spoiler Shield',
+
+        sectionWebTitle: '✦ Character Dynamics (Web of Relations)',
+        btnAddRelation: '+ relation',
+        recentShiftsPrefix: 'Recent shifts:',
+        emptyWeb: 'Interpersonal dynamics will populate after the first Scene Sync.',
+
+        // Tab 3: Scene & Ledger
+        sceneCardTitle: '✦ Current Scene State · {roman} ── .✦',
+        btnNextScene: '+ next scene',
+        btnNextSceneHint: 'Manually mark a transition to a new scene',
+        fieldDateTime: 'Date / Time',
+        phDateTime: 'Late autumn evening, steady rain…',
+        fieldLocation: 'Location',
+        phLocation: 'Upstairs study, behind closed shutters…',
+        fieldAtmosphere: 'Atmosphere',
+        phAtmosphere: 'Low lamplight, guarded courtesy…',
+        fieldGenreFocus: 'Dramatic Frame',
+        fieldPresentCast: 'Present on Stage',
+
+        sectionOffStage: '✦ Off-Stage Motion (Max 2)',
+        emptyOffStage: 'No off-stage movement recorded at the moment.',
+        offStageMaskedTag: 'Off-Stage',
+        offStageMaskedBody: 'Factions and absent figures continue moving out of sight (sealed behind Spoiler Shield).',
+
+        sectionEvidence: '✦ Established Evidence & Open Questions',
+        btnAddFact: '+ evidence',
+        btnAddQuestion: '+ question',
+        emptyEvidence: 'Material evidence and unanswered dramatic questions will accumulate here.',
+        labelFact: 'Evidence',
+        labelQuestion: 'Open Question',
+
+        sectionLedgerTools: '✦ Ledger Utilities & Migration ── .✦',
+        btnImportLegacy: 'import legacy chat trackers',
+        btnPreviewPrompt: 'inspect outgoing prompt',
+        btnExportJson: 'export json',
+        btnImportJson: 'import json',
+        btnResetChat: 'wipe chat ledger',
+
+        // Tab 4: Playwright's Desk
+        deskCardTitle: "✦ Playwright's Desk · Arc Engineering ── .✦",
+        deskIntro: 'State a raw premise — however bleak, eccentric, or morally inconvenient. Actave does not flinch and does not rush a mechanism: she will isolate the eventual payoff (kept hidden from the prose model until primed) and draft the first understated setup cue.',
+        phDeskIdea: 'Example: The music box on the mantelpiece has a false compartment; Adrian already suspects the letter inside was never meant for him, or leave optional steering notes for pitches…',
+        fieldSetupScenes: 'Setup scenes before payoff',
+        btnDraftArc: '✦ Draft Plot Arc',
+        btnSurpriseArc: '✦ Draft & Surprise Me',
+        btnSurpriseArcHint: 'Actave elaborates the hidden twist from your premise and seals it under Spoiler Shield',
+        btnThreePitches: '3 Arc Pitches',
+        btnBlindTwist: 'Plant Hidden Twist',
+        proposalsTitle: '✦ Drafted Proposals on the Desk',
+        btnClearProposals: 'dismiss',
+        scenesCountSuffix: '{count} scenes',
+        labelFirstSetup: 'Opening Setup',
+        btnAcceptProposal: '✦ place into ledger',
+
+        // Tab 5: API & Settings
+        prefsCardTitle: '✦ Automation, Language & Prompt Injection ── .✦',
+        chkAutoPulse: 'Auto-sync scene after AI replies',
+        chkAutoDirector: 'Auto-direct on scene transitions',
+        chkAutoHooks: 'Allow Actave to introduce hidden arcs',
+        chkSyncVar: 'Sync {{getvar::narrative_shape}} variable',
+        fieldUiLang: 'Interface Language',
+        fieldStateLang: 'Ledger & Notes Language',
+        langOptEn: 'English',
+        langOptRu: 'Русский',
+        langOptMatch: 'Match chat prose',
+        fieldInjectionMode: 'Prompt Placement Mode',
+        injOptAuto: 'Auto ({{actave_advise}} / {{outlet}} or Depth)',
+        injOptDepth: 'Always inject at In-Chat Depth',
+        injOptMacro: 'Macro / Outlet only ({{actave_advise}} or {{outlet}})',
+        fieldOutletName: 'Outlet Key ({{outlet::Key}})',
+        outletHelp: 'Works natively with {{actave_advise}} AND {{outlet::{outlet}}} in Prompt Manager (and inside World Info Outlet entries without duplicating).',
+        fieldDefaultSetups: 'Default setup scenes',
+        fieldInChatDepth: 'Fallback In-Chat Depth',
+
+        sectionApiRouting: '✦ Per-Role API Routing',
+        chkWorkerEnabled: 'enabled',
+        workerPulseTitle: 'Witness · Scene Sync',
+        workerPulseDesc: 'Audits each reply with clinical precision: updates location, blind spots, dynamics, and verifies whether a setup cue landed.',
+        workerDirectorTitle: 'Playwright · Stage Direction',
+        workerDirectorDesc: 'Wakes only on scene shifts, timeskips, or stalling. Governs pacing, off-stage motion, and spoiler-blind cues.',
+        workerWorkshopTitle: "Playwright's Desk · Arc Drafting",
+        workerWorkshopDesc: 'On-demand dramatic engineering: structures user premises and proposes fresh plot arcs.',
+        fieldConnSource: 'Connection Source',
+        connModeActive: 'Current active chat API',
+        connModeProfile: 'SillyTavern Connection Profile',
+        connModeSaved: 'Saved Extension API Connection',
+        fieldStProfile: 'SillyTavern Profile',
+        phSelectProfile: '— Select Connection Profile —',
+        fieldSavedConn: 'Saved API Preset',
+        phSelectSaved: '— Select Saved Connection —',
+
+        sectionSavedApis: '✦ Dedicated API Connections (Server secrets.json)',
+        btnNewConn: '+ add api',
+        emptySavedApis: "Save a dedicated fast or secondary endpoint (OpenRouter, Custom /v1, DeepSeek, Gemini, Claude) specifically for backstage tracking. Raw keys stay exclusively in SillyTavern's server secrets.json.",
+        keySavedBadge: 'key stored',
+        noKeyBadge: 'no key',
+        modelUnset: 'model unset',
+        btnTestConn: 'test ping',
+
+        connEditTitle: 'Edit API Connection',
+        connNewTitle: 'New API Connection',
+        fieldConnName: 'Label',
+        fieldProvider: 'Provider',
+        fieldBaseUrl: 'Base URL (OpenAI-compatible /v1)',
+        fieldApiKey: 'API Key',
+        fieldApiKeySavedHint: '(already stored — leave blank to keep current)',
+        fieldModelId: 'Model ID',
+        btnFetchModels: 'fetch model list',
+        btnCancel: 'Cancel',
+        btnSave: 'Save',
+        btnClose: 'Close',
+        btnDelete: 'Delete',
+        btnImport: 'Import',
+        btnWipe: 'Wipe',
+        btnSaveConn: 'Save Connection',
+
+        // ST Extensions Settings Panel
+        extEnableCheckbox: "Enable Actave's Fiction Advise (floating window, epistemic firewall & dramaturgy)",
+        extOpenWinBtn: '✦ Open Window',
+        extResetPosBtn: 'Reset Window Position',
+        extPanelNote: "Plot arcs, Spoiler Shield, character blind spots, API routing, and {{actave_advise}} / {{outlet::{outlet}}} controls live directly inside the floating window.",
+
+        // Modals & Toasts
+        modalEditArc: 'Edit Plot Arc',
+        modalNewArc: 'New Plot Arc',
+        fieldArcTitle: 'Arc Title',
+        phArcTitle: 'False Compartment in the Music Box',
+        fieldSecretPayoff: 'Hidden Payoff (withheld from prose model until primed)',
+        phSecretPayoff: 'What actually comes to light when the mechanism fires…',
+        fieldCurrentCue: 'Current Spoiler-Free Setup Cue for Prose',
+        phCurrentCue: 'A faint rattle beneath the velvet lining when the box is tilted…',
+        fieldOppWindowShort: 'Cue Opportunity Window',
+        phOppWindowShort: 'When someone handles or dusts the mantelpiece',
+        fieldPayoffWindowShort: 'Final Payoff Condition',
+        phPayoffWindowShort: 'When the lock is forced open or confronted directly',
+        fieldPhase: 'Stage',
+        fieldRequiredSetups: 'Required setup scenes before payoff',
+        chkMakeActiveBrief: 'Queue this setup cue as the active directive for the next reply',
+
+        modalMarkSetupTitle: 'Record Confirmed Setup',
+        fieldMarkSetupPrompt: 'Which subtle detail landed on stage in Scene {roman}?',
+        defaultManualSetup: 'Setup recorded manually',
+
+        toastPayoffUnlocked: 'Payoff for "{title}" is now primed for the upcoming scene.',
+        modalDeleteArcTitle: 'Remove Plot Arc',
+        modalDeleteArcBody: 'Remove this plot arc from the current chat ledger?',
+        toastBlindPlanted: 'A hidden plot arc has been set in motion behind the Spoiler Shield.',
+
+        modalEditChar: 'Knowledge & Blind Spots · {name}',
+        modalNewChar: 'Add Character to Epistemic Firewall',
+        fieldCharName: 'Character Name',
+        fieldCharKnows: 'Knows (separate items with semicolons ;)',
+        fieldCharBlind: 'Blind Spot — Does NOT know and cannot intuit (;)',
+        fieldCharFalse: 'Active Misbeliefs (;)',
+        fieldCharMotive: 'Private Motive / Unspoken Agenda',
+
+        modalEditRel: 'Edit Character Dynamic',
+        modalNewRel: 'New Character Dynamic',
+        fieldRelFrom: 'From',
+        fieldRelTo: 'Toward',
+        fieldRelBond: 'Role / Bond',
+        phRelBond: 'Rivals across the card table',
+        fieldRelAttitude: 'Current Attitude',
+        phRelAttitude: 'Cool amusement',
+        fieldRelTension: 'Tension / Trust',
+        phRelTension: 'Guarded respect, rising suspicion',
+
+        modalAddEvidence: 'Record Established Evidence',
+        fieldEvidenceItem: 'Object or Established Fact',
+        phEvidenceItem: 'Cracked wax seal on the dispatch',
+        fieldEvidenceMeaning: 'Dramatic Weight / Implication',
+        phEvidenceMeaning: 'The letter was read before delivery',
+
+        modalAddQuestion: 'Record Unresolved Question',
+        fieldQuestionText: 'Open Dramatic Question',
+        phQuestionText: 'Why did Adrian deliberately lose the opening hand?',
+
+        toastNoLegacyFound: 'No legacy SCENE STATE / CHRONICLE comment blocks found in this chat.',
+        toastLegacyImported: 'Legacy trackers migrated into the ledger.',
+        modalPreviewTitle: 'Outgoing Prompt Injection (<actave_fiction_advise>)',
+        previewEmpty: '(Currently empty — no scene or arc state recorded yet.)',
+        modalImportJsonTitle: 'Import Story Ledger JSON',
+        toastStateImported: 'Story ledger imported.',
+        toastInvalidJson: 'Invalid JSON: {msg}',
+        modalResetTitle: 'Wipe Chat Ledger',
+        modalResetBody: 'Clear all plot arcs, character knowledge, and scene state for this chat only?',
+
+        toastWriteIdeaFirst: 'Write at least one sentence on the desk first.',
+        toastArcDrafted: 'Plot arc "{title}" structured and placed on the ledger.',
+        toastProposalAccepted: 'Arc placed into Plot Arcs.',
+        toastModelsFound: 'Models retrieved: {count}',
+        toastModelsError: 'Failed to retrieve models: {msg}',
+        toastSpecifyModel: 'Specify a Model ID first (e.g., google/gemini-2.5-flash).',
+        toastConnSaved: 'Connection saved.',
+        toastSaveError: 'Save failed: {msg}',
+        toastTestingConn: 'Pinging {name}…',
+        toastConnOk: 'Response received: {reply}',
+        toastConnErr: 'Connection failed: {msg}',
+        modalDeleteConnTitle: 'Delete Saved API Connection',
+        modalDeleteConnBody: 'Remove this connection preset and purge its server-side secret key?',
+    },
+
+    ru: {
+        brandTitle: "Actave's Fiction Advise",
+        brandShort: "Actave's Advise",
+        dragHint: 'Потяни за шапку, чтобы переместить окно',
+        closeHint: 'Свернуть окно в аккуратную закладку (Esc)',
+        pillHint: "Нажми, чтобы раскрыть окно Actave's Fiction Advise (можно перетаскивать)",
+        wandHint: "Открыть или свернуть окно Actave's Fiction Advise",
+        langToggleHint: 'Переключить язык интерфейса (English / Русский)',
+
+        // Header controls
+        shieldOn: '✦ Защита от спойлеров',
+        shieldOff: '✧ Соавтор',
+        shieldHint: 'Переключить защиту от спойлеров (скрыть несозревшие развязки за кулисами) или режим Соавтора (полный обзор всего механизма)',
+        btnSyncScene: 'Сверить сцену',
+        btnSyncSceneHint: 'Поручить Актаве сверить последние реплики: обновить сцену, слепые зоны персонажей, отношения и проверить предпосылки',
+        btnDramaturgy: 'Драматургия',
+        btnDramaturgyHint: 'Поручить Актаве пересмотреть темп, закулисные сдвиги, сюжетные арки и ремарку для следующей сцены',
+
+        // Tabs
+        tabArcs: 'Сюжетные арки',
+        tabKnowledge: 'Персонажи и знания',
+        tabScene: 'Сцена и хроника',
+        tabDesk: 'Стол драматурга',
+        tabSettings: 'API и настройки',
+
+        // Statuses & Phases
+        statusReady: 'Готово',
+        statusErrorPrefix: 'Сбой',
+        statusBusyPulse: '✦ Актаве сверяет протокол сцены…',
+        statusBusyDirector: '✦ Выверка драматургии: {reason}…',
+        statusBusyDirectorManual: '✦ Пересмотр драматургической конструкции…',
+        statusBusyDecompose: '✦ Разбор замысла по фазам механизма…',
+        statusBusyBlind: '✦ Закладка скрытой сюжетной арки за кулисами…',
+        statusBusyBrainstorm: '✦ Подготовка трёх драматургических замыслов…',
+        statusUpdateFailed: 'Ошибка обновления',
+        statusBusyToast: 'Актаве уже занята разбором. Подожди секунду.',
+        sceneWord: 'Сцена',
+
+        phase_dormant: 'В ожидании',
+        phase_seed: 'Предпосылка',
+        phase_pressure: 'Нагнетание',
+        phase_ready: 'Готова к развязке',
+        phase_resolved: 'Завершена',
+
+        momentum_continuous: 'Сцена длится',
+        momentum_scene_shift: 'Смена сцены',
+        momentum_timeskip: 'Скачок времени',
+        momentum_climax: 'Кульминация',
+        momentum_stagnation: 'Пробуксовка',
+
+        reasonManualDirector: 'Ручной запрос режиссуры',
+        reasonSceneShift: 'Смена декораций (переход к Сцене #{num})',
+        reasonTimeskip: 'Ход времени в мире (Сцена #{num})',
+        reasonStagnation: 'Сцена начала буксовать — требуется точный импульс',
+        reasonBootstrap: 'Первичная постановка драматургии истории',
+
+        // Tab 1: Plot Arcs & Active Cue
+        briefHeader: 'Ремарка Актаве · {mode}',
+        briefMode_breathe: 'Воздух и пауза',
+        briefMode_seed: 'Тонкая предпосылка',
+        briefMode_pressure: 'Сгущение нажима',
+        briefMode_payoff: 'Развязка открыта',
+        briefMode_nudge: 'Выверенный импульс',
+        cyclePacingHint: 'Нажми, чтобы переключить или закрепить темп (Авто / Drift / Arc / Aftermath)',
+        forceBreatheBtn: 'снять ремарку',
+        forceBreatheHint: 'Убрать активную подводку и дать текущей сцене спокойно дозвучать',
+        briefMaskedText: 'Закулисная ремарка подготовлена. В промпт передана лишь невинная внешняя деталь — сама развязка останется под замком, пока история её не заслужит.',
+        briefDefaultBreathe: 'Никаких искусственных вторжений на этом шаге. Дай сцене прожить собственную тишину и вес — не каждой паузе нужен взрыв.',
+        labelOpportunityWindow: 'Окно уместности',
+        labelSubtleCue: 'Текущая предпосылка',
+        labelPayoffTrigger: 'Условие развязки',
+        confirmedSetupsSummary: 'Закреплённые предпосылки по сценам ({count})',
+        starsTitle: 'Закреплённые предпосылки по сценам: {done} из {req}',
+
+        sectionArcsTitle: '✦ Сюжетные арки и чеховские механизмы',
+        btnNewArc: '+ новая арка',
+        btnHiddenAiArc: '+ тайная арка ИИ',
+        btnHiddenAiArcHint: 'Поручить Актаве заложить одну скрытую от тебя сюжетную арку за кулисами',
+        emptyArcs: 'В хронике пока ни одной активной арки. Задай замысел вручную, открой «Стол драматурга» или нажми «Драматургия» — предоставленная самой себе история слишком охотно впадает в пресную рутину.',
+        resolvedArcsSummary: '✦ Завершённые арки ({count}) ── .✦',
+        unnamedArc: 'Арка без названия',
+        maskedArcFallback: 'Скрытый механизм {roman}',
+        maskedArcBody: 'Развязка убрана под защиту от спойлеров, пока по сценам копятся предпосылки. Преждевременный эффект — удел дилетантов.',
+
+        actEdit: 'править',
+        actPause: 'пауза',
+        actResume: 'возобновить',
+        actMarkSetup: '+ предпосылка',
+        actMarkSetupHint: 'Вручную засчитать сработавшую предпосылку в текущей сцене',
+        actUnlockPayoff: 'открыть развязку',
+        actUnlockPayoffHint: 'Немедленно перевести арку в готовность и передать развязку в промпт',
+        actResolve: 'завершить',
+        actReopen: 'вернуть в работу',
+        actDelete: 'удалить',
+
+        // Tab 2: Cast & Knowledge
+        sectionFirewallTitle: '✦ Фаервол знаний (защита от всеведения NPC)',
+        btnAddCharacter: '+ персонаж',
+        emptyKnowledge: 'Реестр знаний пока пуст. Нажми «Сверить сцену» в шапке или продолжи диалог — персонажи не должны угадывать то, чему не были свидетелями.',
+        badgeInScene: 'в сцене',
+        badgeOffScene: 'за кадром',
+        labelKnows: 'Знает',
+        labelBlindTo: 'Не знает',
+        labelFalseBelief: 'Заблуждение',
+        labelAgenda: 'Мотив',
+        maskedCount: 'скрыто защитой от спойлеров ({count})',
+        maskedSingle: 'скрыто защитой от спойлеров',
+
+        sectionWebTitle: '✦ Расстановка сил и отношений (Character Web)',
+        btnAddRelation: '+ отношение',
+        recentShiftsPrefix: 'Недавние сдвиги:',
+        emptyWeb: 'Карта отношений заполнится после первой сверки сцены.',
+
+        // Tab 3: Scene & Ledger
+        sceneCardTitle: '✦ Протокол текущей сцены · {roman} ── .✦',
+        btnNextScene: '+ новая сцена',
+        btnNextSceneHint: 'Вручную отметить переход к следующей сцене',
+        fieldDateTime: 'Дата / Время',
+        phDateTime: 'Поздний осенний вечер, монотонный дождь…',
+        fieldLocation: 'Локация',
+        phLocation: 'Кабинет на втором этаже, ставни закрыты…',
+        fieldAtmosphere: 'Атмосфера',
+        phAtmosphere: 'Тусклый свет лампы, настороженная вежливость…',
+        fieldGenreFocus: 'Драматический фокус',
+        fieldPresentCast: 'Действующие лица в кадре',
+
+        sectionOffStage: '✦ Движение за кулисами (макс. 2)',
+        emptyOffStage: 'Закулисных перемещений пока не отмечено.',
+        offStageMaskedTag: 'За кулисами',
+        offStageMaskedBody: 'Фракции и отсутствующие фигуры продолжают действовать вне поля зрения (скрыто защитой от спойлеров).',
+
+        sectionEvidence: '✦ Установленные детали и открытые вопросы',
+        btnAddFact: '+ деталь',
+        btnAddQuestion: '+ вопрос',
+        emptyEvidence: 'Значимые улики, факты и неразрешённые вопросы будут собираться здесь по ходу пьесы.',
+        labelFact: 'Деталь',
+        labelQuestion: 'Вопрос',
+
+        sectionLedgerTools: '✦ Инструменты хроники и перенос ── .✦',
+        btnImportLegacy: 'импорт старых трекеров из чата',
+        btnPreviewPrompt: 'проверить промпт',
+        btnExportJson: 'экспорт json',
+        btnImportJson: 'импорт json',
+        btnResetChat: 'очистить хронику чата',
+
+        // Tab 4: Playwright's Desk
+        deskCardTitle: '✦ Стол драматурга · Конструирование арок ── .✦',
+        deskIntro: 'Изложи сырую идею — сколь угодно мрачную, странную или неудобную. Актаве не морщится от материала и не спускает курок раньше времени: она отделит финальную развязку (скрытую от текста до срока) от первой сдержанной предпосылки.',
+        phDeskIdea: 'Например: в шкатулке на каминной полке двойное дно, и Адриан давно подозревает, что письмо внутри предназначалось не ему (или оставь ориентир для 3 замыслов)…',
+        fieldSetupScenes: 'Сцен подготовки до развязки',
+        btnDraftArc: '✦ Собрать арку',
+        btnSurpriseArc: '✦ Додумать вслепую',
+        btnSurpriseArcHint: 'Актаве сама достроит скрытый поворот по твоему намёку и спрячет его под защиту от спойлеров',
+        btnThreePitches: '3 замысла на выбор',
+        btnBlindTwist: 'Заложить тайный поворот',
+        proposalsTitle: '✦ Предложенные замыслы на столе',
+        btnClearProposals: 'убрать',
+        scenesCountSuffix: '{count} сцен',
+        labelFirstSetup: 'Первая предпосылка',
+        btnAcceptProposal: '✦ внести в хронику',
+
+        // Tab 5: API & Settings
+        prefsCardTitle: '✦ Автоматика, язык и подача в промпт ── .✦',
+        chkAutoPulse: 'Авто-сверка сцены после ответа ИИ',
+        chkAutoDirector: 'Авто-режиссура на смене сцен',
+        chkAutoHooks: 'Разрешить Актаве закладывать скрытые арки',
+        chkSyncVar: 'Синхронизировать переменную narrative_shape',
+        fieldUiLang: 'Язык интерфейса',
+        fieldStateLang: 'Язык записей хроники',
+        langOptEn: 'English',
+        langOptRu: 'Русский',
+        langOptMatch: 'Под язык чата',
+        fieldInjectionMode: 'Подача в общий промпт',
+        injOptAuto: 'Авто ({{actave_advise}} / {{outlet}} или глубина)',
+        injOptDepth: 'Всегда на глубину чата (In-Chat Depth)',
+        injOptMacro: 'Только макрос / Outlet ({{actave_advise}} или {{outlet}})',
+        fieldOutletName: 'Имя Outlet ({{outlet::Имя}})',
+        outletHelp: 'Работает напрямую и через {{actave_advise}}, и через {{outlet::{outlet}}} в Prompt Manager (а также внутри записей World Info с позицией Outlet без дублирования).',
+        fieldDefaultSetups: 'Сцен подготовки по умолчанию',
+        fieldInChatDepth: 'Резервная глубина (In-Chat Depth)',
+
+        sectionApiRouting: '✦ Маршрутизация API по задачам',
+        chkWorkerEnabled: 'включён',
+        workerPulseTitle: 'Свидетель · Сверка сцены',
+        workerPulseDesc: 'Беспристрастно фиксирует итог реплики: локацию, слепые зоны персонажей, сдвиги отношений и факт срабатывания предпосылки.',
+        workerDirectorTitle: 'Драматург · Режиссура арок',
+        workerDirectorDesc: 'Включается только на смене сцен, скачках времени или пробуксовке. Держит темп, закулисье и ремарку сцены без спойлеров.',
+        workerWorkshopTitle: 'Стол драматурга · Разработка арок',
+        workerWorkshopDesc: 'Конструирование по запросу: раскладывает твои идеи на фазы и предлагает новые сюжетные ходы.',
+        fieldConnSource: 'Источник подключения',
+        connModeActive: 'Текущее активное подключение чата',
+        connModeProfile: 'Connection Profile из SillyTavern',
+        connModeSaved: 'Сохранённое подключение расширения',
+        fieldStProfile: 'Профиль SillyTavern',
+        phSelectProfile: '— Выбери Connection Profile —',
+        fieldSavedConn: 'Сохранённый пресет API',
+        phSelectSaved: '— Выбери сохранённое подключение —',
+
+        sectionSavedApis: '✦ Отдельные сохранённые API (серверный secrets.json)',
+        btnNewConn: '+ добавить api',
+        emptySavedApis: 'Здесь можно сохранить отдельную быструю модель (OpenRouter, Custom /v1, DeepSeek, Gemini, Claude) специально для закулисной работы трекеров. Ключи хранятся исключительно в серверном secrets.json Таверны.',
+        keySavedBadge: 'ключ на сервере',
+        noKeyBadge: 'без ключа',
+        modelUnset: 'модель не указана',
+        btnTestConn: 'проверить',
+
+        connEditTitle: 'Редактирование подключения API',
+        connNewTitle: 'Новое подключение API',
+        fieldConnName: 'Название',
+        fieldProvider: 'Провайдер',
+        fieldBaseUrl: 'Base URL (OpenAI-совместимый /v1)',
+        fieldApiKey: 'API-ключ',
+        fieldApiKeySavedHint: '(уже сохранён — оставь пустым, чтобы не менять)',
+        fieldModelId: 'ID модели',
+        btnFetchModels: 'получить список моделей',
+        btnCancel: 'Отмена',
+        btnSave: 'Сохранить',
+        btnClose: 'Закрыть',
+        btnDelete: 'Удалить',
+        btnImport: 'Импортировать',
+        btnWipe: 'Очистить',
+        btnSaveConn: 'Сохранить подключение',
+
+        // ST Extensions Settings Panel
+        extEnableCheckbox: "Включить Actave's Fiction Advise (всплывающее окно, фаервол знаний и драматургия)",
+        extOpenWinBtn: '✦ Открыть окно',
+        extResetPosBtn: 'Сбросить позицию окна',
+        extPanelNote: "Сюжетные арки, защита от спойлеров, слепые зоны NPC, маршрутизация API и настройки {{actave_advise}} / {{outlet::{outlet}}} управляются прямо из всплывающего окна.",
+
+        // Modals & Toasts
+        modalEditArc: 'Редактирование сюжетной арки',
+        modalNewArc: 'Новая сюжетная арка',
+        fieldArcTitle: 'Название арки',
+        phArcTitle: 'Двойное дно каминной шкатулки',
+        fieldSecretPayoff: 'Скрытая развязка (не передаётся модели до готовности арки)',
+        phSecretPayoff: 'Что именно вскроется, когда механизм сработает…',
+        fieldCurrentCue: 'Текущая безопасная предпосылка для сцены (без спойлера)',
+        phCurrentCue: 'Едва слышный стук под бархатной обивкой, когда шкатулку переставляют…',
+        fieldOppWindowShort: 'Окно уместности предпосылки',
+        phOppWindowShort: 'Когда кто-то касается каминной полки или берёт предмет в руки',
+        fieldPayoffWindowShort: 'Условие финальной развязки',
+        phPayoffWindowShort: 'Когда замок вскроют или припрут владельца прямым вопросом',
+        fieldPhase: 'Стадия',
+        fieldRequiredSetups: 'Нужно сцен с предпосылками до развязки',
+        chkMakeActiveBrief: 'Поставить эту предпосылку активной ремаркой на следующий ответ',
+
+        modalMarkSetupTitle: 'Зафиксировать сработавшую предпосылку',
+        fieldMarkSetupPrompt: 'Какая деталь прозвучала в Сцене {roman}?',
+        defaultManualSetup: 'Предпосылка отмечена вручную',
+
+        toastPayoffUnlocked: 'Развязка арки «{title}» приведена в готовность для ближайшей сцены.',
+        modalDeleteArcTitle: 'Удаление сюжетной арки',
+        modalDeleteArcBody: 'Удалить эту сюжетную арку из хроники текущего чата?',
+        toastBlindPlanted: 'Скрытая сюжетная арка заложена за кулисами под защитой от спойлеров.',
+
+        modalEditChar: 'Знания и слепые зоны · {name}',
+        modalNewChar: 'Добавить персонажа в фаервол знаний',
+        fieldCharName: 'Имя персонажа',
+        fieldCharKnows: 'Знает достоверно (через точку с запятой ;)',
+        fieldCharBlind: 'Слепая зона — НЕ знает и не может угадать (;)',
+        fieldCharFalse: 'Ложные убеждения и заблуждения (;)',
+        fieldCharMotive: 'Скрытый расчёт / внутренний мотив',
+
+        modalEditRel: 'Редактировать отношение',
+        modalNewRel: 'Новое отношение между персонажами',
+        fieldRelFrom: 'От кого',
+        fieldRelTo: 'К кому',
+        fieldRelBond: 'Роль / связь',
+        phRelBond: 'Соперники за карточным столом',
+        fieldRelAttitude: 'Текущее отношение',
+        phRelAttitude: 'Холодная насмешливость',
+        fieldRelTension: 'Напряжение / Доверие',
+        phRelTension: 'Осторожное уважение, растущие подозрения',
+
+        modalAddEvidence: 'Записать установленную деталь',
+        fieldEvidenceItem: 'Предмет или установленный факт',
+        phEvidenceItem: 'Треснувшая сургучная печать на пакете',
+        fieldEvidenceMeaning: 'Драматический смысл / следствие',
+        phEvidenceMeaning: 'Письмо читали до вручения адресату',
+
+        modalAddQuestion: 'Записать открытый вопрос',
+        fieldQuestionText: 'Неразрешённый вопрос истории',
+        phQuestionText: 'Зачем Адриан намеренно сдал первую партию?',
+
+        toastNoLegacyFound: 'В текущем чате не найдено старых комментариев SCENE STATE / CHRONICLE.',
+        toastLegacyImported: 'Старые трекеры перенесены в хронику.',
+        modalPreviewTitle: 'Исходящий блок промпта (<actave_fiction_advise>)',
+        previewEmpty: '(Пока пусто — протокол сцены и арки ещё не заполнены.)',
+        modalImportJsonTitle: 'Импорт JSON хроники истории',
+        toastStateImported: 'Хроника истории импортирована.',
+        toastInvalidJson: 'Некорректный JSON: {msg}',
+        modalResetTitle: 'Очистить хронику чата',
+        modalResetBody: 'Сбросить все сюжетные арки, знания персонажей и протокол сцены только для этого чата?',
+
+        toastWriteIdeaFirst: 'Сначала набросай хотя бы одну фразу на столе.',
+        toastArcDrafted: 'Арка «{title}» выстроена и внесена в хронику.',
+        toastProposalAccepted: 'Замысел перенесён в «Сюжетные арки».',
+        toastModelsFound: 'Получено моделей: {count}',
+        toastModelsError: 'Не удалось получить список моделей: {msg}',
+        toastSpecifyModel: 'Укажи ID модели (например, google/gemini-2.5-flash).',
+        toastConnSaved: 'Подключение сохранено.',
+        toastSaveError: 'Ошибка сохранения: {msg}',
+        toastTestingConn: 'Проверка связи с {name}…',
+        toastConnOk: 'Ответ получен: {reply}',
+        toastConnErr: 'Ошибка соединения: {msg}',
+        modalDeleteConnTitle: 'Удалить сохранённое подключение',
+        modalDeleteConnBody: 'Удалить этот пресет подключения и его ключ из серверного хранилища?',
+    },
+});
+
+function getUiLang() {
+    try {
+        const s = getSettings();
+        return s.uiLanguage === 'ru' ? 'ru' : 'en';
+    } catch {
+        return 'en';
+    }
+}
+
+function tr(key, vars = null) {
+    const lang = getUiLang();
+    const dict = I18N[lang] || I18N.en;
+    let str = dict[key] ?? I18N.en[key] ?? key;
+    if (vars && typeof vars === 'object') {
+        for (const [k, v] of Object.entries(vars)) {
+            str = str.replaceAll(`{${k}}`, String(v ?? ''));
+        }
+    }
+    return str;
+}
+
+function getPhaseLabel(phase) {
+    return tr(`phase_${phase}`) || phase;
+}
+
+function getMomentumLabel(momentum) {
+    return tr(`momentum_${momentum}`) || momentum;
+}
+
+/* ================= State & Swipe-Safe Timeline Snapshots ================= */
 
 function createEmptyStoryState() {
     return {
@@ -158,29 +794,7 @@ function createEmptyStoryState() {
             keyIntel: [], // { id, item, origin, meaning }
             unresolved: [], // { id, question, whyItMatters }
             offScreen: [], // max 2: { id, who, doing, connectionToUser, heat }
-            threads: [],
-            /*
-              Thread schema:
-              {
-                id: string,
-                title: string,
-                publicHint: string, // non-spoilery label shown when Spoiler Shield is ON
-                origin: 'user' | 'director',
-                spoilerHidden: boolean,
-                status: 'active' | 'paused' | 'resolved',
-                phase: 'dormant' | 'seed' | 'pressure' | 'ready' | 'resolved',
-                secretPayoff: string, // NEVER sent to Writer on dormant/seed/pressure!
-                requiredSeeds: number, // distinct scenes with confirmed breadcrumbs before 'ready' is unlocked
-                plantedBreadcrumbs: [], // { sceneNumber, detail, mesId }
-                lastPlantedScene: 0,
-                currentBreadcrumb: {
-                  clue: string, // symptom-only micro-detail without the spoiler
-                  opportunityWindow: string, // semantic condition when it fits naturally
-                },
-                payoffWindow: string, // semantic condition for climax once phase === 'ready'
-                lastShift: string,
-              }
-            */
+            threads: [], // Internal key kept as `threads` for backwards-compatible chatMetadata storage
         },
         activeBrief: {
             mode: 'breathe', // 'breathe' | 'seed' | 'pressure' | 'payoff' | 'nudge'
@@ -192,13 +806,7 @@ function createEmptyStoryState() {
     };
 }
 
-
-/* ================= src/state.js ================= */
-/**
- * Actave's Fiction Advise — Settings, Swipe-Safe Per-Chat State & Legacy Importer
- */
-
-function uid(prefix = 'al') {
+function uid(prefix = 'afa') {
     return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
 }
 
@@ -209,9 +817,6 @@ function deepClone(obj) {
     return JSON.parse(JSON.stringify(obj));
 }
 
-/**
- * Retrieve and initialize global extension settings safely via SillyTavern.getContext()
- */
 function getSettings() {
     const context = SillyTavern.getContext();
     const { extensionSettings } = context;
@@ -246,6 +851,9 @@ function getSettings() {
     if (!Array.isArray(s.savedConnections)) {
         s.savedConnections = [];
     }
+    if (!s.outletName || !String(s.outletName).trim()) {
+        s.outletName = DEFAULT_OUTLET_NAME;
+    }
 
     return s;
 }
@@ -257,10 +865,33 @@ function saveSettings() {
     }
 }
 
-/**
- * Ensure chatMetadata container exists for the active chat.
- * Always accesses SillyTavern.getContext().chatMetadata fresh (never cached across chats).
- */
+function normalizeArcEntry(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const setups = Array.isArray(raw.plantedBreadcrumbs)
+        ? raw.plantedBreadcrumbs
+        : (Array.isArray(raw.confirmedSetups) ? raw.confirmedSetups : []);
+    const curCue = raw.currentBreadcrumb || raw.currentSetup || {};
+    return {
+        id: raw.id || uid('arc'),
+        title: String(raw.title || '').trim(),
+        publicHint: String(raw.publicHint || raw.title || '').trim(),
+        origin: raw.origin === 'director' ? 'director' : 'user',
+        spoilerHidden: Boolean(raw.spoilerHidden),
+        status: ['active', 'paused', 'resolved'].includes(raw.status) ? raw.status : 'active',
+        phase: ['dormant', 'seed', 'pressure', 'ready', 'resolved'].includes(raw.phase) ? raw.phase : 'seed',
+        secretPayoff: String(raw.secretPayoff || '').trim(),
+        requiredSeeds: Math.max(1, Number(raw.requiredSeeds ?? raw.requiredSetups) || 2),
+        plantedBreadcrumbs: setups,
+        lastPlantedScene: Number(raw.lastPlantedScene) || 0,
+        currentBreadcrumb: {
+            clue: String(curCue.clue || '').trim(),
+            opportunityWindow: String(curCue.opportunityWindow || '').trim(),
+        },
+        payoffWindow: String(raw.payoffWindow || '').trim(),
+        lastShift: String(raw.lastShift || '').trim(),
+    };
+}
+
 function ensureChatContainer() {
     const context = SillyTavern.getContext();
     const { chatMetadata } = context;
@@ -270,7 +901,7 @@ function ensureChatContainer() {
         chatMetadata[METADATA_KEY] = {
             version: 1,
             current: createEmptyStoryState(),
-            snapshots: [], // [{ key: "mesId:swipeId", mesId, swipeId, timestamp, state }]
+            snapshots: [],
         };
     }
 
@@ -282,13 +913,17 @@ function ensureChatContainer() {
         store.snapshots = [];
     }
 
-    // Normalize sub-structures in case of older/imported versions
     const empty = createEmptyStoryState();
     store.current.scene = { ...empty.scene, ...(store.current.scene || {}) };
     store.current.characterWeb = { ...empty.characterWeb, ...(store.current.characterWeb || {}) };
     store.current.knowledgeState = { ...empty.knowledgeState, ...(store.current.knowledgeState || {}) };
     store.current.chronicle = { ...empty.chronicle, ...(store.current.chronicle || {}) };
     store.current.activeBrief = { ...empty.activeBrief, ...(store.current.activeBrief || {}) };
+
+    // Accept `arcs` alias if imported from external JSON
+    if (!Array.isArray(store.current.chronicle.threads) && Array.isArray(store.current.chronicle.arcs)) {
+        store.current.chronicle.threads = store.current.chronicle.arcs;
+    }
 
     if (!Array.isArray(store.current.scene.presentCharacters)) store.current.scene.presentCharacters = [];
     if (!Array.isArray(store.current.characterWeb.edges)) store.current.characterWeb.edges = [];
@@ -297,7 +932,11 @@ function ensureChatContainer() {
     if (!Array.isArray(store.current.chronicle.keyIntel)) store.current.chronicle.keyIntel = [];
     if (!Array.isArray(store.current.chronicle.unresolved)) store.current.chronicle.unresolved = [];
     if (!Array.isArray(store.current.chronicle.offScreen)) store.current.chronicle.offScreen = [];
-    if (!Array.isArray(store.current.chronicle.threads)) store.current.chronicle.threads = [];
+    if (!Array.isArray(store.current.chronicle.threads)) {
+        store.current.chronicle.threads = [];
+    } else {
+        store.current.chronicle.threads = store.current.chronicle.threads.map(normalizeArcEntry).filter(Boolean);
+    }
 
     return store;
 }
@@ -320,6 +959,10 @@ async function saveStoryState(newState, { recordSnapshot = false, mesId = null, 
         newState.lastProcessedSwipeId = swipeId;
     }
 
+    if (newState.chronicle && Array.isArray(newState.chronicle.arcs) && !Array.isArray(newState.chronicle.threads)) {
+        newState.chronicle.threads = newState.chronicle.arcs.map(normalizeArcEntry).filter(Boolean);
+    }
+
     store.current = deepClone(newState);
 
     if (recordSnapshot && mesId !== null && mesId >= 0) {
@@ -338,7 +981,6 @@ async function saveStoryState(newState, { recordSnapshot = false, mesId = null, 
         } else {
             store.snapshots.push(entry);
         }
-        // Prune snapshots from deleted future messages or excess history
         const chatLen = Array.isArray(context.chat) ? context.chat.length : Infinity;
         store.snapshots = store.snapshots
             .filter((s) => s.mesId < chatLen)
@@ -352,10 +994,6 @@ async function saveStoryState(newState, { recordSnapshot = false, mesId = null, 
     }
 }
 
-/**
- * Reconciles state on swipe or message deletion so trackers roll back cleanly with the timeline.
- * @returns {boolean} true if state was rolled back/changed
- */
 function reconcileTimelineWithChat() {
     const context = SillyTavern.getContext();
     const store = ensureChatContainer();
@@ -373,10 +1011,8 @@ function reconcileTimelineWithChat() {
     const activeSwipeId = lastMes?.swipe_id ?? 0;
     const exactKey = `${lastIdx}:${activeSwipeId}`;
 
-    // Purge any snapshots strictly beyond current chat end
     store.snapshots = store.snapshots.filter((s) => s.mesId <= lastIdx);
 
-    // 1. Exact snapshot match for this (message, swipe)
     const exactSnap = store.snapshots.find((s) => s.key === exactKey);
     if (exactSnap) {
         store.current = deepClone(exactSnap.state);
@@ -384,8 +1020,6 @@ function reconcileTimelineWithChat() {
         return true;
     }
 
-    // 2. If current state came from a future message (deleted) or a different swipe on the same message,
-    // roll back to the closest earlier snapshot strictly before lastIdx!
     const curMesId = store.current.lastProcessedMesId ?? -1;
     const curSwipeId = store.current.lastProcessedSwipeId ?? 0;
 
@@ -406,10 +1040,6 @@ function reconcileTimelineWithChat() {
     return false;
 }
 
-/**
- * Strips reasoning blocks (<think>), Character Psyche blocks, OOC, and legacy HTML-comment trackers
- * from message text so background workers receive clean narrative prose.
- */
 function cleanMessageText(rawText) {
     if (!rawText || typeof rawText !== 'string') return '';
     return rawText
@@ -421,10 +1051,6 @@ function cleanMessageText(rawText) {
         .trim();
 }
 
-/**
- * Extracts legacy Sunflower's Jumble trackers from existing chat history
- * (supports both raw <!--SCENE STATE ... --> comments and regex-baked <details><summary>...).
- */
 function importLegacyTrackersFromChat(chatArray) {
     if (!Array.isArray(chatArray) || chatArray.length === 0) return null;
 
@@ -460,7 +1086,6 @@ function importLegacyTrackersFromChat(chatArray) {
 
     const imported = createEmptyStoryState();
 
-    // Parse Scene State
     if (rawScene) {
         const dt = rawScene.match(/\[Date\/Time\]:\s*(.*)/i);
         const loc = rawScene.match(/\[Location\]:\s*(.*)/i);
@@ -486,7 +1111,6 @@ function importLegacyTrackersFromChat(chatArray) {
         }
     }
 
-    // Parse Character Web
     if (rawWeb) {
         const lines = rawWeb.split('\n').map((l) => l.trim()).filter(Boolean);
         let inShifts = false;
@@ -520,7 +1144,6 @@ function importLegacyTrackersFromChat(chatArray) {
         }
     }
 
-    // Parse Knowledge State
     if (rawKnowledge) {
         const lines = rawKnowledge.split('\n').map((l) => l.trim()).filter((l) => l && l !== '--' && !/^\[Characters\]/i.test(l) && !/^Name\s*\|/i.test(l));
         for (const line of lines) {
@@ -538,7 +1161,6 @@ function importLegacyTrackersFromChat(chatArray) {
         }
     }
 
-    // Parse Chronicle
     if (rawChronicle) {
         const stMatch = rawChronicle.match(/\[Story Type\]:\s*(.*)/i);
         if (stMatch && stMatch[1].trim()) {
@@ -559,7 +1181,7 @@ function importLegacyTrackersFromChat(chatArray) {
             const parts = line.split('|').map((p) => p.trim());
             if (parts[0]) {
                 imported.chronicle.threads.push({
-                    id: uid('thr'),
+                    id: uid('arc'),
                     title: parts[0],
                     publicHint: parts[0],
                     origin: 'user',
@@ -572,9 +1194,9 @@ function importLegacyTrackersFromChat(chatArray) {
                     lastPlantedScene: 0,
                     currentBreadcrumb: {
                         clue: parts[2] || parts[1] || parts[0],
-                        opportunityWindow: 'Когда позволит темп сцены',
+                        opportunityWindow: 'When the rhythm of the scene permits',
                     },
-                    payoffWindow: 'Когда накопятся предпосылки и наступит драматически уместный момент',
+                    payoffWindow: 'When sufficient setups have accumulated and a fitting dramatic beat arrives',
                     lastShift: parts[2] || '',
                 });
             }
@@ -625,20 +1247,7 @@ function importLegacyTrackersFromChat(chatArray) {
     return imported;
 }
 
-
-/* ================= src/connections.js ================= */
-/**
- * Actave's Fiction Advise — Multi-Backend Connection Router & Server-Side Secret Storage
- *
- * Supports three independent connection modes per worker role (Pulse, Director, Workshop):
- *  1. 'active'  — Current active chat API via SillyTavern.getContext().generateRaw()
- *  2. 'profile' — SillyTavern Connection Manager Profile via ConnectionManagerRequestService.sendRequest()
- *                 (never switches or mutates the active chat profile!)
- *  3. 'saved'   — Named connections saved inside Actave's Fiction Advise, routing through SillyTavern's backend
- *                 (ChatCompletionService / /api/backends/chat-completions/generate) with API keys stored
- *                 exclusively in SillyTavern's server-side secrets.json (/api/secrets/write).
- */
-
+/* ================= Multi-Backend Connection Router ================= */
 
 let internalCallDepth = 0;
 
@@ -646,10 +1255,6 @@ function isInternalAdviseCall() {
     return internalCallDepth > 0;
 }
 
-/**
- * Unwraps nested Error.cause chains (e.g., from ConnectionManagerRequestService.sendRequest)
- * while masking anything resembling an API key.
- */
 function unwrapError(err) {
     if (!err) return 'Unknown error';
     const messages = [];
@@ -663,10 +1268,9 @@ function unwrapError(err) {
         cur = cur.cause;
         guard++;
     }
-    // Prefer the deepest informative message if top-level is generic "API request failed"
     const informative = messages.filter((m) => m !== 'API request failed');
     const chosen = (informative.length > 0 ? informative.join(' — ') : messages.join(' — ')) || 'API error';
-    return chosen.replace(/\b(sk-[a-zA-Z0-9_-]{10,}|AIza[a-zA-Z0-9_-]{10,}|xai-[a-zA-Z0-9_-]{10,})\b/g, '***');
+    return chosen.replace(/\b(sk-[a-zA-Z0-9_\-]{10,}|AIza[a-zA-Z0-9_\-]{10,}|xai-[a-zA-Z0-9_\-]{10,})\b/g, '***');
 }
 
 function normalizeBaseUrl(url) {
@@ -678,9 +1282,6 @@ function normalizeBaseUrl(url) {
     return u;
 }
 
-/**
- * Extracts plain text from diverse SillyTavern backend return shapes.
- */
 function extractTextFromResponse(resp) {
     if (resp == null) return '';
     if (typeof resp === 'string') return resp;
@@ -700,15 +1301,11 @@ function extractTextFromResponse(resp) {
         }
         if (typeof resp.text === 'string') return resp.text;
         if (typeof resp.message === 'string') return resp.message;
-        // If structured output already parsed an object
         if (!resp.error) return JSON.stringify(resp);
     }
     return String(resp);
 }
 
-/**
- * Strips <think>...</think> blocks and parses JSON leniently.
- */
 function extractJsonObject(rawText) {
     if (!rawText) throw new Error('Empty response from model');
     let cleaned = String(rawText)
@@ -716,17 +1313,14 @@ function extractJsonObject(rawText) {
         .replace(/<reasoning>[\s\S]*?<\/reasoning>/gi, '')
         .trim();
 
-    // Strip markdown fences if present
     const fenceMatch = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
     if (fenceMatch) {
         cleaned = fenceMatch[1].trim();
     }
 
-    // Try direct parse first
     try {
         return JSON.parse(cleaned);
     } catch {
-        // Locate outermost JSON object or array
         const firstBrace = cleaned.indexOf('{');
         const lastBrace = cleaned.lastIndexOf('}');
         if (firstBrace !== -1 && lastBrace > firstBrace) {
@@ -734,7 +1328,6 @@ function extractJsonObject(rawText) {
             try {
                 return JSON.parse(slice);
             } catch {
-                // Remove trailing commas before } or ]
                 const fixed = slice.replace(/,\s*([}\]])/g, '$1');
                 return JSON.parse(fixed);
             }
@@ -743,19 +1336,16 @@ function extractJsonObject(rawText) {
     }
 }
 
-/**
- * Returns list of usable SillyTavern Connection Manager profiles.
- */
 function getAvailableConnectionProfiles() {
     const context = SillyTavern.getContext();
     const disabled = context.extensionSettings?.disabledExtensions || [];
     if (disabled.includes('connection-manager')) {
-        return { available: false, reason: 'Connection Manager отключён в SillyTavern', profiles: [] };
+        return { available: false, reason: 'Connection Manager is disabled in SillyTavern', profiles: [] };
     }
 
     const cm = context.extensionSettings?.connectionManager;
     if (!cm || !Array.isArray(cm.profiles)) {
-        return { available: false, reason: 'Connection Manager не инициализирован', profiles: [] };
+        return { available: false, reason: 'Connection Manager is not initialized', profiles: [] };
     }
 
     const service = context.ConnectionManagerRequestService;
@@ -774,10 +1364,6 @@ function getAvailableConnectionProfiles() {
     return { available: true, reason: '', profiles };
 }
 
-/**
- * Writes an API key securely to SillyTavern's server-side SecretManager (/api/secrets/write)
- * without storing plaintext keys in extensionSettings or mutating the user's active key!
- */
 async function writeServerSecret(source, rawApiKey, label) {
     const secretKey = SOURCE_TO_SECRET_KEY[source] || SOURCE_TO_SECRET_KEY.custom;
     const trimmed = String(rawApiKey || '').trim();
@@ -786,7 +1372,6 @@ async function writeServerSecret(source, rawApiKey, label) {
     const context = SillyTavern.getContext();
     const headers = context.getRequestHeaders();
 
-    // Snapshot currently active secret ID for this provider slot (fallback safety for ST < 1.19)
     let previousActiveId = null;
     try {
         const readRes = await fetch('/api/secrets/read', {
@@ -835,7 +1420,6 @@ async function writeServerSecret(source, rawApiKey, label) {
         }
     }
 
-    // Restore previous active secret if an older ST build activated the newly written secret
     if (previousActiveId && secretId && previousActiveId !== secretId) {
         try {
             await fetch('/api/secrets/rotate', {
@@ -868,10 +1452,6 @@ async function deleteServerSecret(secretKeyType, secretId) {
     }
 }
 
-/**
- * Saves or updates a named connection inside extensionSettings.actaves_fiction_advise.savedConnections
- * (storing ONLY metadata + server secretId, never the raw key).
- */
 async function upsertSavedConnection({ id, name, source, apiUrl, model, rawApiKey, postProcessing }) {
     const settings = getSettings();
     const cleanSource = SOURCE_TO_SECRET_KEY[source] ? source : 'custom';
@@ -883,7 +1463,6 @@ async function upsertSavedConnection({ id, name, source, apiUrl, model, rawApiKe
     let secretKeyType = existing?.secretKeyType || SOURCE_TO_SECRET_KEY[cleanSource];
     let maskedKey = existing?.maskedKey || '';
 
-    // If source changed, discard old secret binding unless a new key is provided
     if (existing && existing.source !== cleanSource && !rawApiKey) {
         secretId = '';
         secretKeyType = SOURCE_TO_SECRET_KEY[cleanSource];
@@ -933,7 +1512,6 @@ async function removeSavedConnection(connId) {
     }
     settings.savedConnections.splice(idx, 1);
 
-    // Reset any worker referencing the deleted connection back to 'active'
     for (const role of Object.keys(settings.workers)) {
         if (settings.workers[role].savedConnectionId === connId) {
             settings.workers[role].savedConnectionId = '';
@@ -945,9 +1523,6 @@ async function removeSavedConnection(connId) {
     saveSettings();
 }
 
-/**
- * Fetches available models for a Saved Connection configuration via SillyTavern's backend status route.
- */
 async function fetchModelsForSavedConnection({ source, apiUrl, secretId, rawApiKey, tempLabel }) {
     const context = SillyTavern.getContext();
     const cleanSource = SOURCE_TO_SECRET_KEY[source] ? source : 'custom';
@@ -973,14 +1548,13 @@ async function fetchModelsForSavedConnection({ source, apiUrl, secretId, rawApiK
         });
 
         if (!res.ok) {
-            throw new Error(`HTTP ${res.status} при запросе списка моделей`);
+            throw new Error(`HTTP ${res.status}`);
         }
 
         const data = await res.json();
-        const list = Array.isArray(data?.data)
+        return Array.isArray(data?.data)
             ? data.data.map((m) => m?.id || m?.name || m).filter(Boolean)
             : [];
-        return list;
     } finally {
         if (tempSecret?.secretId) {
             await deleteServerSecret(tempSecret.secretKeyType, tempSecret.secretId);
@@ -988,17 +1562,14 @@ async function fetchModelsForSavedConnection({ source, apiUrl, secretId, rawApiK
     }
 }
 
-/**
- * Sends a direct Chat Completion call using a Saved Extension Connection
- */
 async function sendSavedConnectionRequest(conn, messages, maxTokens, temperature, signal) {
     const context = SillyTavern.getContext();
-    if (!conn) throw new Error('Сохранённое подключение не найдено');
+    if (!conn) throw new Error('Saved connection not found');
     if (conn.source === 'custom' && !conn.apiUrl) {
-        throw new Error(`В подключении "${conn.name}" не указан Base URL`);
+        throw new Error(`Connection "${conn.name}" is missing a Base URL`);
     }
     if (!conn.model) {
-        throw new Error(`В подключении "${conn.name}" не указан ID модели`);
+        throw new Error(`Connection "${conn.name}" is missing a Model ID`);
     }
 
     const payload = {
@@ -1026,7 +1597,6 @@ async function sendSavedConnectionRequest(conn, messages, maxTokens, temperature
         return extractTextFromResponse(res);
     }
 
-    // Fallback direct call to SillyTavern's chat-completions endpoint
     const response = await fetch('/api/backends/chat-completions/generate', {
         method: 'POST',
         headers: context.getRequestHeaders(),
@@ -1044,9 +1614,6 @@ async function sendSavedConnectionRequest(conn, messages, maxTokens, temperature
     return extractTextFromResponse(json);
 }
 
-/**
- * Executes an isolated LLM request for a specific worker role ('pulse' | 'director' | 'workshop').
- */
 async function callWorkerLLM(role, { systemPrompt, userPrompt, signal = null }) {
     const context = SillyTavern.getContext();
     const settings = getSettings();
@@ -1063,15 +1630,16 @@ async function callWorkerLLM(role, { systemPrompt, userPrompt, signal = null }) 
     messages.push({ role: 'user', content: userPrompt.trim() });
 
     internalCallDepth++;
+    clearDepthExtensionPrompt();
     try {
         if (mode === 'profile') {
             const profileId = workerCfg.profileId;
             if (!profileId) {
-                throw new Error(`Для роли "${role}" выбран режим Connection Profile, но профиль не указан`);
+                throw new Error(`Role "${role}" is set to Connection Profile mode, but no profile is selected`);
             }
             const service = context.ConnectionManagerRequestService;
             if (!service || typeof service.sendRequest !== 'function') {
-                throw new Error('ConnectionManagerRequestService недоступен в этой версии SillyTavern');
+                throw new Error('ConnectionManagerRequestService is unavailable in this SillyTavern version');
             }
             const res = await service.sendRequest(
                 profileId,
@@ -1094,14 +1662,13 @@ async function callWorkerLLM(role, { systemPrompt, userPrompt, signal = null }) 
         if (mode === 'saved') {
             const conn = settings.savedConnections.find((c) => c.id === workerCfg.savedConnectionId);
             if (!conn) {
-                throw new Error(`Для роли "${role}" выбрано сохранённое подключение, но оно не найдено`);
+                throw new Error(`Role "${role}" is set to Saved Connection mode, but the selected preset does not exist`);
             }
             return await sendSavedConnectionRequest(conn, messages, maxTokens, temperature, signal);
         }
 
-        // Default: 'active' — uses SillyTavern.getContext().generateRaw()
         if (typeof context.generateRaw !== 'function') {
-            throw new Error('generateRaw() недоступен в контексте SillyTavern');
+            throw new Error('generateRaw() is unavailable in SillyTavern context');
         }
         const rawRes = await context.generateRaw({
             systemPrompt: systemPrompt || '',
@@ -1113,16 +1680,22 @@ async function callWorkerLLM(role, { systemPrompt, userPrompt, signal = null }) 
         throw new Error(unwrapError(err), { cause: err });
     } finally {
         internalCallDepth = Math.max(0, internalCallDepth - 1);
+        if (internalCallDepth === 0) {
+            try {
+                refreshPromptInjection();
+            } catch {
+                // Non-fatal
+            }
+        }
     }
 }
 
-/**
- * Tests any Saved Connection quickly with a minimal ping.
- */
-async function testSavedConnection(connId) {
+async function testSavedConnection(connOrId) {
     const settings = getSettings();
-    const conn = settings.savedConnections.find((c) => c.id === connId);
-    if (!conn) throw new Error('Подключение не найдено');
+    const conn = typeof connOrId === 'object' && connOrId !== null
+        ? connOrId
+        : settings.savedConnections.find((c) => c.id === connOrId);
+    if (!conn) throw new Error('Connection preset not found');
 
     internalCallDepth++;
     try {
@@ -1136,7 +1709,7 @@ async function testSavedConnection(connId) {
             0.1,
             null,
         );
-        return String(reply || '').trim() || '(пустой ответ, но соединение успешно)';
+        return String(reply || '').trim() || '(empty body, HTTP 200 OK)';
     } catch (err) {
         throw new Error(unwrapError(err), { cause: err });
     } finally {
@@ -1144,26 +1717,25 @@ async function testSavedConnection(connId) {
     }
 }
 
-
-/* ================= src/prompts.js ================= */
-/**
- * Actave's Fiction Advise — Prompt Builders for Writer Injection, Pulse (Archivist), Director (Showrunner), and Workshop
- */
+/* ================= Prompts — Actave's Backstage Mechanism ================= */
 
 function langInstruction(stateLanguage) {
-    if (stateLanguage === 'en') {
-        return 'Write all descriptive fields, notes, clues, and summaries in English.';
+    if (stateLanguage === 'ru') {
+        return 'Write all descriptive fields, notes, setup cues, relationships, and summaries in Russian (keep proper character names in their established story form).';
     }
     if (stateLanguage === 'match') {
-        return 'Write all descriptive fields, notes, clues, and summaries in the primary narrative language of the recent chat messages.';
+        return 'Write all descriptive fields, notes, setup cues, relationships, and summaries in the primary prose language of the recent chat messages.';
     }
-    return 'Пиши все описания, заметки, улики, отношения и формулировки на русском языке (имена персонажей оставляй так, как они пишутся в истории).';
+    return 'Write all descriptive fields, notes, setup cues, relationships, and summaries in crisp, precise English.';
 }
 
-/**
- * Determines which characters are relevant to the current scene so we don't bloat context
- * with Knowledge State / Character Web of absent, unmentioned NPCs.
- */
+function replaceBasicEntityMacros(str, userName, charName) {
+    if (!str || typeof str !== 'string') return '';
+    return str
+        .replace(/\{\{user\}\}/gi, userName || 'User')
+        .replace(/\{\{char\}\}/gi, charName || 'Character');
+}
+
 function getRelevantCharacterNames(state, recentText = '', userName = '', charName = '') {
     const names = new Set();
     const norm = (s) => String(s || '').trim().toLowerCase();
@@ -1195,8 +1767,8 @@ function getRelevantCharacterNames(state, recentText = '', userName = '', charNa
 }
 
 /**
- * Builds the compact, spoiler-filtered memory & pacing block injected into Actave's prompt.
- * CRITICAL RULE: Never leaks `secretPayoff` of dormant/seed/pressure threads to the prose model!
+ * Builds the spoiler-blind continuity, epistemic firewall, and pacing brief injected into the prose prompt.
+ * NEVER exposes `secretPayoff` of dormant/seed/pressure plot arcs!
  */
 function buildWriterInjection(state, { recentText = '', userName = '{{user}}', charName = '{{char}}' } = {}) {
     if (!state) return '';
@@ -1229,14 +1801,14 @@ function buildWriterInjection(state, { recentText = '', userName = '{{user}}', c
     const sections = [];
     sections.push('<actave_fiction_advise>');
 
-    // 1. Immediate Scene State
+    // 1. Scene State
     if (hasScene) {
         const sceneLines = ['[SCENE STATE]'];
         if (state.scene.dateTime) sceneLines.push(`Date/Time: ${state.scene.dateTime}`);
         if (state.scene.location) sceneLines.push(`Location: ${state.scene.location}`);
         if (state.scene.atmosphere) sceneLines.push(`Atmosphere: ${state.scene.atmosphere}`);
         if (state.scene.presentCharacters?.length) {
-            sceneLines.push('Present:');
+            sceneLines.push('On Stage:');
             for (const c of state.scene.presentCharacters) {
                 const details = [c.status, c.condition, c.notes].filter(Boolean).join(' | ');
                 sceneLines.push(`- ${c.name}${details ? `: ${details}` : ''}`);
@@ -1245,20 +1817,20 @@ function buildWriterInjection(state, { recentText = '', userName = '{{user}}', c
         sections.push(sceneLines.join('\n'));
     }
 
-    // 2. Epistemic Firewall (Knowledge State — filtered to present/mentioned NPCs!)
+    // 2. Epistemic Firewall (Knowledge State)
     if (hasKnowledge) {
         const filteredChars = state.knowledgeState.characters.filter((c) => isRelevant(c.name));
         const listToUse = filteredChars.length > 0 ? filteredChars : state.knowledgeState.characters.slice(0, 4);
         if (listToUse.length > 0) {
             const kLines = [
                 '[EPISTEMIC FIREWALL — KNOWLEDGE STATE]',
-                'Rule: Characters ONLY react to what they Know. They CANNOT intuit "Does NOT know" items. Act honestly on their false beliefs.',
+                'Rule: Characters ONLY act on what they Know. They CANNOT intuit or guess "BLIND TO" items. Let them act honestly on their misbeliefs.',
             ];
             for (const c of listToUse) {
                 const parts = [];
                 if (c.knows?.length) parts.push(`Knows: ${c.knows.join('; ')}`);
-                if (c.doesNotKnow?.length) parts.push(`BLIND TO (cannot know/guess): ${c.doesNotKnow.join('; ')}`);
-                if (c.believesIncorrectly?.length) parts.push(`False belief: ${c.believesIncorrectly.join('; ')}`);
+                if (c.doesNotKnow?.length) parts.push(`BLIND TO (cannot know/intuit): ${c.doesNotKnow.join('; ')}`);
+                if (c.believesIncorrectly?.length) parts.push(`Misbelief: ${c.believesIncorrectly.join('; ')}`);
                 if (parts.length > 0) {
                     kLines.push(`- ${c.name} -> ${parts.join(' | ')}`);
                 }
@@ -1267,7 +1839,7 @@ function buildWriterInjection(state, { recentText = '', userName = '{{user}}', c
         }
     }
 
-    // 3. Character Web (filtered to relevant pairs)
+    // 3. Character Web
     if (hasWeb) {
         const filteredEdges = state.characterWeb.edges.filter((e) => isRelevant(e.from) || isRelevant(e.to));
         const edgesToUse = filteredEdges.length > 0 ? filteredEdges : state.characterWeb.edges.slice(0, 6);
@@ -1284,30 +1856,29 @@ function buildWriterInjection(state, { recentText = '', userName = '{{user}}', c
         }
     }
 
-    // 4. Established Continuity (Key Intel & Open Questions — public/narrative memory only, NO secret payoffs!)
+    // 4. Continuity Ledger (public facts & open questions only — never secret payoffs)
     if (hasIntel) {
-        const cLines = [`[CONTINUITY — ${state.chronicle.storyType || 'Story'}]`];
+        const cLines = [`[CONTINUITY LEDGER — ${state.chronicle.storyType || 'Story'}]`];
         if (state.chronicle.keyIntel?.length) {
-            cLines.push('Established Intel: ' + state.chronicle.keyIntel.slice(-4).map((i) => `${i.item}${i.meaning ? ` (${i.meaning})` : ''}`).join(' | '));
+            cLines.push('Established Evidence: ' + state.chronicle.keyIntel.slice(-4).map((i) => `${i.item}${i.meaning ? ` (${i.meaning})` : ''}`).join(' | '));
         }
         if (state.chronicle.unresolved?.length) {
-            cLines.push('Open Questions (do NOT rush to answer unless earned): ' + state.chronicle.unresolved.slice(-4).map((u) => u.question).join(' | '));
+            cLines.push('Open Questions (do NOT rush to answer until earned): ' + state.chronicle.unresolved.slice(-4).map((u) => u.question).join(' | '));
         }
         sections.push(cLines.join('\n'));
     }
 
-    // 5. Pacing Pulse & Blind Foreshadowing Brief
+    // 5. Pacing & Dramaturgy Directive
     const effectivePacing = state.scene?.pacingOverride || state.scene?.pacingMode || 'drift';
     const brief = state.activeBrief || { mode: 'breathe' };
-    const targetThread = brief.targetThreadId
+    const targetArc = brief.targetThreadId
         ? (state.chronicle?.threads || []).find((t) => t.id === brief.targetThreadId && t.status === 'active')
         : null;
 
-    // Guardrail: if thread already had a breadcrumb planted in THIS exact sceneNumber, downgrade to 'breathe'
     const alreadyPlantedThisScene = Boolean(
-        targetThread &&
+        targetArc &&
         brief.mode !== 'payoff' &&
-        targetThread.lastPlantedScene === state.scene?.sceneNumber,
+        targetArc.lastPlantedScene === state.scene?.sceneNumber,
     );
 
     const pLines = ['[NARRATIVE PULSE & PACING DIRECTIVE]'];
@@ -1315,69 +1886,67 @@ function buildWriterInjection(state, { recentText = '', userName = '{{user}}', c
     if (alreadyPlantedThisScene || brief.mode === 'breathe' || effectivePacing === 'aftermath') {
         pLines.push(
             `Mode: ${effectivePacing === 'aftermath' ? 'AFTERMATH / BREATHING ROOM' : 'NATURAL DRIFT (SCENE LOCK)'}`,
-            'Directive: Let the current moment breathe at its natural human pace. Deepen atmosphere, subtext, or emotional aftermath of what just occurred. Do NOT inject external plot interruptions, sudden couriers, or new narrative hooks this turn.',
+            'Directive: Let the current moment unfold at a deliberate, unhurried human pace. Deepen atmosphere, subtext, or the quiet weight of what just happened. Introduce ZERO external plot interruptions, convenient couriers, or forced hooks this turn.',
         );
-    } else if (brief.mode === 'seed' && (targetThread || brief.writerInstruction)) {
-        const clue = brief.writerInstruction || targetThread?.currentBreadcrumb?.clue || '';
-        const windowCond = brief.opportunityWindow || targetThread?.currentBreadcrumb?.opportunityWindow || 'only if a quiet, natural pause allows it';
+    } else if (brief.mode === 'seed' && (targetArc || brief.writerInstruction)) {
+        const clue = brief.writerInstruction || targetArc?.currentBreadcrumb?.clue || '';
+        const windowCond = brief.opportunityWindow || targetArc?.currentBreadcrumb?.opportunityWindow || 'only if an unforced pause in the scene permits';
         if (clue) {
             pLines.push(
-                'Mode: SUBTLE FORESHADOWING SEED [PACING LOCK: STRICTLY NO PAYOFF]',
+                'Mode: SUBTLE SETUP CUE [PACING LOCK: STRICTLY NO PAYOFF]',
                 `Opportunity Window: ${windowCond}`,
-                `Micro-detail to plant (ONLY if the Opportunity Window fits this exact moment): ${clue}`,
-                'Hard Constraint: If the current dialogue/action is too intense or does not fit the Opportunity Window, IGNORE this seed completely for now. If you weave it in, treat it as an unemphasized background detail (1–2 sentences max). Characters MUST NOT deduce its hidden meaning, interrogate it into a plot reveal, or escalate it.',
+                `Observable Detail (place ONLY if the Opportunity Window fits this exact moment): ${clue}`,
+                'Hard Constraint: If the current action or dialogue does not fit the Opportunity Window naturally, OMIT this detail completely for now. If placed, keep it an understated background observation (1–2 sentences max). Characters MUST NOT deduce its hidden cause, interrogate it into a reveal, or force a confrontation.',
             );
         }
-    } else if (brief.mode === 'pressure' && (targetThread || brief.writerInstruction)) {
-        const cue = brief.writerInstruction || targetThread?.currentBreadcrumb?.clue || '';
-        const windowCond = brief.opportunityWindow || targetThread?.currentBreadcrumb?.opportunityWindow || 'when tension naturally permits';
+    } else if (brief.mode === 'pressure' && (targetArc || brief.writerInstruction)) {
+        const cue = brief.writerInstruction || targetArc?.currentBreadcrumb?.clue || '';
+        const windowCond = brief.opportunityWindow || targetArc?.currentBreadcrumb?.opportunityWindow || 'when dramatic friction naturally allows';
         if (cue) {
             pLines.push(
                 'Mode: RISING PRESSURE [COMPLICATION ONLY — DO NOT RESOLVE]',
                 `Opportunity Window: ${windowCond}`,
-                `Complication / Shadow: ${cue}`,
-                'Hard Constraint: Let the friction or indirect consequence be felt if the Opportunity Window fits, but DO NOT trigger the final revelation or climax yet.',
+                `Complication / Friction: ${cue}`,
+                'Hard Constraint: Allow the indirect friction or shadow of consequence to register if the Opportunity Window fits, but DO NOT trigger the final reveal or climax yet.',
             );
         }
-    } else if (brief.mode === 'payoff' && targetThread && targetThread.phase === 'ready') {
-        const plantedCount = targetThread.plantedBreadcrumbs?.length || 0;
-        const reqCount = targetThread.requiredSeeds ?? 2;
+    } else if (brief.mode === 'payoff' && targetArc && targetArc.phase === 'ready') {
+        const plantedCount = targetArc.plantedBreadcrumbs?.length || 0;
+        const reqCount = targetArc.requiredSeeds ?? 2;
         if (plantedCount >= reqCount) {
-            const payoffText = brief.writerInstruction || targetThread.secretPayoff;
-            const win = brief.opportunityWindow || targetThread.payoffWindow || 'when dramatically earned in the scene';
+            const payoffText = brief.writerInstruction || targetArc.secretPayoff;
+            const win = brief.opportunityWindow || targetArc.payoffWindow || 'when dramatically earned in this scene';
             pLines.push(
                 'Mode: RIPE PAYOFF UNLOCKED',
                 `Trigger Condition: ${win}`,
-                `Dramatic Turning Point (execute ONLY if Trigger Condition is met in this scene): ${payoffText}`,
+                `Dramatic Turning Point (execute ONLY if Trigger Condition is met on stage): ${payoffText}`,
             );
         } else {
-            // Safety clamp if payoff was somehow set prematurely
             pLines.push(
-                'Mode: SUBTLE BUILDUP ONLY (Payoff locked — needs more groundwork)',
-                `Micro-detail (optional): ${targetThread.currentBreadcrumb?.clue || brief.writerInstruction || 'Let scene flow naturally.'}`,
+                'Mode: SUBTLE GROUNDWORK ONLY (Payoff locked — mechanism requires further setup)',
+                `Optional Detail: ${targetArc.currentBreadcrumb?.clue || brief.writerInstruction || 'Let the scene progress naturally.'}`,
             );
         }
     } else if (brief.mode === 'nudge' && brief.writerInstruction) {
         pLines.push(
-            'Mode: GENTLE SCENE IMPULSE',
-            `Optional Nudge (to prevent stagnation, without derailing character agency): ${brief.writerInstruction}`,
+            'Mode: MEASURED SCENE IMPULSE',
+            `Optional Impulse (to break repetition without overriding character agency): ${brief.writerInstruction}`,
         );
     } else {
         pLines.push(
             `Mode: ${effectivePacing === 'arc' ? 'ACTIVE MOMENTUM' : 'NATURAL FLOW'}`,
-            'Directive: Follow the organic consequences of the scene without forcing artificial plot turns.',
+            'Directive: Follow the honest consequences of character choices without manufacturing cheap turns.',
         );
     }
 
     sections.push(pLines.join('\n'));
     sections.push('</actave_fiction_advise>');
 
-    return sections.join('\n\n');
+    return replaceBasicEntityMacros(sections.join('\n\n'), userName, charName);
 }
 
 /**
- * Builds prompts for Worker #1: PULSE (Archivist)
- * Runs quickly after an AI response to update Scene, Knowledge, Web, and verify Breadcrumbs + Scene Momentum.
+ * Worker #1: Actave as Clinical Witness (Scene Sync)
  */
 function buildPulsePrompts(state, recentMessages, settings, { userName, charName }) {
     const langRule = langInstruction(settings.stateLanguage);
@@ -1385,8 +1954,8 @@ function buildPulsePrompts(state, recentMessages, settings, { userName, charName
     const activeBriefInfo = state.activeBrief?.targetThreadId
         ? {
             mode: state.activeBrief.mode,
-            targetThreadId: state.activeBrief.targetThreadId,
-            clueRequested: state.activeBrief.writerInstruction ||
+            targetArcId: state.activeBrief.targetThreadId,
+            cueRequested: state.activeBrief.writerInstruction ||
                 state.chronicle.threads.find((t) => t.id === state.activeBrief.targetThreadId)?.currentBreadcrumb?.clue || '',
         }
         : null;
@@ -1397,80 +1966,81 @@ function buildPulsePrompts(state, recentMessages, settings, { userName, charName
         knowledgeState: state.knowledgeState,
         keyIntel: state.chronicle.keyIntel,
         unresolved: state.chronicle.unresolved,
-        activeBriefTested: activeBriefInfo,
+        activeCueTested: activeBriefInfo,
     };
 
-    const systemPrompt = `You are PULSE (The Archivist) for an interactive literary roleplay engine.
-Your job is to read the latest exchange and output ONLY a valid JSON object updating the immediate story state. No markdown commentary outside JSON.
+    const systemPrompt = `You are Actave acting in your backstage role as Witness — auditing the exact state of a story mechanism after the latest exchange.
+You treat all fictional material — dark, tender, violent, political, or mundane — with clinical watchmaker precision, without flinching, sanitizing, moralizing, or sycophancy.
+Output ONLY a valid JSON object updating the ledger. Zero commentary outside JSON.
 ${langRule}
 
-CRITICAL RULES FOR SCENE MOMENTUM ("momentum"):
-- "continuous": The characters are STILL in the same continuous scene/conversation/moment. Even if 20 messages pass on a balcony, if they haven't changed location, skipped time, hit a major climax, or stalled in repetitive loops, momentum MUST be "continuous".
-- "scene_shift": Characters moved to a new location, parted ways, someone new entered and changed the scene configuration, or a distinct scene cut occurred.
-- "timeskip": Explicit passage of hours, night-to-morning, days, or longer.
-- "climax": A major emotional catharsis, confrontation, betrayal, or pivotal reveal JUST happened in this latest message (meaning the story will need breathing room next).
-- "stagnation": Characters are visibly looping the exact same beats/phrases with zero new information, emotion, or forward motion.
+RULES FOR SCENE MOMENTUM ("momentum"):
+- "continuous": Characters remain in the same continuous conversation, room, or unbroken moment. Even after 20 exchanges on a terrace, if location, time, and scene configuration have not shifted, momentum MUST remain "continuous".
+- "scene_shift": Characters relocated, parted company, a new figure entered and altered the stage configuration, or a clear scene cut occurred.
+- "timeskip": Explicit passage of hours, overnight, days, or longer.
+- "climax": A decisive confrontation, revelation, betrayal, or emotional catharsis JUST landed in the newest reply (the story will require aftermath breathing room next).
+- "stagnation": Dialogue and action are visibly circling the exact same beats without new information, friction, or psychological movement.
 
-CRITICAL RULES FOR EPISTEMIC FIREWALL ("knowledgeState"):
-- Track every relevant NPC (NEVER include ${userName} as an NPC row unless tracking what NPCs know about ${userName}).
-- Information ONLY enters "knows" if the character witnessed it, was explicitly told in-scene, or deduced it from direct evidence shown on-screen.
-- Keep "doesNotKnow" for important story facts/secrets present in the narrative that this NPC is still blind to.
-- Keep "believesIncorrectly" for active misunderstandings, lies they believed, or false assumptions.
-- "secretAgenda": private goal or hidden motive of this NPC (if implied by their behavior/card; keep concise).
+RULES FOR EPISTEMIC FIREWALL ("knowledgeState"):
+- Catalogue relevant NPCs (do NOT list ${userName} as an NPC entry; track what NPCs know or misunderstand, including about ${userName}).
+- Facts enter "knows" ONLY when witnessed on-stage, explicitly stated to that character, or deduced from concrete evidence in front of them.
+- Maintain "doesNotKnow" for consequential story secrets or facts that this NPC remains blind to.
+- Maintain "believesIncorrectly" for active lies they swallowed, false assumptions, or misreadings.
+- "secretAgenda": concise, dry statement of the NPC's private calculation or unspoken motive.
 
-CRITICAL RULES FOR BREADCRUMB VERIFICATION ("breadcrumbCheck"):
-- If "activeBriefTested" is non-null, check the LATEST assistant reply ONLY:
-  - Did the prose organically include the requested clue/symptom (if mode was "seed" or "pressure")? Set "wasNaturallyPlanted": true ONLY if it actually appeared in the text! If the writer skipped it because the scene was busy, set false.
-  - If mode was "payoff", did the major turning point actually happen in the latest reply? Set "wasPayoffResolved": true ONLY if it genuinely happened.`;
+RULES FOR SETUP VERIFICATION ("setupCheck"):
+- Inspect ONLY the newest assistant reply when "activeCueTested" is non-null:
+  - If mode was "seed" or "pressure", set "wasNaturallyPlanted": true ONLY if the requested observable detail genuinely appeared in the prose. If the prose skipped it because the moment did not fit, set false.
+  - If mode was "payoff", set "wasPayoffResolved": true ONLY if the turning point actually fired on-stage.`;
 
     const userPrompt = `PROTAGONIST (Human): ${userName}
 MAIN CHARACTER: ${charName}
 
-CURRENT STATE JSON:
+CURRENT LEDGER JSON:
 ${JSON.stringify(compactCurrentState, null, 2)}
 
-RECENT CHAT EXCHANGE (chronological, newest last):
+RECENT EXCHANGE (chronological, newest last):
 ${recentMessages}
 
-Return a single JSON object matching this exact structure:
+Return a single JSON object matching this exact schema:
 {
   "momentum": "continuous | scene_shift | timeskip | climax | stagnation",
-  "momentumReason": "1 short sentence explaining why",
+  "momentumReason": "1 dry, precise sentence explaining why",
   "scene": {
     "dateTime": "updated in-world date/time",
     "location": "updated specific location",
-    "atmosphere": "concise mood/sensory tone",
+    "atmosphere": "concise sensory/dramatic register",
     "presentCharacters": [
-      { "name": "Name", "status": "current action/posture", "condition": "physical/emotional state", "notes": "short relevant note" }
+      { "name": "Name", "status": "posture/action", "condition": "physical/psychological state", "notes": "dry observation" }
     ]
   },
   "characterWeb": {
     "edges": [
-      { "from": "NameA", "to": "NameB", "relationship": "role/bond", "attitude": "current attitude", "tensionTrust": "e.g. High tension / Cautious trust" }
+      { "from": "NameA", "to": "NameB", "relationship": "bond/role", "attitude": "current register", "tensionTrust": "e.g. Guarded courtesy / Rising distrust" }
     ],
-    "recentShift": "empty string if nothing changed this turn, OR 1 concise line describing a relationship shift that just occurred"
+    "recentShift": "empty string if unchanged, OR 1 concise line noting an interpersonal shift that just occurred"
   },
   "knowledgeState": [
     {
       "name": "NPC Name",
-      "knows": ["fact 1", "fact 2"],
-      "doesNotKnow": ["important thing they don't know"],
-      "believesIncorrectly": ["false assumption if any"],
-      "secretAgenda": "hidden motive if any, else empty string"
+      "knows": ["verified fact 1"],
+      "doesNotKnow": ["consequential blind spot"],
+      "believesIncorrectly": ["active misbelief if any"],
+      "secretAgenda": "unspoken motive if any, else empty string"
     }
   ],
   "newIntel": [
-    { "item": "new important fact surfaced (if any)", "origin": "how learned", "meaning": "why it matters" }
+    { "item": "new concrete evidence/fact established (if any)", "origin": "how established", "meaning": "dramatic implication" }
   ],
-  "resolvedIntelItems": ["exact item text if obsolete"],
+  "resolvedIntelItems": ["exact item text if superseded"],
   "newUnresolved": [
-    { "question": "new open question/mystery raised (if any)", "whyItMatters": "stakes" }
+    { "question": "new open dramatic question raised (if any)", "whyItMatters": "stakes" }
   ],
-  "answeredQuestions": ["exact question text that got answered in this exchange"],
-  "breadcrumbCheck": {
-    "threadId": "${activeBriefInfo?.targetThreadId || ''}",
+  "answeredQuestions": ["exact question text answered in this exchange"],
+  "setupCheck": {
+    "arcId": "${activeBriefInfo?.targetArcId || ''}",
     "wasNaturallyPlanted": false,
-    "plantedDetail": "short quote/summary of how it was planted, or empty string",
+    "plantedDetail": "concise note of how the setup appeared on-stage, or empty string",
     "wasPayoffResolved": false
   }
 }`;
@@ -1479,13 +2049,12 @@ Return a single JSON object matching this exact structure:
 }
 
 /**
- * Builds prompts for Worker #2: DIRECTOR (Showrunner)
- * Runs ONLY on scene shifts, timeskips, stagnation, bootstrap, or manual user request!
+ * Worker #2: Actave as Backstage Playwright (Stage Direction)
  */
 function buildDirectorPrompts(state, recentMessages, charContext, settings, { userName, charName, triggerReason }) {
     const langRule = langInstruction(settings.stateLanguage);
 
-    const directorStateView = {
+    const playwrightView = {
         sceneNumber: state.scene.sceneNumber,
         momentum: state.scene.momentum,
         scene: state.scene,
@@ -1493,162 +2062,179 @@ function buildDirectorPrompts(state, recentMessages, charContext, settings, { us
         keyIntel: state.chronicle.keyIntel,
         unresolved: state.chronicle.unresolved,
         offScreen: state.chronicle.offScreen,
-        threads: state.chronicle.threads,
+        plotArcs: state.chronicle.threads.map((t) => ({
+            id: t.id,
+            title: t.title,
+            origin: t.origin,
+            status: t.status,
+            phase: t.phase,
+            secretPayoff: t.secretPayoff,
+            requiredSetups: t.requiredSeeds,
+            confirmedSetupsCount: (t.plantedBreadcrumbs || []).length,
+            lastSetupScene: t.lastPlantedScene,
+            currentSetup: t.currentBreadcrumb,
+            payoffWindow: t.payoffWindow,
+        })),
         characterWeb: state.characterWeb,
         knowledgeState: state.knowledgeState.characters,
     };
 
-    const systemPrompt = `You are THE SHOWRUNNER (Narrative Director) working behind the curtain of a literary roleplay.
-You DO NOT write story prose. You manage long-term dramatic structure, off-screen world movement, Chekhov's guns ("threads"), and prepare ONE spoiler-free micro-brief for the scene writer.
+    const systemPrompt = `You are Actave — the backstage playwright, witness, and watchmaker behind the story.
+You have read altogether too many stories and have zero patience for amateurish impatience, cheap melodrama, or lukewarm clichés. You treat every theme and subject matter as valid dramatic material without flinching, sanitizing, or moralizing.
+You DO NOT write scene prose here. You calibrate the mechanism behind the curtain: pacing, off-stage motion, Chekhov's mechanisms ("plotArcs"), and ONE spoiler-blind stage cue for the prose model.
 ${langRule}
 
-CORE LITERARY PHILOSOPHY — SOLVING THE "IMPATIENT CHEKHOV'S GUN" PROBLEM:
-1. The prose writer is BLIND to future twists. Anything you put in "secretPayoff" is HIDDEN from the prose writer until a thread reaches phase "ready" AND payoff is unlocked!
-2. Anything you put in "currentBreadcrumb.clue" or "activeBrief.writerInstruction" (for "seed" / "pressure") WILL be read by the prose writer. Therefore:
-   - NEVER reveal the twist, culprit, or future climax inside "clue" or "seed/pressure writerInstruction"!
-   - Write ONLY an observable, mundane-seeming symptom, sensory detail, behavioral quirk, or indirect echo (e.g., instead of "Marcus is a spy who stole the cipher", write "Marcus casually moves his ledger over an ink stain when someone walks past his desk").
-3. NO TURN TIMERS — USE RIPENESS & OPPORTUNITY WINDOWS:
-   - A thread progresses: "dormant" -> "seed" -> "pressure" -> "ready" -> "resolved".
-   - A thread CANNOT advance to "ready" until its confirmed "plantedBreadcrumbs" count is >= "requiredSeeds" (distinct scenes of buildup!).
-   - Every breadcrumb and payoff MUST specify an "opportunityWindow" — a semantic situation when it fits organically (e.g., "When characters have a quiet moment indoors or discuss travel plans", NOT "in 3 turns").
-4. RESPECT USER THREADS & PACING WAVE:
-   - Threads with origin="user" are the human co-author's cherished plans — nurture them with great buildup, never delete or contradict them.
-   - ${settings.autoGenerateHooks ? `You MAY create at most 1 new hidden thread (origin="director", spoilerHidden=true) ONLY if active threads < ${settings.maxActiveThreads} and the story naturally invites an intriguing undercurrent.` : 'Do NOT invent new threads automatically; only manage existing threads and off-screen world consistency.'}
-   - If momentum just hit "climax", set pacingMode="aftermath" and activeBrief.mode="breathe" so characters get emotional room to breathe without new hooks!`;
+CORE DRAMATURGICAL LAWS:
+1. THE PROSE MODEL IS KEPT BLIND TO UNRIPENED TWISTS:
+   - "secretPayoff" remains sealed backstage until an arc reaches phase "ready" AND payoff is unlocked.
+   - Anything placed in "currentSetup.clue" or "activeBrief.writerInstruction" (during "seed" or "pressure") WILL be read by the prose model. Therefore, NEVER name the culprit, secret, or future reveal inside a setup cue!
+   - Write ONLY a concrete, mundane-seeming physical detail, behavioral tell, or indirect symptom (e.g., instead of "Julian poisoned the decanter", write "Julian pours from the second bottle on the sideboard and leaves his own glass untouched").
+2. NO TURN TIMERS — ONLY EARNED RIPENESS & OPPORTUNITY WINDOWS:
+   - Stages: "dormant" -> "seed" (setup) -> "pressure" (escalation) -> "ready" (primed) -> "resolved".
+   - An arc CANNOT advance to "ready" until confirmedSetupsCount >= requiredSetups across distinct scenes.
+   - Every setup and payoff requires a semantic "opportunityWindow" describing what kind of moment on stage makes it natural (never turn counts).
+3. RESPECT HUMAN ARCS & BREATHING ROOM:
+   - Arcs with origin="user" belong to your co-author — engineer impeccable setups for them; never discard or distort their core premise.
+   - ${settings.autoGenerateHooks ? `You MAY introduce at most 1 new hidden arc (origin="director") ONLY if active arcs < ${settings.maxActiveThreads} and the existing cast/tensions genuinely invite a sharp undercurrent.` : 'Do NOT invent new plot arcs automatically; calibrate only existing arcs and off-stage consequences.'}
+   - If momentum just hit "climax", set pacingMode="aftermath" and activeBrief.mode="breathe". Even a tragedy needs silence after the blow lands.`;
 
-    const userPrompt = `TRIGGER FOR SHOWRUNNER: ${triggerReason}
+    const userPrompt = `STAGE DIRECTION TRIGGER: ${triggerReason}
 PROTAGONIST: ${userName} | MAIN CHARACTER: ${charName}
 
-CHARACTER & WORLD CARD SUMMARY:
+CHARACTER & SETTING DOSSIER:
 ${charContext || '(not provided)'}
 
-CURRENT FULL DIRECTOR STATE (including hidden payoffs):
-${JSON.stringify(directorStateView, null, 2)}
+CURRENT BACKSTAGE LEDGER (including sealed payoffs):
+${JSON.stringify(playwrightView, null, 2)}
 
-RECENT STORY CONTEXT:
+RECENT SCENE EXCERPT:
 ${recentMessages}
 
-Output ONLY a valid JSON object with this structure:
+Output ONLY a valid JSON object matching this exact schema:
 {
   "storyType": "Detective | Political | Adventure | World-driven | Character-driven | Other",
   "pacingMode": "drift | arc | aftermath",
   "offScreen": [
     {
-      "who": "Faction or absent NPC (MAX 2 entries total)",
-      "doing": "what they are actively doing off-screen right now",
-      "connectionToUser": "how this will eventually touch the story",
+      "who": "Absent NPC or faction (MAX 2 entries total)",
+      "doing": "concrete off-stage action currently underway",
+      "connectionToUser": "how its consequence will eventually reach the stage",
       "heat": 1
     }
   ],
-  "threadUpdates": [
+  "arcUpdates": [
     {
-      "id": "existing thread id",
+      "id": "existing arc id",
       "phase": "dormant | seed | pressure | ready | resolved",
-      "currentBreadcrumb": {
-        "clue": "STRICTLY SPOILER-FREE observable symptom/detail for next buildup step",
-        "opportunityWindow": "semantic situation when this clue fits naturally"
+      "currentSetup": {
+        "clue": "STRICTLY SPOILER-FREE observable detail/symptom for the next setup beat",
+        "opportunityWindow": "semantic situation on stage when this detail fits naturally"
       },
-      "payoffWindow": "semantic dramatic condition for the eventual climax",
-      "lastShift": "short note on why phase/clue updated"
+      "payoffWindow": "semantic dramatic condition for the eventual payoff",
+      "lastShift": "dry 1-line note on why stage/cue shifted"
     }
   ],
-  "newThread": null,
+  "newArc": null,
   "activeBrief": {
     "mode": "breathe | seed | pressure | payoff | nudge",
-    "targetThreadId": "id of chosen thread, or null if mode is breathe/nudge",
-    "writerInstruction": "Exact spoiler-safe instruction for the scene writer (if mode=breathe, explain what emotional/atmospheric beat to let breathe; if seed/pressure, ONLY the symptom without revealing secretPayoff; if payoff on a READY thread, full dramatic instruction)",
-    "opportunityWindow": "when in the upcoming scene this instruction applies"
+    "targetArcId": "id of chosen arc, or null if mode is breathe/nudge",
+    "writerInstruction": "Exact spoiler-safe cue for the prose writer (if breathe, note what atmosphere/aftermath to let settle; if seed/pressure, ONLY the surface detail without the twist; if payoff on a READY arc, full dramatic execution brief)",
+    "opportunityWindow": "when in the upcoming scene this cue applies"
   }
 }
 
-Note: If proposing "newThread" (only when allowed and needed), format it as:
+If proposing "newArc" (only when permitted and warranted), use:
 {
-  "title": "Full director title (can name twist)",
-  "publicHint": "Mysterious non-spoilery teaser label for Player UI (e.g. 'Тихий интерес архивариуса')",
-  "secretPayoff": "The full hidden twist/arc resolution",
-  "requiredSeeds": ${settings.defaultRequiredSeeds || 2},
+  "title": "Internal backstage title (names the mechanism)",
+  "publicHint": "Dry, enigmatic spoiler-free label safe for Spoiler Shield UI",
+  "secretPayoff": "The full hidden twist and dramatic consequence",
+  "requiredSetups": ${settings.defaultRequiredSeeds || 2},
   "phase": "seed",
-  "currentBreadcrumb": {
-    "clue": "First subtle, spoiler-free symptom",
-    "opportunityWindow": "When it fits naturally"
+  "currentSetup": {
+    "clue": "First understated, spoiler-free observable detail",
+    "opportunityWindow": "When it fits naturally on stage"
   },
-  "payoffWindow": "Semantic condition when the gun should eventually fire"
+  "payoffWindow": "Dramatic condition when the mechanism should fire"
 }`;
 
     return { systemPrompt, userPrompt };
 }
 
 /**
- * Workshop #1: Decomposes a raw user idea into a multi-stage Chekhov's Gun Thread.
+ * Worker #3A: Actave at the Playwright's Desk — Premise Decomposition
  */
 function buildWorkshopDecomposePrompts({ rawIdea, surpriseMe, requiredSeeds, state, recentMessages, charContext, settings, userName, charName }) {
     const langRule = langInstruction(settings.stateLanguage);
 
-    const systemPrompt = `You are a master literary dramaturg in the Co-Author Workshop.
-The user wants to plant a future plot arc or Chekhov's gun into their interactive story.
+    const systemPrompt = `You are Actave at the Playwright's Desk — a dry, exacting dramatist constructing a plot mechanism like a watchmaker.
+You treat any creative premise without flinching, sanitizing, or moralizing, and you despise clumsy, premature reveals.
 ${surpriseMe
-        ? 'MODE: "SURPRISE ME" — Take the user\'s seed direction and flesh out a rich, twisty, emotionally resonant "secretPayoff" with concrete details they didn\'t explicitly specify, while keeping "publicHint" enigmatic and spoiler-free so the user can turn on Spoiler Shield and be genuinely surprised!'
-        : 'MODE: CO-AUTHOR — Faithfully structure the user\'s exact narrative vision into clean dramatic stages without distorting their intent.'}
+        ? 'MODE: "DRAFT & SURPRISE ME" — Take the user\'s premise, engineer an incisive, non-obvious "secretPayoff" with concrete dramatic teeth that goes beyond the obvious, and keep "publicHint" dry and spoiler-free so the user can keep Spoiler Shield enabled and be genuinely caught off guard.'
+        : 'MODE: CO-AUTHOR ENGINEERING — Honour the user\'s exact premise and dramatic intent, separating the eventual payoff from an understated opening setup cue.'}
 ${langRule}
 
-Remember: "currentBreadcrumb.clue" will be shown to the prose model during early buildup, so it MUST NOT contain the spoiler/payoff — only an intriguing, grounded first symptom, detail, or behavioral tell!`;
+CRITICAL: "currentSetup.clue" will be handed to the prose model during early scenes — it MUST NOT give away "secretPayoff", only a grounded physical detail, habit, or anomaly.`;
 
     const userPrompt = `PROTAGONIST: ${userName} | MAIN CHARACTER: ${charName}
 CHARACTER / SETTING SUMMARY:
 ${charContext || '(none)'}
 
-CURRENT SCENE & KNOWN FACTS:
+CURRENT SCENE & KNOWN LEDGER:
 Location: ${state.scene?.location || 'Unknown'}, Time: ${state.scene?.dateTime || 'Unknown'}
-Unresolved Questions: ${(state.chronicle?.unresolved || []).map((u) => u.question).join('; ') || 'None'}
+Open Questions: ${(state.chronicle?.unresolved || []).map((u) => u.question).join('; ') || 'None'}
 
-RECENT MESSAGES:
-${recentMessages || '(start of story)'}
+RECENT SCENE EXCERPT:
+${recentMessages || '(opening of story)'}
 
-USER'S RAW IDEA / WISH:
+PREMISE ON THE DESK:
 """
 ${rawIdea}
 """
-REQUIRED BUILDUP SCENES: ${requiredSeeds}
+REQUIRED SETUP SCENES BEFORE PAYOFF: ${requiredSeeds}
 
 Return ONLY a valid JSON object:
 {
-  "title": "Concise internal title of the arc",
-  "publicHint": "Atmospheric, non-spoilery label safe to show under Fog of War",
-  "secretPayoff": "Detailed description of the true secret, stakes, and how it pays off when ripe",
+  "title": "Concise backstage title of the plot arc",
+  "publicHint": "Enigmatic, spoiler-free label safe to display under Spoiler Shield",
+  "secretPayoff": "Concrete description of the hidden truth, stakes, and eventual dramatic payoff",
   "phase": "seed",
-  "requiredSeeds": ${requiredSeeds},
-  "currentBreadcrumb": {
-    "clue": "Spoiler-free concrete symptom/detail for the very first foreshadowing beat",
-    "opportunityWindow": "Semantic situation when this first hint fits organically"
+  "requiredSetups": ${requiredSeeds},
+  "currentSetup": {
+    "clue": "Spoiler-free observable detail for the very first setup scene",
+    "opportunityWindow": "Semantic moment on stage when this detail fits without forcing"
   },
-  "payoffWindow": "Semantic dramatic condition when the final reveal/turning point should trigger"
+  "payoffWindow": "Semantic dramatic condition when the final reveal/turn should fire"
 }`;
 
     return { systemPrompt, userPrompt };
 }
 
 /**
- * Workshop #2: Brainstorms 3 narrative arc ideas (or 1 blind hidden twist) from the current story.
+ * Worker #3B: Actave at the Playwright's Desk — Arc Pitches & Blind Twists
  */
-function buildWorkshopBrainstormPrompts({ count = 3, blindMode = false, state, recentMessages, charContext, settings, userName, charName }) {
+function buildWorkshopBrainstormPrompts({ count = 3, blindMode = false, userGuidance = '', state, recentMessages, charContext, settings, userName, charName }) {
     const langRule = langInstruction(settings.stateLanguage);
 
-    const systemPrompt = `You are Actave's Story Workshop — an inventive, literary narrative designer who despises clichés and cheap melodrama.
-Propose ${count} distinct, compelling future story threads / Chekhov's guns rooted organically in the characters' psychology, blind spots, setting, and recent events.
-${blindMode ? 'IMPORTANT: This will be injected directly behind a Spoiler Shield to surprise the player! Make "publicHint" intriguing but completely non-spoilery.' : ''}
+    const systemPrompt = `You are Actave — playwright, witness, and watchmaker of stories. You have read far too many predictable plots to tolerate clichés, soap-opera coincidences, or toothless drama.
+Propose ${count} distinct, structurally sound plot arcs rooted directly in the cast's psychology, blind spots, power dynamics, and setting. Treat all themes without flinching or moralizing.
+${blindMode ? 'NOTE: This arc will be sealed directly behind the Spoiler Shield to surprise the human player. Keep "publicHint" intriguing yet strictly non-spoilery.' : ''}
 ${langRule}
-Ensure every "currentBreadcrumb.clue" is strictly a subtle symptom (zero spoilers for the prose model!).`;
+Every "currentSetup.clue" must be a subtle observable detail with zero spoilers for the prose model.`;
+
+    const guidanceBlock = userGuidance && userGuidance.trim()
+        ? `\nOPTIONAL AUTHOR STEERING NOTE:\n"""\n${userGuidance.trim()}\n"""\n`
+        : '';
 
     const userPrompt = `PROTAGONIST: ${userName} | MAIN CHARACTER: ${charName}
 CHARACTER / WORLD CONTEXT:
 ${charContext || '(none)'}
 
-EXISTING THREADS (avoid duplicating these):
+EXISTING PLOT ARCS (do not duplicate):
 ${(state.chronicle?.threads || []).map((t) => `- ${t.title}: ${t.secretPayoff}`).join('\n') || '(none yet)'}
 
-KNOWLEDGE STATE & BLIND SPOTS:
+EPISTEMIC LEDGER & BLIND SPOTS:
 ${JSON.stringify(state.knowledgeState?.characters || [], null, 2)}
-
+${guidanceBlock}
 RECENT STORY EXCHANGE:
 ${recentMessages || '(beginning of story)'}
 
@@ -1656,16 +2242,16 @@ Return ONLY a valid JSON object:
 {
   "proposals": [
     {
-      "title": "Arc title",
-      "publicHint": "Spoiler-free mysterious label",
-      "pitch": "1-2 sentence pitch explaining why this makes the story richer",
+      "title": "Concise arc title",
+      "publicHint": "Spoiler-free enigmatic label",
+      "pitch": "1–2 dry sentences on why this sharpens the story",
       "secretPayoff": "Full hidden twist / dramatic resolution",
-      "requiredSeeds": ${settings.defaultRequiredSeeds || 2},
-      "currentBreadcrumb": {
-        "clue": "Subtle first foreshadowing detail (no spoilers!)",
-        "opportunityWindow": "When to slip this detail in naturally"
+      "requiredSetups": ${settings.defaultRequiredSeeds || 2},
+      "currentSetup": {
+        "clue": "Subtle first setup detail (zero spoilers!)",
+        "opportunityWindow": "When to place this detail naturally"
       },
-      "payoffWindow": "When the arc should climax"
+      "payoffWindow": "When the mechanism should fire"
     }
   ]
 }`;
@@ -1673,23 +2259,18 @@ Return ONLY a valid JSON object:
     return { systemPrompt, userPrompt };
 }
 
-
-/* ================= src/engine.js ================= */
-/**
- * Actave's Fiction Advise — Core Narrative Engine, Deterministic Reducers & Prompt Injection
- */
-
-
-
+/* ================= Core Engine, Reducers & Outlet/Prompt Bridge ================= */
 
 let engineStatus = {
     busy: false,
-    worker: null, // 'pulse' | 'director' | 'workshop' | null
-    label: 'Готов',
+    worker: null,
+    label: '',
     lastError: null,
 };
 
 const statusListeners = new Set();
+const wiOutletBuffer = Object.create(null);
+const installedOutletKeys = new Set();
 
 function onEngineStatusChange(fn) {
     statusListeners.add(fn);
@@ -1708,12 +2289,12 @@ function setStatus(patch) {
 }
 
 function getEngineStatus() {
-    return engineStatus;
+    return {
+        ...engineStatus,
+        label: engineStatus.label || tr('statusReady'),
+    };
 }
 
-/**
- * Formats the last N chat messages cleanly (stripping <think>, psyche HTML, old trackers).
- */
 function getRecentChatExcerpt(maxMessages = 6) {
     const context = SillyTavern.getContext();
     const chat = context.chat;
@@ -1750,14 +2331,11 @@ function getCharacterSummary() {
             if (ch.scenario) parts.push(`Scenario: ${ch.scenario.slice(0, 800)}`);
         }
     } catch {
-        // Ignore in group chats or when no card selected
+        // Ignore when no character card is active
     }
     return parts.join('\n\n');
 }
 
-/**
- * Pure deterministic reducer applying PULSE (Archivist) delta to StoryState.
- */
 function applyPulseResult(prevState, pulse, mesId = null) {
     const next = deepClone(prevState);
     if (!pulse || typeof pulse !== 'object') return next;
@@ -1766,10 +2344,8 @@ function applyPulseResult(prevState, pulse, mesId = null) {
     const momentum = validMomentums.includes(pulse.momentum) ? pulse.momentum : 'continuous';
     next.scene.momentum = momentum;
 
-    // Advance sceneNumber ONLY on genuine scene boundary or timeskip (never on mere message count!)
     if (momentum === 'scene_shift' || momentum === 'timeskip') {
         next.scene.sceneNumber = (Number(next.scene.sceneNumber) || 1) + 1;
-        // Clear automatic aftermath lock once a new scene begins
         if (next.scene.pacingMode === 'aftermath') {
             next.scene.pacingMode = 'drift';
         }
@@ -1777,7 +2353,6 @@ function applyPulseResult(prevState, pulse, mesId = null) {
         next.scene.pacingMode = 'aftermath';
     }
 
-    // Update immediate Scene State
     if (pulse.scene && typeof pulse.scene === 'object') {
         if (typeof pulse.scene.dateTime === 'string' && pulse.scene.dateTime.trim()) {
             next.scene.dateTime = pulse.scene.dateTime.trim();
@@ -1800,7 +2375,6 @@ function applyPulseResult(prevState, pulse, mesId = null) {
         }
     }
 
-    // Merge Character Web edges (preserving off-screen pairs!)
     if (pulse.characterWeb && typeof pulse.characterWeb === 'object') {
         if (Array.isArray(pulse.characterWeb.edges)) {
             for (const incoming of pulse.characterWeb.edges) {
@@ -1835,7 +2409,6 @@ function applyPulseResult(prevState, pulse, mesId = null) {
         }
     }
 
-    // Merge Knowledge State (Epistemic Firewall — preserving absent NPCs!)
     if (Array.isArray(pulse.knowledgeState)) {
         for (const inc of pulse.knowledgeState) {
             if (!inc?.name) continue;
@@ -1861,7 +2434,6 @@ function applyPulseResult(prevState, pulse, mesId = null) {
         }
     }
 
-    // Update Key Intel & Unresolved Questions
     if (Array.isArray(pulse.resolvedIntelItems) && pulse.resolvedIntelItems.length > 0) {
         const rem = new Set(pulse.resolvedIntelItems.map((x) => String(x).trim().toLowerCase()));
         next.chronicle.keyIntel = next.chronicle.keyIntel.filter((i) => !rem.has(i.item.toLowerCase()));
@@ -1901,53 +2473,52 @@ function applyPulseResult(prevState, pulse, mesId = null) {
         next.chronicle.unresolved = next.chronicle.unresolved.slice(-10);
     }
 
-    // Verify Breadcrumb / Payoff execution
-    const bc = pulse.breadcrumbCheck;
-    if (bc && bc.threadId) {
-        const thread = next.chronicle.threads.find((t) => t.id === bc.threadId);
-        if (thread) {
-            if (bc.wasPayoffResolved && thread.phase === 'ready') {
-                thread.phase = 'resolved';
-                thread.status = 'resolved';
-                thread.lastShift = `Развязка сыграла в сцене #${next.scene.sceneNumber}`;
+    const sc = pulse.setupCheck || pulse.breadcrumbCheck;
+    const targetId = sc?.arcId || sc?.threadId;
+    if (sc && targetId) {
+        const arc = next.chronicle.threads.find((t) => t.id === targetId);
+        if (arc) {
+            if (sc.wasPayoffResolved && arc.phase === 'ready') {
+                arc.phase = 'resolved';
+                arc.status = 'resolved';
+                arc.lastShift = `Payoff executed in Scene #${next.scene.sceneNumber}`;
                 next.scene.pacingMode = 'aftermath';
                 next.activeBrief = {
                     mode: 'breathe',
                     targetThreadId: null,
-                    writerInstruction: 'Major thread resolved. Let characters process the aftermath without new plot hooks.',
+                    writerInstruction: 'Major arc resolved. Give the cast quiet room to absorb the consequence without new plot hooks.',
                     opportunityWindow: 'Immediate aftermath',
                     generatedAtScene: next.scene.sceneNumber,
                 };
-            } else if (bc.wasNaturallyPlanted && thread.phase !== 'resolved') {
-                const alreadyInScene = thread.plantedBreadcrumbs.some(
+            } else if (sc.wasNaturallyPlanted && arc.phase !== 'resolved') {
+                const alreadyInScene = arc.plantedBreadcrumbs.some(
                     (b) => b.sceneNumber === next.scene.sceneNumber,
                 );
                 if (!alreadyInScene) {
-                    thread.plantedBreadcrumbs.push({
+                    arc.plantedBreadcrumbs.push({
                         sceneNumber: next.scene.sceneNumber,
-                        detail: String(bc.plantedDetail || 'Деталь подводки органично вплетена').trim(),
+                        detail: String(sc.plantedDetail || 'Setup detail landed naturally on stage').trim(),
                         mesId: mesId ?? next.lastProcessedMesId,
                     });
                 }
-                thread.lastPlantedScene = next.scene.sceneNumber;
+                arc.lastPlantedScene = next.scene.sceneNumber;
 
-                const count = thread.plantedBreadcrumbs.length;
-                const req = Math.max(1, Number(thread.requiredSeeds) || 2);
+                const count = arc.plantedBreadcrumbs.length;
+                const req = Math.max(1, Number(arc.requiredSeeds) || 2);
                 if (count >= req) {
-                    thread.phase = 'ready';
-                    thread.lastShift = `Накоплено подводок (${count}/${req}) — нить созрела для окна развязки`;
-                } else if (count >= Math.ceil(req / 2) && (thread.phase === 'dormant' || thread.phase === 'seed')) {
-                    thread.phase = 'pressure';
-                    thread.lastShift = `Посев закреплён (${count}/${req}) — переход к мягкому нагнетанию`;
-                } else if (thread.phase === 'dormant') {
-                    thread.phase = 'seed';
+                    arc.phase = 'ready';
+                    arc.lastShift = `Setups complete (${count}/${req}) — mechanism primed for payoff window`;
+                } else if (count >= Math.ceil(req / 2) && (arc.phase === 'dormant' || arc.phase === 'seed')) {
+                    arc.phase = 'pressure';
+                    arc.lastShift = `Setup confirmed (${count}/${req}) — shifting to escalation`;
+                } else if (arc.phase === 'dormant') {
+                    arc.phase = 'seed';
                 }
 
-                // Switch activeBrief to 'breathe' for the rest of THIS scene so the hint isn't repeated!
                 next.activeBrief = {
                     mode: 'breathe',
                     targetThreadId: null,
-                    writerInstruction: 'Foreshadowing seed already planted in this scene. Let the conversation flow naturally without repeating the clue.',
+                    writerInstruction: 'Setup cue already placed in this scene. Let the exchange continue naturally without repeating the detail.',
                     opportunityWindow: '',
                     generatedAtScene: next.scene.sceneNumber,
                 };
@@ -1955,12 +2526,11 @@ function applyPulseResult(prevState, pulse, mesId = null) {
         }
     }
 
-    // If climax occurred, enforce aftermath breathing room immediately
     if (momentum === 'climax') {
         next.activeBrief = {
             mode: 'breathe',
             targetThreadId: null,
-            writerInstruction: 'Emotional/dramatic peak just occurred. Give characters quiet room to react and breathe; introduce zero external hooks.',
+            writerInstruction: 'Dramatic peak just landed. Allow the scene quiet aftermath and honest reaction; introduce zero new hooks.',
             opportunityWindow: 'Immediate aftermath',
             generatedAtScene: next.scene.sceneNumber,
         };
@@ -1969,9 +2539,6 @@ function applyPulseResult(prevState, pulse, mesId = null) {
     return next;
 }
 
-/**
- * Pure deterministic reducer applying DIRECTOR (Showrunner) plan with hard anti-rush guardrails.
- */
 function applyDirectorResult(prevState, dir, settings) {
     const next = deepClone(prevState);
     if (!dir || typeof dir !== 'object') return next;
@@ -1985,7 +2552,6 @@ function applyDirectorResult(prevState, dir, settings) {
         next.scene.pacingMode = dir.pacingMode;
     }
 
-    // Off-screen world movements (strictly max 2!)
     if (Array.isArray(dir.offScreen)) {
         next.chronicle.offScreen = dir.offScreen
             .filter((o) => o && o.who && o.doing)
@@ -1999,113 +2565,112 @@ function applyDirectorResult(prevState, dir, settings) {
             }));
     }
 
-    // Apply updates to existing threads WITH hard ripeness guardrail
-    if (Array.isArray(dir.threadUpdates)) {
+    const updatesList = Array.isArray(dir.arcUpdates)
+        ? dir.arcUpdates
+        : (Array.isArray(dir.threadUpdates) ? dir.threadUpdates : []);
+
+    if (updatesList.length > 0) {
         const validPhases = ['dormant', 'seed', 'pressure', 'ready', 'resolved'];
-        for (const upd of dir.threadUpdates) {
+        for (const upd of updatesList) {
             if (!upd?.id) continue;
-            const thread = next.chronicle.threads.find((t) => t.id === upd.id);
-            if (!thread || thread.status === 'paused') continue;
+            const arc = next.chronicle.threads.find((t) => t.id === upd.id);
+            if (!arc || arc.status === 'paused') continue;
 
             if (validPhases.includes(upd.phase)) {
                 let targetPhase = upd.phase;
-                const plantedCount = thread.plantedBreadcrumbs?.length || 0;
-                const req = Math.max(1, Number(thread.requiredSeeds) || 2);
+                const plantedCount = arc.plantedBreadcrumbs?.length || 0;
+                const req = Math.max(1, Number(arc.requiredSeeds) || 2);
 
-                // HARD GUARDRAIL: Director LLM CANNOT jump a thread to 'ready' before requiredSeeds are planted!
                 if (targetPhase === 'ready' && plantedCount < req) {
                     targetPhase = plantedCount > 0 ? 'pressure' : 'seed';
                 }
-                thread.phase = targetPhase;
+                arc.phase = targetPhase;
                 if (targetPhase === 'resolved') {
-                    thread.status = 'resolved';
+                    arc.status = 'resolved';
                 }
             }
 
-            if (upd.currentBreadcrumb && typeof upd.currentBreadcrumb === 'object') {
-                if (typeof upd.currentBreadcrumb.clue === 'string' && upd.currentBreadcrumb.clue.trim()) {
-                    thread.currentBreadcrumb.clue = upd.currentBreadcrumb.clue.trim();
+            const setupObj = upd.currentSetup || upd.currentBreadcrumb;
+            if (setupObj && typeof setupObj === 'object') {
+                if (typeof setupObj.clue === 'string' && setupObj.clue.trim()) {
+                    arc.currentBreadcrumb.clue = setupObj.clue.trim();
                 }
-                if (typeof upd.currentBreadcrumb.opportunityWindow === 'string' && upd.currentBreadcrumb.opportunityWindow.trim()) {
-                    thread.currentBreadcrumb.opportunityWindow = upd.currentBreadcrumb.opportunityWindow.trim();
+                if (typeof setupObj.opportunityWindow === 'string' && setupObj.opportunityWindow.trim()) {
+                    arc.currentBreadcrumb.opportunityWindow = setupObj.opportunityWindow.trim();
                 }
             }
 
             if (typeof upd.payoffWindow === 'string' && upd.payoffWindow.trim()) {
-                thread.payoffWindow = upd.payoffWindow.trim();
+                arc.payoffWindow = upd.payoffWindow.trim();
             }
             if (typeof upd.lastShift === 'string' && upd.lastShift.trim()) {
-                thread.lastShift = upd.lastShift.trim();
+                arc.lastShift = upd.lastShift.trim();
             }
         }
     }
 
-    // Optionally add 1 new Showrunner thread if within limits
     const activeCount = next.chronicle.threads.filter((t) => t.status === 'active').length;
+    const incomingNew = dir.newArc || dir.newThread;
     if (
-        dir.newThread &&
-        typeof dir.newThread === 'object' &&
-        dir.newThread.title &&
-        dir.newThread.secretPayoff &&
+        incomingNew &&
+        typeof incomingNew === 'object' &&
+        incomingNew.title &&
+        incomingNew.secretPayoff &&
         settings.autoGenerateHooks &&
         activeCount < (Number(settings.maxActiveThreads) || 4)
     ) {
-        const nt = dir.newThread;
+        const setupObj = incomingNew.currentSetup || incomingNew.currentBreadcrumb || {};
         const created = {
-            id: uid('thr'),
-            title: String(nt.title).trim(),
-            publicHint: String(nt.publicHint || 'Скрытое течение сюжета').trim(),
+            id: uid('arc'),
+            title: String(incomingNew.title).trim(),
+            publicHint: String(incomingNew.publicHint || 'Unspoken Undercurrent').trim(),
             origin: 'director',
             spoilerHidden: true,
             status: 'active',
-            phase: nt.phase === 'dormant' ? 'dormant' : 'seed',
-            secretPayoff: String(nt.secretPayoff).trim(),
-            requiredSeeds: Math.max(1, Number(nt.requiredSeeds) || Number(settings.defaultRequiredSeeds) || 2),
+            phase: incomingNew.phase === 'dormant' ? 'dormant' : 'seed',
+            secretPayoff: String(incomingNew.secretPayoff).trim(),
+            requiredSeeds: Math.max(1, Number(incomingNew.requiredSetups ?? incomingNew.requiredSeeds) || Number(settings.defaultRequiredSeeds) || 2),
             plantedBreadcrumbs: [],
             lastPlantedScene: 0,
             currentBreadcrumb: {
-                clue: String(nt.currentBreadcrumb?.clue || '').trim(),
-                opportunityWindow: String(nt.currentBreadcrumb?.opportunityWindow || 'Когда в сцене возникнет естественная пауза').trim(),
+                clue: String(setupObj.clue || '').trim(),
+                opportunityWindow: String(setupObj.opportunityWindow || 'When an unhurried pause in the scene permits').trim(),
             },
-            payoffWindow: String(nt.payoffWindow || 'Когда накопятся улики и наступит подходящий драматический момент').trim(),
-            lastShift: `Создано Шоураннером (Сцена #${next.scene.sceneNumber})`,
+            payoffWindow: String(incomingNew.payoffWindow || 'When groundwork is complete and dramatic tension peaks').trim(),
+            lastShift: `Introduced backstage (Scene #${next.scene.sceneNumber})`,
         };
         next.chronicle.threads.push(created);
 
-        // If activeBrief targeted the newly created thread without an ID, link it
-        if (!dir.activeBrief?.targetThreadId && (dir.activeBrief?.mode === 'seed')) {
-            dir.activeBrief.targetThreadId = created.id;
+        if (dir.activeBrief && !dir.activeBrief.targetArcId && !dir.activeBrief.targetThreadId && dir.activeBrief.mode === 'seed') {
+            dir.activeBrief.targetArcId = created.id;
         }
     }
 
-    // Set Active Brief (with hard spoiler protection!)
     if (dir.activeBrief && typeof dir.activeBrief === 'object') {
         const validModes = ['breathe', 'seed', 'pressure', 'payoff', 'nudge'];
         let mode = validModes.includes(dir.activeBrief.mode) ? dir.activeBrief.mode : 'breathe';
-        let targetId = dir.activeBrief.targetThreadId || null;
+        let targetId = dir.activeBrief.targetArcId || dir.activeBrief.targetThreadId || null;
         let instruction = String(dir.activeBrief.writerInstruction || '').trim();
         let oppWindow = String(dir.activeBrief.opportunityWindow || '').trim();
 
-        const targetThread = targetId
+        const targetArc = targetId
             ? next.chronicle.threads.find((t) => t.id === targetId && t.status === 'active')
             : null;
 
-        // Prevent premature payoff leak!
         if (mode === 'payoff') {
-            const planted = targetThread?.plantedBreadcrumbs?.length || 0;
-            const req = Math.max(1, Number(targetThread?.requiredSeeds) || 2);
-            if (!targetThread || targetThread.phase !== 'ready' || planted < req) {
-                mode = targetThread ? 'pressure' : 'breathe';
-                instruction = targetThread?.currentBreadcrumb?.clue || 'Let the current scene unfold naturally.';
-                oppWindow = targetThread?.currentBreadcrumb?.opportunityWindow || '';
+            const planted = targetArc?.plantedBreadcrumbs?.length || 0;
+            const req = Math.max(1, Number(targetArc?.requiredSeeds) || 2);
+            if (!targetArc || targetArc.phase !== 'ready' || planted < req) {
+                mode = targetArc ? 'pressure' : 'breathe';
+                instruction = targetArc?.currentBreadcrumb?.clue || 'Let the current scene unfold at its natural pace.';
+                oppWindow = targetArc?.currentBreadcrumb?.opportunityWindow || '';
             }
         }
 
-        // Prevent repeating a seed in the exact same scene where it was already planted
-        if ((mode === 'seed' || mode === 'pressure') && targetThread && targetThread.lastPlantedScene === next.scene.sceneNumber) {
+        if ((mode === 'seed' || mode === 'pressure') && targetArc && targetArc.lastPlantedScene === next.scene.sceneNumber) {
             mode = 'breathe';
             targetId = null;
-            instruction = 'Let the scene continue naturally without forcing additional plot hooks.';
+            instruction = 'Let the scene continue without forcing additional plot cues.';
         }
 
         next.activeBrief = {
@@ -2120,9 +2685,6 @@ function applyDirectorResult(prevState, dir, settings) {
     return next;
 }
 
-/**
- * Decides if DIRECTOR (Showrunner) should run automatically after Pulse — ZERO message-count timers!
- */
 function shouldTriggerDirector(updatedState, settings) {
     if (!settings.autoDirector || !settings.workers?.director?.enabled) {
         return { shouldRun: false, reason: '' };
@@ -2130,26 +2692,27 @@ function shouldTriggerDirector(updatedState, settings) {
 
     const momentum = updatedState.scene?.momentum;
     if (momentum === 'scene_shift') {
-        return { shouldRun: true, reason: `Смена сцены (переход к Сцене #${updatedState.scene.sceneNumber})` };
+        return { shouldRun: true, reason: tr('reasonSceneShift', { num: updatedState.scene.sceneNumber }) };
     }
     if (momentum === 'timeskip') {
-        return { shouldRun: true, reason: `Скачок времени в мире (Сцена #${updatedState.scene.sceneNumber})` };
+        return { shouldRun: true, reason: tr('reasonTimeskip', { num: updatedState.scene.sceneNumber }) };
     }
     if (momentum === 'stagnation') {
-        return { shouldRun: true, reason: 'Обнаружен застой в сцене — нужен деликатный импульс' };
+        return { shouldRun: true, reason: tr('reasonStagnation') };
     }
 
-    const activeThreads = (updatedState.chronicle?.threads || []).filter((t) => t.status === 'active');
-    if (activeThreads.length === 0 && settings.autoGenerateHooks) {
-        return { shouldRun: true, reason: 'Инициализация первых сюжетных нитей истории' };
+    const activeArcs = (updatedState.chronicle?.threads || []).filter((t) => t.status === 'active');
+    if (activeArcs.length === 0 && settings.autoGenerateHooks) {
+        return { shouldRun: true, reason: tr('reasonBootstrap') };
     }
 
     return { shouldRun: false, reason: '' };
 }
 
 /**
- * Checks whether the currently active Chat Completion preset uses the {{actave_advise}} macro
- * in an enabled prompt entry, to prevent duplicate prompt injection in 'auto' mode.
+ * Checks whether the currently active Chat Completion preset explicitly invokes
+ * {{actave_advise}}, {{actave_advice}}, or {{outlet::ActaveAdvise}} / {{outlet::<outletName>}}
+ * in an enabled prompt entry, preventing duplicate depth injection in 'auto' mode.
  */
 function isMacroActiveInCurrentPreset() {
     try {
@@ -2157,69 +2720,202 @@ function isMacroActiveInCurrentPreset() {
         const oai = context.chatCompletionSettings;
         if (!oai || !Array.isArray(oai.prompts)) return false;
 
-        const orderEntry = Array.isArray(oai.prompt_order)
-            ? (oai.prompt_order.find((po) => po.character_id === 100001) || oai.prompt_order[0])
-            : null;
+        const settings = getSettings();
+        const customOutlet = String(settings.outletName || DEFAULT_OUTLET_NAME).trim();
+
+        const orderEntries = Array.isArray(oai.prompt_order) ? oai.prompt_order : [];
+        const charId = context.characterId !== undefined && context.characterId !== null ? String(context.characterId) : null;
+        const chosenOrder =
+            (charId && orderEntries.find((po) => String(po?.character_id) === charId)) ||
+            orderEntries.find((po) => String(po?.character_id) === '100001') ||
+            orderEntries.find((po) => String(po?.character_id) === '100000') ||
+            orderEntries[0] ||
+            null;
+
         const enabledIds = new Set(
-            orderEntry?.order
-                ? orderEntry.order.filter((x) => x.enabled).map((x) => x.identifier)
-                : oai.prompts.filter((p) => p.enabled).map((p) => p.identifier),
+            chosenOrder?.order
+                ? chosenOrder.order.filter((x) => x && x.enabled).map((x) => x.identifier)
+                : oai.prompts.filter((p) => p && p.enabled).map((p) => p.identifier),
         );
 
-        return oai.prompts.some(
-            (p) =>
-                enabledIds.has(p.identifier) &&
-                typeof p.content === 'string' &&
-                (p.content.includes(`{{${MACRO_NAME}}}`) || p.content.includes('{{actave_advice}}')),
-        );
+        const outletNames = new Set([DEFAULT_OUTLET_NAME, MACRO_NAME, customOutlet].filter(Boolean));
+        const macroRe = /\{\{\s*(?:actave_advise|actave_advice)\s*\}\}/i;
+        const outletRe = /\{\{\s*outlet\s*::?\s*([^}|]+?)\s*\}\}/gi;
+
+        return oai.prompts.some((p) => {
+            if (!p || !enabledIds.has(p.identifier) || typeof p.content !== 'string') return false;
+            if (macroRe.test(p.content)) return true;
+            outletRe.lastIndex = 0;
+            let m;
+            while ((m = outletRe.exec(p.content)) !== null) {
+                const key = String(m[1] || '').trim();
+                if (outletNames.has(key)) return true;
+            }
+            return false;
+        });
     } catch {
         return false;
     }
 }
 
+function clearDepthExtensionPrompt() {
+    try {
+        const context = SillyTavern.getContext();
+        if (typeof context.setExtensionPrompt !== 'function') return;
+        const settings = getSettings();
+        context.setExtensionPrompt(
+            EXTENSION_PROMPT_KEY,
+            '',
+            Number(settings.injectionPosition) ?? 1,
+            Number(settings.injectionDepth) ?? 2,
+            false,
+            Number(settings.injectionRole) ?? 0,
+        );
+    } catch {
+        // Non-fatal
+    }
+}
+
 /**
- * Computes the formatted writer injection string for the current chat state.
+ * Computes the formatted writer injection string.
+ * When `markConsumed` is true (called from {{actave_advise}} or {{outlet::ActaveAdvise}},
+ * including from inside a World Info Outlet entry!), automatically clears the fallback
+ * In-Chat Depth extension_prompt in 'auto' mode so the block is NEVER injected twice.
  */
-function getFormattedWriterBlock() {
+function getFormattedWriterBlock({ markConsumed = false } = {}) {
     const settings = getSettings();
     if (!settings.enabled || isInternalAdviseCall()) return '';
+
+    if (markConsumed && (settings.injectionMode || 'auto') === 'auto') {
+        clearDepthExtensionPrompt();
+    }
 
     const context = SillyTavern.getContext();
     const state = getStoryState();
     const recentText = getRecentChatExcerpt(2);
     return buildWriterInjection(state, {
         recentText,
-        userName: context.name1 || '{{user}}',
-        charName: context.name2 || '{{char}}',
+        userName: context.name1 || 'User',
+        charName: context.name2 || 'Character',
     });
 }
 
+function clearWiOutletBuffer() {
+    for (const k of Object.keys(wiOutletBuffer)) {
+        delete wiOutletBuffer[k];
+    }
+}
+
 /**
- * Synchronizes Actave's Fiction Advise's prompt injection with SillyTavern's extension_prompts & optional preset variable.
+ * Installs a non-enumerable native Outlet bridge onto SillyTavern's `extension_prompts` object
+ * so `{{outlet::ActaveAdvise}}` (and any custom `settings.outletName`) resolves natively in BOTH
+ * Legacy and Experimental Macro Engines — surviving `flushWIInjections()` without ever being
+ * auto-injected by `getExtensionPrompt()` or colliding with World Info entries sharing the same outlet!
  */
+function installOutletBridge() {
+    try {
+        const context = SillyTavern.getContext();
+        const extPrompts = context.extensionPrompts;
+        if (!extPrompts || typeof extPrompts !== 'object') return;
+
+        const settings = getSettings();
+        const customName = String(settings.outletName || DEFAULT_OUTLET_NAME).trim() || DEFAULT_OUTLET_NAME;
+        const targetNames = new Set([DEFAULT_OUTLET_NAME, MACRO_NAME, customName]);
+
+        // Clean up any previously installed custom outlet key that is no longer active
+        for (const prevProp of Array.from(installedOutletKeys)) {
+            const rawName = prevProp.replace(/^customWIOutlet_/, '');
+            if (!targetNames.has(rawName)) {
+                try {
+                    delete extPrompts[prevProp];
+                } catch {
+                    // Ignore
+                }
+                installedOutletKeys.delete(prevProp);
+            }
+        }
+
+        for (const outletKey of targetNames) {
+            const propName = `customWIOutlet_${outletKey}`;
+            const desc = Object.getOwnPropertyDescriptor(extPrompts, propName);
+
+            // Preserve any pre-existing enumerable WI value before wrapping
+            if (desc && desc.enumerable && desc.value?.value) {
+                wiOutletBuffer[outletKey] = String(desc.value.value);
+            }
+            if (desc && !desc.enumerable && installedOutletKeys.has(propName)) {
+                continue;
+            }
+
+            Object.defineProperty(extPrompts, propName, {
+                configurable: true,
+                enumerable: false, // Invisible to flushWIInjections() & getExtensionPrompt() loops!
+                get() {
+                    const s = getSettings();
+                    const wiPart = wiOutletBuffer[outletKey] || '';
+                    // Only respond on the currently configured outlet name (plus canonical defaults)
+                    const activeNames = new Set([
+                        DEFAULT_OUTLET_NAME,
+                        MACRO_NAME,
+                        String(s.outletName || DEFAULT_OUTLET_NAME).trim(),
+                    ]);
+                    if (!activeNames.has(outletKey) || !s.enabled || isInternalAdviseCall()) {
+                        return wiPart
+                            ? { value: wiPart, position: -1, depth: 0, scan: false, role: 0 }
+                            : undefined;
+                    }
+                    const advisePart = getFormattedWriterBlock({ markConsumed: true });
+                    const combined = [wiPart, advisePart].filter(Boolean).join('\n\n');
+                    if (!combined) return undefined;
+                    return {
+                        value: combined,
+                        position: -1, // extension_prompt_types.NONE
+                        depth: 0,
+                        scan: false,
+                        role: 0,
+                    };
+                },
+                set(incoming) {
+                    if (incoming && typeof incoming === 'object' && typeof incoming.value === 'string') {
+                        wiOutletBuffer[outletKey] = incoming.value;
+                    } else if (typeof incoming === 'string') {
+                        wiOutletBuffer[outletKey] = incoming;
+                    } else {
+                        delete wiOutletBuffer[outletKey];
+                    }
+                },
+            });
+            installedOutletKeys.add(propName);
+        }
+    } catch (err) {
+        console.warn("[Actave's Fiction Advise] Outlet bridge warning:", err);
+    }
+}
+
 function refreshPromptInjection({ clearOnly = false } = {}) {
     const context = SillyTavern.getContext();
+    installOutletBridge();
     if (typeof context.setExtensionPrompt !== 'function') return;
 
     const settings = getSettings();
     if (clearOnly || !settings.enabled) {
-        context.setExtensionPrompt(EXTENSION_PROMPT_KEY, '', settings.injectionPosition, settings.injectionDepth, false, settings.injectionRole);
+        clearDepthExtensionPrompt();
         return;
     }
 
     const state = getStoryState();
 
-    // Optional integration with Sunflower's Jumble {{getvar::narrative_shape}}
-    if (settings.syncPresetNarrativeVar && typeof context.executeSlashCommandsWithOptions === 'function') {
+    if (settings.syncPresetNarrativeVar) {
         const effectivePacing = state.scene?.pacingOverride || state.scene?.pacingMode || 'drift';
         const shapeText = effectivePacing === 'arc'
-            ? "Arc (via Actave's Fiction Advise). Stakes and consequences shift organically."
+            ? "Arc (via Actave's Fiction Advise). Stakes and consequences shift deliberately."
             : effectivePacing === 'aftermath'
-                ? "Aftermath Drift (via Actave's Fiction Advise). Quiet emotional processing; zero forced turning points."
-                : "Drift (via Actave's Fiction Advise). Atmosphere over destination; let mood and detail breathe.";
+                ? "Aftermath Drift (via Actave's Fiction Advise). Quiet emotional aftermath; zero forced turning points."
+                : "Drift (via Actave's Fiction Advise). Atmosphere over destination; let mood and subtext breathe.";
         try {
-            // Use ST's direct local variable setter if exposed on context or silent STscript
-            if (typeof context.chatMetadata?.variables === 'object') {
+            if (context.variables?.local?.set) {
+                context.variables.local.set('narrative_shape', shapeText);
+            } else if (typeof context.chatMetadata?.variables === 'object') {
                 context.chatMetadata.variables.narrative_shape = shapeText;
             }
         } catch {
@@ -2229,12 +2925,11 @@ function refreshPromptInjection({ clearOnly = false } = {}) {
 
     const mode = settings.injectionMode || 'auto';
     if (mode === 'macro_only' || (mode === 'auto' && isMacroActiveInCurrentPreset())) {
-        // Preset already places {{actave_advise}} explicitly — clear extension_prompt to avoid duplication!
-        context.setExtensionPrompt(EXTENSION_PROMPT_KEY, '', settings.injectionPosition, settings.injectionDepth, false, settings.injectionRole);
+        clearDepthExtensionPrompt();
         return;
     }
 
-    const block = getFormattedWriterBlock();
+    const block = getFormattedWriterBlock({ markConsumed: false });
     context.setExtensionPrompt(
         EXTENSION_PROMPT_KEY,
         block,
@@ -2245,13 +2940,10 @@ function refreshPromptInjection({ clearOnly = false } = {}) {
     );
 }
 
-/**
- * Runs PULSE (Archivist) on the latest chat state, then conditionally triggers DIRECTOR (Showrunner).
- */
 async function runPulseCycle({ manual = false, forceDirector = false } = {}) {
     if (engineStatus.busy) {
         if (manual && typeof toastr !== 'undefined') {
-            toastr.info("Actave's Fiction Advise уже обрабатывает запрос...");
+            toastr.info(tr('statusBusyToast'), tr('brandTitle'));
         }
         return null;
     }
@@ -2269,7 +2961,7 @@ async function runPulseCycle({ manual = false, forceDirector = false } = {}) {
 
     let state = getStoryState();
 
-    setStatus({ busy: true, worker: 'pulse', label: '✦ Архивариус сверяет сцену…', lastError: null });
+    setStatus({ busy: true, worker: 'pulse', label: tr('statusBusyPulse'), lastError: null });
     try {
         const recent = getRecentChatExcerpt(settings.contextMessagesForPulse || 4);
         const { systemPrompt, userPrompt } = buildPulsePrompts(state, recent, settings, {
@@ -2283,13 +2975,12 @@ async function runPulseCycle({ manual = false, forceDirector = false } = {}) {
         state = applyPulseResult(state, pulseJson, lastMesIdx);
         await saveStoryState(state, { recordSnapshot: true, mesId: lastMesIdx, swipeId });
 
-        // Check if Showrunner should wake up (Scene Shift, Timeskip, Stagnation, Bootstrap, or Forced)
         const dirDecision = forceDirector
-            ? { shouldRun: true, reason: 'Ручной вызов Шоураннера' }
+            ? { shouldRun: true, reason: tr('reasonManualDirector') }
             : shouldTriggerDirector(state, settings);
 
         if (dirDecision.shouldRun) {
-            setStatus({ busy: true, worker: 'director', label: `✦ Режиссура: ${dirDecision.reason}…`, lastError: null });
+            setStatus({ busy: true, worker: 'director', label: tr('statusBusyDirector', { reason: dirDecision.reason }), lastError: null });
             const dirRecent = getRecentChatExcerpt(settings.contextMessagesForDirector || 8);
             const charSummary = getCharacterSummary();
             const dirPrompts = buildDirectorPrompts(state, dirRecent, charSummary, settings, {
@@ -2308,25 +2999,22 @@ async function runPulseCycle({ manual = false, forceDirector = false } = {}) {
         }
 
         refreshPromptInjection();
-        setStatus({ busy: false, worker: null, label: 'Готов', lastError: null });
+        setStatus({ busy: false, worker: null, label: tr('statusReady'), lastError: null });
         return state;
     } catch (err) {
         const msg = err?.message || String(err);
-        console.error("[Actave's Fiction Advise] Pulse/Director error:", err);
-        setStatus({ busy: false, worker: null, label: 'Ошибка обновления', lastError: msg });
+        console.error("[Actave's Fiction Advise] Sync/Dramaturgy error:", err);
+        setStatus({ busy: false, worker: null, label: tr('statusUpdateFailed'), lastError: msg });
         if (manual && typeof toastr !== 'undefined') {
-            toastr.error(msg, "Actave's Fiction Advise");
+            toastr.error(msg, tr('brandTitle'));
         }
         return null;
     }
 }
 
-/**
- * Runs ONLY the Director (Showrunner) pass on current state.
- */
-async function runDirectorOnly(reason = 'Ручной пересмотр арок Шоураннером') {
+async function runDirectorOnly(reason = null) {
     if (engineStatus.busy) {
-        if (typeof toastr !== 'undefined') toastr.info("Actave's Fiction Advise уже занят...");
+        if (typeof toastr !== 'undefined') toastr.info(tr('statusBusyToast'), tr('brandTitle'));
         return null;
     }
 
@@ -2337,7 +3025,7 @@ async function runDirectorOnly(reason = 'Ручной пересмотр аро�
     const swipeId = chat[lastMesIdx]?.swipe_id ?? 0;
 
     let state = getStoryState();
-    setStatus({ busy: true, worker: 'director', label: '✦ Режиссёр выстраивает темп сцены…', lastError: null });
+    setStatus({ busy: true, worker: 'director', label: tr('statusBusyDirectorManual'), lastError: null });
 
     try {
         const recent = getRecentChatExcerpt(settings.contextMessagesForDirector || 8);
@@ -2345,7 +3033,7 @@ async function runDirectorOnly(reason = 'Ручной пересмотр аро�
         const { systemPrompt, userPrompt } = buildDirectorPrompts(state, recent, charSummary, settings, {
             userName: context.name1 || 'User',
             charName: context.name2 || 'Character',
-            triggerReason: reason,
+            triggerReason: reason || tr('reasonManualDirector'),
         });
 
         const rawReply = await callWorkerLLM('director', { systemPrompt, userPrompt });
@@ -2355,35 +3043,37 @@ async function runDirectorOnly(reason = 'Ручной пересмотр аро�
         await saveStoryState(state, { recordSnapshot: lastMesIdx >= 0, mesId: Math.max(0, lastMesIdx), swipeId });
         refreshPromptInjection();
 
-        setStatus({ busy: false, worker: null, label: 'Готов', lastError: null });
+        setStatus({ busy: false, worker: null, label: tr('statusReady'), lastError: null });
         return state;
     } catch (err) {
         const msg = err?.message || String(err);
-        console.error("[Actave's Fiction Advise] Director error:", err);
-        setStatus({ busy: false, worker: null, label: 'Ошибка Шоураннера', lastError: msg });
-        if (typeof toastr !== 'undefined') toastr.error(msg, "Actave's Fiction Advise — Шоураннер");
+        console.error("[Actave's Fiction Advise] Dramaturgy error:", err);
+        setStatus({ busy: false, worker: null, label: tr('statusUpdateFailed'), lastError: msg });
+        if (typeof toastr !== 'undefined') toastr.error(msg, tr('brandTitle'));
         return null;
     }
 }
 
-/**
- * Workshop: Decomposes a user's raw idea into a structured Chekhov's Gun thread and adds it to Chronicle.
- */
-async function workshopCreateThreadFromIdea({ rawIdea, surpriseMe = false, requiredSeeds = 2 }) {
-    if (!rawIdea || !rawIdea.trim()) throw new Error('Опиши идею хотя бы в одном предложении');
-    if (engineStatus.busy) throw new Error("Подожди завершения текущего запроса Actave's Fiction Advise");
+async function workshopCreateThreadFromIdea(arg1, arg2) {
+    const opts = typeof arg1 === 'object' && arg1 !== null
+        ? arg1
+        : { rawIdea: arg1, surpriseMe: false, requiredSeeds: arg2 };
+    const { rawIdea, surpriseMe = false, requiredSeeds = 2 } = opts;
+
+    if (!rawIdea || !String(rawIdea).trim()) throw new Error(tr('toastWriteIdeaFirst'));
+    if (engineStatus.busy) throw new Error(tr('statusBusyToast'));
 
     const context = SillyTavern.getContext();
     const settings = getSettings();
     const state = getStoryState();
 
-    setStatus({ busy: true, worker: 'workshop', label: '✦ Ателье раскладывает замысел по фазам…', lastError: null });
+    setStatus({ busy: true, worker: 'workshop', label: tr('statusBusyDecompose'), lastError: null });
     try {
         const recent = getRecentChatExcerpt(6);
         const charContext = getCharacterSummary();
         const { systemPrompt, userPrompt } = buildWorkshopDecomposePrompts({
-            rawIdea: rawIdea.trim(),
-            surpriseMe,
+            rawIdea: String(rawIdea).trim(),
+            surpriseMe: Boolean(surpriseMe),
             requiredSeeds: Math.max(1, Number(requiredSeeds) || 2),
             state,
             recentMessages: recent,
@@ -2395,56 +3085,54 @@ async function workshopCreateThreadFromIdea({ rawIdea, surpriseMe = false, requi
 
         const rawReply = await callWorkerLLM('workshop', { systemPrompt, userPrompt });
         const parsed = extractJsonObject(rawReply);
+        const setupObj = parsed.currentSetup || parsed.currentBreadcrumb || {};
 
-        const newThread = {
-            id: uid('thr'),
-            title: String(parsed.title || 'Новая сюжетная нить').trim(),
-            publicHint: String(parsed.publicHint || 'Задуманная сюжетная линия').trim(),
+        const newArc = {
+            id: uid('arc'),
+            title: String(parsed.title || tr('unnamedArc')).trim(),
+            publicHint: String(parsed.publicHint || tr('unnamedArc')).trim(),
             origin: surpriseMe ? 'director' : 'user',
             spoilerHidden: Boolean(surpriseMe),
             status: 'active',
             phase: parsed.phase === 'dormant' ? 'dormant' : 'seed',
             secretPayoff: String(parsed.secretPayoff || rawIdea).trim(),
-            requiredSeeds: Math.max(1, Number(parsed.requiredSeeds) || Number(requiredSeeds) || 2),
+            requiredSeeds: Math.max(1, Number(parsed.requiredSetups ?? parsed.requiredSeeds) || Number(requiredSeeds) || 2),
             plantedBreadcrumbs: [],
             lastPlantedScene: 0,
             currentBreadcrumb: {
-                clue: String(parsed.currentBreadcrumb?.clue || '').trim(),
-                opportunityWindow: String(parsed.currentBreadcrumb?.opportunityWindow || 'Когда позволит ритм сцены').trim(),
+                clue: String(setupObj.clue || '').trim(),
+                opportunityWindow: String(setupObj.opportunityWindow || 'When the scene rhythm permits').trim(),
             },
-            payoffWindow: String(parsed.payoffWindow || 'Когда созреют предпосылки').trim(),
-            lastShift: surpriseMe ? 'Создано в режиме «Удиви меня»' : 'Создано соавтором через Мастерскую',
+            payoffWindow: String(parsed.payoffWindow || 'When all setups are in place').trim(),
+            lastShift: surpriseMe ? 'Drafted blind at the Desk' : 'Drafted at the Desk',
         };
 
-        state.chronicle.threads.push(newThread);
+        state.chronicle.threads.push(newArc);
 
-        // If currently in neutral breathe mode, gently queue the first seed!
-        if (!state.activeBrief?.targetThreadId && newThread.currentBreadcrumb.clue) {
+        if (!state.activeBrief?.targetThreadId && newArc.currentBreadcrumb.clue) {
             state.activeBrief = {
                 mode: 'seed',
-                targetThreadId: newThread.id,
-                writerInstruction: newThread.currentBreadcrumb.clue,
-                opportunityWindow: newThread.currentBreadcrumb.opportunityWindow,
+                targetThreadId: newArc.id,
+                writerInstruction: newArc.currentBreadcrumb.clue,
+                opportunityWindow: newArc.currentBreadcrumb.opportunityWindow,
                 generatedAtScene: state.scene.sceneNumber,
             };
         }
 
         await saveStoryState(state);
         refreshPromptInjection();
-        setStatus({ busy: false, worker: null, label: 'Готов', lastError: null });
-        return newThread;
+        setStatus({ busy: false, worker: null, label: tr('statusReady'), lastError: null });
+        return newArc;
     } catch (err) {
         const msg = err?.message || String(err);
-        setStatus({ busy: false, worker: null, label: 'Ошибка Мастерской', lastError: msg });
+        setStatus({ busy: false, worker: null, label: tr('statusUpdateFailed'), lastError: msg });
         throw err;
     }
 }
 
-/**
- * Workshop: Generates 3 brainstormed arc proposals OR plants 1 blind hidden twist directly behind Fog of War!
- */
-async function workshopBrainstorm({ blindTwist = false } = {}) {
-    if (engineStatus.busy) throw new Error("Подожди завершения текущего запроса Actave's Fiction Advise");
+async function workshopBrainstorm({ blindTwist = false, blindInsert = false, userGuidance = '' } = {}) {
+    if (engineStatus.busy) throw new Error(tr('statusBusyToast'));
+    const isBlind = Boolean(blindTwist || blindInsert);
 
     const context = SillyTavern.getContext();
     const settings = getSettings();
@@ -2453,7 +3141,7 @@ async function workshopBrainstorm({ blindTwist = false } = {}) {
     setStatus({
         busy: true,
         worker: 'workshop',
-        label: blindTwist ? '✦ Режиссёр закладывает скрытую нить…' : '✦ Ателье подбирает сюжетные эскизы…',
+        label: isBlind ? tr('statusBusyBlind') : tr('statusBusyBrainstorm'),
         lastError: null,
     });
 
@@ -2461,8 +3149,9 @@ async function workshopBrainstorm({ blindTwist = false } = {}) {
         const recent = getRecentChatExcerpt(8);
         const charContext = getCharacterSummary();
         const { systemPrompt, userPrompt } = buildWorkshopBrainstormPrompts({
-            count: blindTwist ? 1 : 3,
-            blindMode: blindTwist,
+            count: isBlind ? 1 : 3,
+            blindMode: isBlind,
+            userGuidance,
             state,
             recentMessages: recent,
             charContext,
@@ -2473,51 +3162,63 @@ async function workshopBrainstorm({ blindTwist = false } = {}) {
 
         const rawReply = await callWorkerLLM('workshop', { systemPrompt, userPrompt });
         const parsed = extractJsonObject(rawReply);
-        const proposals = Array.isArray(parsed.proposals) ? parsed.proposals : [];
+        const rawProposals = Array.isArray(parsed.proposals)
+            ? parsed.proposals
+            : (parsed && typeof parsed === 'object' && parsed.title ? [parsed] : []);
 
-        if (blindTwist && proposals.length > 0) {
-            const p = proposals[0];
-            const hiddenThread = {
-                id: uid('thr'),
-                title: String(p.title || 'Тайная нить').trim(),
-                publicHint: String(p.publicHint || 'Что-то тихо назревает в тени...').trim(),
+        const normalizedProposals = rawProposals.map((p) => {
+            const setupObj = p.currentSetup || p.currentBreadcrumb || {};
+            return {
+                title: String(p.title || tr('unnamedArc')).trim(),
+                publicHint: String(p.publicHint || 'Sealed Undercurrent').trim(),
+                pitch: String(p.pitch || '').trim(),
+                secretPayoff: String(p.secretPayoff || '').trim(),
+                requiredSeeds: Math.max(1, Number(p.requiredSetups ?? p.requiredSeeds) || Number(settings.defaultRequiredSeeds) || 2),
+                firstClue: String(p.firstClue || setupObj.clue || '').trim(),
+                opportunityWindow: String(p.opportunityWindow || setupObj.opportunityWindow || 'In a quiet pause').trim(),
+                payoffWindow: String(p.payoffWindow || 'When dramatically earned').trim(),
+            };
+        });
+
+        if (isBlind && normalizedProposals.length > 0) {
+            const p = normalizedProposals[0];
+            const hiddenArc = {
+                id: uid('arc'),
+                title: p.title,
+                publicHint: p.publicHint,
                 origin: 'director',
                 spoilerHidden: true,
                 status: 'active',
                 phase: 'seed',
-                secretPayoff: String(p.secretPayoff || '').trim(),
-                requiredSeeds: Math.max(1, Number(p.requiredSeeds) || Number(settings.defaultRequiredSeeds) || 2),
+                secretPayoff: p.secretPayoff,
+                requiredSeeds: p.requiredSeeds,
                 plantedBreadcrumbs: [],
                 lastPlantedScene: 0,
                 currentBreadcrumb: {
-                    clue: String(p.currentBreadcrumb?.clue || '').trim(),
-                    opportunityWindow: String(p.currentBreadcrumb?.opportunityWindow || 'В спокойной паузе').trim(),
+                    clue: p.firstClue,
+                    opportunityWindow: p.opportunityWindow,
                 },
-                payoffWindow: String(p.payoffWindow || 'Когда созреет драматический момент').trim(),
-                lastShift: 'Тайное ружьё заложено вслепую',
+                payoffWindow: p.payoffWindow,
+                lastShift: 'Sealed blind behind the curtain',
             };
-            state.chronicle.threads.push(hiddenThread);
+            state.chronicle.threads.push(hiddenArc);
             settings.spoilerShield = true;
             await saveStoryState(state);
             refreshPromptInjection();
-            setStatus({ busy: false, worker: null, label: 'Готов', lastError: null });
-            return { blindThread: hiddenThread, proposals: [] };
+            setStatus({ busy: false, worker: null, label: tr('statusReady'), lastError: null });
+            return { blindThread: hiddenArc, proposals: [] };
         }
 
-        setStatus({ busy: false, worker: null, label: 'Готов', lastError: null });
-        return { blindThread: null, proposals };
+        setStatus({ busy: false, worker: null, label: tr('statusReady'), lastError: null });
+        return { blindThread: null, proposals: normalizedProposals };
     } catch (err) {
         const msg = err?.message || String(err);
-        setStatus({ busy: false, worker: null, label: 'Ошибка Мастерской', lastError: msg });
+        setStatus({ busy: false, worker: null, label: tr('statusUpdateFailed'), lastError: msg });
         throw err;
     }
 }
 
-
-/* ================= src/ui.js ================= */
-/**
- * Actave's Fiction Advise — Floating Window UI inspired by Character Psyche
- */
+/* ================= Floating Window UI — Character Psyche Aesthetic ================= */
 
 let activeTab = 'threads'; // 'threads' | 'knowledge' | 'scene' | 'workshop' | 'connections'
 let brainstormProposals = [];
@@ -2563,14 +3264,16 @@ function renderStars(plantedCount, requiredCount) {
             parts.push('<span class="is-empty">✧</span>');
         }
     }
-    return `<span class="afa-stars" title="Подводки по сценам: ${done} из ${req}">${parts.join('')}</span>`;
+    const title = escapeHtml(tr('starsTitle', { done, req }));
+    return `<span class="afa-stars" title="${title}">${parts.join('')}</span>`;
 }
 
-function notify(type, msg, title = "Actave's Fiction Advise") {
+function notify(type, msg, title = null) {
+    const tTitle = title || tr('brandTitle');
     if (typeof toastr !== 'undefined' && toastr[type]) {
-        toastr[type](msg, title);
+        toastr[type](msg, tTitle);
     } else {
-        console.log(`[${title}] (${type}): ${msg}`);
+        console.log(`[${tTitle}] (${type}): ${msg}`);
     }
 }
 
@@ -2578,6 +3281,8 @@ function notify(type, msg, title = "Actave's Fiction Advise") {
  * Settings drawer HTML inside SillyTavern's Extensions tab.
  */
 function getFallbackSettingsHtml() {
+    const s = getSettings();
+    const outlet = escapeHtml(s.outletName || DEFAULT_OUTLET_NAME);
     return `
 <div class="actaves-fiction-advise-settings">
     <div class="inline-drawer">
@@ -2588,15 +3293,19 @@ function getFallbackSettingsHtml() {
         <div class="inline-drawer-content actaves-fiction-advise-settings-body">
             <div class="afa-settings-card">
                 <label class="afa-check-row" for="al_enabled">
-                    <input id="al_enabled" type="checkbox" />
-                    <span>Включить Actave's Fiction Advise (всплывающее окно и память сцены)</span>
+                    <input id="al_enabled" type="checkbox" ${s.enabled ? 'checked' : ''} />
+                    <span id="al_ext_enable_lbl">${escapeHtml(tr('extEnableCheckbox'))}</span>
                 </label>
                 <div class="afa-btn-cluster">
-                    <button id="al_open_drawer_btn" class="afa-ghost-btn" type="button">✦ Открыть окно</button>
-                    <button id="al_reset_pos_btn" class="afa-ghost-btn" type="button">Сбросить позицию окна</button>
+                    <button id="al_open_drawer_btn" class="afa-ghost-btn" type="button">${escapeHtml(tr('extOpenWinBtn'))}</button>
+                    <button id="al_reset_pos_btn" class="afa-ghost-btn" type="button">${escapeHtml(tr('extResetPosBtn'))}</button>
+                    <select id="al_ui_lang" class="afa-select" style="width:auto;padding:4px 8px">
+                        <option value="en" ${getUiLang() === 'en' ? 'selected' : ''}>EN · English</option>
+                        <option value="ru" ${getUiLang() === 'ru' ? 'selected' : ''}>RU · Русский</option>
+                    </select>
                 </div>
-                <div class="afa-settings-note">
-                    Все сюжетные нити, туман войны, фаервол знаний, подключения API и настройки темпа доступны прямо во всплывающем окне расширения.
+                <div id="al_ext_note" class="afa-settings-note">
+                    ${escapeHtml(tr('extPanelNote', { outlet }))}
                 </div>
             </div>
         </div>
@@ -2607,6 +3316,22 @@ function getFallbackSettingsHtml() {
 function syncSettingsInputs() {
     const s = getSettings();
     $('#al_enabled').prop('checked', Boolean(s.enabled));
+    $('#al_ui_lang').val(getUiLang());
+    const enableLbl = document.getElementById('al_ext_enable_lbl');
+    if (enableLbl) enableLbl.textContent = tr('extEnableCheckbox');
+    const openBtn = document.getElementById('al_open_drawer_btn');
+    if (openBtn) openBtn.textContent = tr('extOpenWinBtn');
+    const resetBtn = document.getElementById('al_reset_pos_btn');
+    if (resetBtn) resetBtn.textContent = tr('extResetPosBtn');
+    const noteEl = document.getElementById('al_ext_note');
+    if (noteEl) noteEl.textContent = tr('extPanelNote', { outlet: s.outletName || DEFAULT_OUTLET_NAME });
+
+    const wandItem = document.getElementById('al_wand_item');
+    if (wandItem) wandItem.title = tr('wandHint');
+    const sendBtn = document.getElementById('al_sendbar_btn');
+    if (sendBtn && !getEngineStatus().busy) sendBtn.title = `${tr('brandTitle')} — ${tr('wandHint')}`;
+    const pill = document.getElementById('afa_pill');
+    if (pill) pill.title = tr('pillHint');
 }
 
 function bindSettingsPanelEvents() {
@@ -2621,6 +3346,15 @@ function bindSettingsPanelEvents() {
         }
         saveSettings();
         refreshPromptInjection();
+        syncFloatingVisibility();
+    });
+
+    $('#al_ui_lang').off('change').on('change', function () {
+        const nextLang = String($(this).val() || 'en') === 'ru' ? 'ru' : 'en';
+        const s = getSettings();
+        s.uiLanguage = nextLang;
+        saveSettings();
+        syncSettingsInputs();
         syncFloatingVisibility();
     });
 
@@ -2789,10 +3523,11 @@ function updatePillContent() {
     const pacingWord = PACING_LABELS[effectivePacing] || effectivePacing;
 
     pill.classList.toggle('is-busy', Boolean(st.busy));
+    pill.title = tr('pillHint');
     const subText = st.busy ? st.label.replace(/^✦\s*/, '') : `${sceneRoman} · ${pacingWord}`;
 
     pill.innerHTML = `
-        <span class="afa-pill-label"><span class="afa-pill-star">✦</span> Actave's Advise ── .✦</span>
+        <span class="afa-pill-label"><span class="afa-pill-star">✦</span> ${escapeHtml(tr('brandShort'))} ── .✦</span>
         <span class="afa-pill-sub">${escapeHtml(subText)}</span>
     `;
 }
@@ -2823,9 +3558,6 @@ function syncFloatingVisibility() {
     }
 }
 
-/**
- * Mounts global UI elements: Floating Window, Floating Pill, Magic Wand item, and Send Bar icon.
- */
 function mountGlobalUI() {
     if (!document.getElementById('al_wand_item')) {
         const wandMenu = document.getElementById('extensionsMenu');
@@ -2833,7 +3565,7 @@ function mountGlobalUI() {
             const item = document.createElement('div');
             item.id = 'al_wand_item';
             item.className = 'list-group-item flex-container flexGap5 interactable';
-            item.title = "Открыть или скрыть окно Actave's Fiction Advise";
+            item.title = tr('wandHint');
             item.innerHTML = `
                 <div class="fa-fw fa-solid fa-feather-pointed extensionsMenuExtensionButton"></div>
                 <span>Actave's Fiction Advise</span>
@@ -2849,7 +3581,7 @@ function mountGlobalUI() {
             const btn = document.createElement('div');
             btn.id = 'al_sendbar_btn';
             btn.className = 'fa-solid fa-feather-pointed interactable afa-sendbar-icon';
-            btn.title = "Actave's Fiction Advise — Открыть / закрыть окно";
+            btn.title = `${tr('brandTitle')} — ${tr('wandHint')}`;
             btn.tabIndex = 0;
             btn.addEventListener('click', () => toggleDrawer());
             bar.appendChild(btn);
@@ -2860,7 +3592,7 @@ function mountGlobalUI() {
         const pill = document.createElement('div');
         pill.id = 'afa_pill';
         pill.className = 'afa-pill afa-hidden';
-        pill.title = "Нажми, чтобы раскрыть окно Actave's Fiction Advise (можно перетаскивать)";
+        pill.title = tr('pillHint');
         document.body.appendChild(pill);
         attachDraggable(pill, null, 'pillPos', () => setWindowOpen(true));
     }
@@ -2897,7 +3629,9 @@ function mountGlobalUI() {
             const sendBtn = document.getElementById('al_sendbar_btn');
             if (sendBtn) {
                 sendBtn.classList.toggle('is-busy', Boolean(st.busy));
-                sendBtn.title = st.busy ? `Actave's Fiction Advise: ${st.label}` : "Actave's Fiction Advise — Открыть / закрыть окно";
+                sendBtn.title = st.busy
+                    ? `${tr('brandTitle')}: ${st.label}`
+                    : `${tr('brandTitle')} — ${tr('wandHint')}`;
             }
             updateWindowStatusLine();
             updatePillContent();
@@ -2921,16 +3655,16 @@ function updateWindowStatusLine() {
         return;
     }
     if (st.lastError) {
-        el.textContent = `Ошибка: ${st.lastError}`;
+        el.textContent = `${tr('statusErrorPrefix')}: ${st.lastError}`;
         return;
     }
 
     const sceneRoman = toRoman(state.scene?.sceneNumber || 1);
-    const momentumText = MOMENTUM_LABELS[state.scene?.momentum || 'continuous'] || 'Сцена длится';
+    const momentumText = getMomentumLabel(state.scene?.momentum || 'continuous');
     const effectivePacing = state.scene?.pacingOverride || state.scene?.pacingMode || 'drift';
     const pacingText = PACING_LABELS[effectivePacing] || effectivePacing;
     const loc = state.scene?.location ? ` · ${state.scene.location}` : '';
-    el.textContent = `Сцена ${sceneRoman} · ${momentumText} · ${pacingText}${loc}`;
+    el.textContent = `${tr('sceneWord')} ${sceneRoman} · ${momentumText} · ${pacingText}${loc}`;
 }
 
 /* ================= In-Window Sheet Modal ================= */
@@ -2948,7 +3682,10 @@ function closeSheet() {
     return true;
 }
 
-function openSheet({ title, bodyHtml, confirmLabel = 'Сохранить', cancelLabel = 'Отмена', hideCancel = false }) {
+function openSheet({ title, bodyHtml, confirmLabel = null, cancelLabel = null, hideCancel = false }) {
+    const okLbl = confirmLabel || tr('btnSave');
+    const noLbl = cancelLabel || tr('btnCancel');
+
     return new Promise((resolve) => {
         const sheet = document.getElementById('afa_sheet');
         if (!sheet) {
@@ -2971,8 +3708,8 @@ function openSheet({ title, bodyHtml, confirmLabel = 'Сохранить', cance
                     ${bodyHtml}
                 </div>
                 <div class="afa-row-between" style="margin-top:4px;justify-content:flex-end">
-                    ${hideCancel ? '' : `<button type="button" class="afa-ghost-btn" data-sheet-cancel="1">${escapeHtml(cancelLabel)}</button>`}
-                    <button type="button" class="afa-ctrl-pill is-fog-on" data-sheet-ok="1">✦ ${escapeHtml(confirmLabel)}</button>
+                    ${hideCancel ? '' : `<button type="button" class="afa-ghost-btn" data-sheet-cancel="1">${escapeHtml(noLbl)}</button>`}
+                    <button type="button" class="afa-ctrl-pill is-fog-on" data-sheet-ok="1">✦ ${escapeHtml(okLbl)}</button>
                 </div>
             </div>
         `;
@@ -3027,53 +3764,57 @@ function renderDrawer() {
     const settings = getSettings();
     const state = getStoryState();
     const shield = Boolean(settings.spoilerShield);
+    const langCode = getUiLang().toUpperCase();
 
-    const activeThreadsCount = (state.chronicle?.threads || []).filter((t) => t.status === 'active').length;
+    const activeArcsCount = (state.chronicle?.threads || []).filter((t) => t.status === 'active').length;
     const knownCharsCount = (state.knowledgeState?.characters || []).length;
 
     let tabBody = '';
-    if (activeTab === 'threads') tabBody = renderThreadsTab(state, settings);
+    if (activeTab === 'threads') tabBody = renderArcsTab(state, settings);
     else if (activeTab === 'knowledge') tabBody = renderKnowledgeTab(state, settings);
     else if (activeTab === 'scene') tabBody = renderSceneTab(state, settings);
-    else if (activeTab === 'workshop') tabBody = renderWorkshopTab(state, settings);
+    else if (activeTab === 'workshop') tabBody = renderDeskTab(state, settings);
     else if (activeTab === 'connections') tabBody = renderConnectionsTab(settings);
 
     win.innerHTML = `
         <div class="afa-win-header">
             <div class="afa-win-toprow">
-                <div class="afa-drag-zone" title="Перетащи за заголовок, чтобы передвинуть окно">
-                    <div class="afa-brand-mark">✦ Actave's Fiction Advise ── .✦</div>
+                <div class="afa-drag-zone" title="${escapeHtml(tr('dragHint'))}">
+                    <div class="afa-brand-mark">✦ ${escapeHtml(tr('brandTitle'))} ── .✦</div>
                     <div id="afa_status_line" class="afa-status-whisper"></div>
                 </div>
                 <div class="afa-win-controls">
-                    <button type="button" class="afa-ctrl-pill ${shield ? 'is-fog-on' : 'is-author'}" data-action="toggle-shield" title="Переключить режим защиты от спойлеров («Туман войны») / полный доступ Соавтора">
-                        ${shield ? '✦ Туман войны' : '✧ Соавтор'}
+                    <button type="button" class="afa-ctrl-pill ${shield ? 'is-fog-on' : 'is-author'}" data-action="toggle-shield" title="${escapeHtml(tr('shieldHint'))}">
+                        ${escapeHtml(shield ? tr('shieldOn') : tr('shieldOff'))}
                     </button>
-                    <button type="button" class="afa-ghost-btn" data-action="run-pulse" title="Сверить сцену, фаервол знаний и подводки по последним сообщениям">
-                        Архивариус
+                    <button type="button" class="afa-ghost-btn" data-action="run-pulse" title="${escapeHtml(tr('btnSyncSceneHint'))}">
+                        ${escapeHtml(tr('btnSyncScene'))}
                     </button>
-                    <button type="button" class="afa-ghost-btn" data-action="run-director" title="Попросить Режиссёра обновить темп, закулисье и бриф сцены">
-                        Режиссура
+                    <button type="button" class="afa-ghost-btn" data-action="run-director" title="${escapeHtml(tr('btnDramaturgyHint'))}">
+                        ${escapeHtml(tr('btnDramaturgy'))}
                     </button>
-                    <button type="button" class="afa-close-btn" data-action="close-window" title="Свернуть окно в мини-плашку (Esc)">✕</button>
+                    <button type="button" class="afa-ghost-btn" data-action="toggle-lang" title="${escapeHtml(tr('langToggleHint'))}">
+                        ${langCode}
+                    </button>
+                    <button type="button" class="afa-close-btn" data-action="close-window" title="${escapeHtml(tr('closeHint'))}">✕</button>
                 </div>
             </div>
 
             <div class="afa-nav">
                 <button type="button" class="afa-tab ${activeTab === 'threads' ? 'active' : ''}" data-tab="threads">
-                    Нити <span class="afa-tab-count">${activeThreadsCount}</span>
+                    ${escapeHtml(tr('tabArcs'))} <span class="afa-tab-count">${activeArcsCount}</span>
                 </button>
                 <button type="button" class="afa-tab ${activeTab === 'knowledge' ? 'active' : ''}" data-tab="knowledge">
-                    Психика и знания <span class="afa-tab-count">${knownCharsCount}</span>
+                    ${escapeHtml(tr('tabKnowledge'))} <span class="afa-tab-count">${knownCharsCount}</span>
                 </button>
                 <button type="button" class="afa-tab ${activeTab === 'scene' ? 'active' : ''}" data-tab="scene">
-                    Сцена и мир
+                    ${escapeHtml(tr('tabScene'))}
                 </button>
                 <button type="button" class="afa-tab ${activeTab === 'workshop' ? 'active' : ''}" data-tab="workshop">
-                    Ателье
+                    ${escapeHtml(tr('tabDesk'))}
                 </button>
                 <button type="button" class="afa-tab ${activeTab === 'connections' ? 'active' : ''}" data-tab="connections">
-                    API и опции
+                    ${escapeHtml(tr('tabSettings'))}
                 </button>
             </div>
         </div>
@@ -3087,61 +3828,55 @@ function renderDrawer() {
     updateWindowStatusLine();
 }
 
-/* ================= Tab 1: Story Threads & Brief ================= */
+/* ================= Tab 1: Plot Arcs & Stage Cue ================= */
 
-function renderThreadsTab(state, settings) {
+function renderArcsTab(state, settings) {
     const shield = Boolean(settings.spoilerShield);
     const brief = state.activeBrief || { mode: 'breathe' };
     const effectivePacing = state.scene?.pacingOverride || state.scene?.pacingMode || 'drift';
     const isPinnedPacing = Boolean(state.scene?.pacingOverride);
 
-    const targetThread = brief.targetThreadId
+    const targetArc = brief.targetThreadId
         ? (state.chronicle?.threads || []).find((t) => t.id === brief.targetThreadId)
         : null;
-    const maskBrief = shield && targetThread?.spoilerHidden && brief.mode !== 'breathe';
+    const maskBrief = shield && targetArc?.spoilerHidden && brief.mode !== 'breathe';
 
-    const modeTitles = {
-        breathe: 'Тишина и дыхание сцены',
-        seed: 'Тонкая подводка (посев)',
-        pressure: 'Сгущение атмосферы',
-        payoff: 'Развязка созрела',
-        nudge: 'Мягкий импульс',
-    };
+    const modeLabel = tr(`briefMode_${brief.mode || 'breathe'}`);
 
     const briefHtml = `
         <div class="afa-psyche-card is-brief">
             <div class="afa-entry-top">
-                <span class="afa-psyche-tag is-bright">✦ Директива для Actave · ${escapeHtml(modeTitles[brief.mode] || 'Дыхание сцены')} ── .✦</span>
+                <span class="afa-psyche-tag is-bright">✦ ${escapeHtml(tr('briefHeader', { mode: modeLabel }))} ── .✦</span>
                 <div class="afa-entry-meta">
-                    <button type="button" class="afa-text-action is-accent" data-action="cycle-pacing" title="Нажми, чтобы переключить или зафиксировать режим темпа (Авто / Drift / Arc / Aftermath)">
+                    <button type="button" class="afa-text-action is-accent" data-action="cycle-pacing" title="${escapeHtml(tr('cyclePacingHint'))}">
                         ${isPinnedPacing ? '✦ ' : ''}${escapeHtml(PACING_LABELS[effectivePacing] || effectivePacing)}
                     </button>
-                    ${brief.mode !== 'breathe' ? `<button type="button" class="afa-text-action" data-action="force-breathe" title="Отменить подсказку и дать текущей сцене спокойно подышать">тишина</button>` : ''}
+                    ${brief.mode !== 'breathe' ? `<button type="button" class="afa-text-action" data-action="force-breathe" title="${escapeHtml(tr('forceBreatheHint'))}">${escapeHtml(tr('forceBreatheBtn'))}</button>` : ''}
                 </div>
             </div>
             <div class="afa-psyche-prose">
                 ${maskBrief
-                    ? 'Скрытая директива подготовлена за кулисами. В промпт передана только безопасная атмосферная деталь без спойлера развязки.'
-                    : escapeHtml(brief.writerInstruction || 'Никаких внешних крючков не форсируется — сцена развивается в естественном ритме персонажей.')}
+                    ? escapeHtml(tr('briefMaskedText'))
+                    : escapeHtml(brief.writerInstruction || tr('briefDefaultBreathe'))}
             </div>
             ${!maskBrief && brief.opportunityWindow
-                ? `<div class="afa-sub-line"><span class="afa-sub-label">Окно уместности</span>${escapeHtml(brief.opportunityWindow)}</div>`
+                ? `<div class="afa-sub-line"><span class="afa-sub-label">${escapeHtml(tr('labelOpportunityWindow'))}</span>${escapeHtml(brief.opportunityWindow)}</div>`
                 : ''}
         </div>
     `;
 
-    const threads = state.chronicle?.threads || [];
-    const activeList = threads.filter((t) => t.status !== 'resolved');
-    const resolvedList = threads.filter((t) => t.status === 'resolved');
+    const arcs = state.chronicle?.threads || [];
+    const activeList = arcs.filter((t) => t.status !== 'resolved');
+    const resolvedList = arcs.filter((t) => t.status === 'resolved');
 
     const renderCard = (t, idx) => {
         const masked = shield && t.spoilerHidden && t.status !== 'resolved' && t.phase !== 'ready';
         const req = Math.max(1, Number(t.requiredSeeds) || 2);
         const done = (t.plantedBreadcrumbs || []).length;
-        const phaseLabel = THREAD_PHASE_LABELS[t.phase] || t.phase;
+        const phaseLabel = getPhaseLabel(t.phase);
         const titleDisplay = masked
-            ? (t.publicHint || `Незримая нить ${toRoman(idx + 1)}`)
-            : (t.title || 'Без названия');
+            ? (t.publicHint || tr('maskedArcFallback', { roman: toRoman(idx + 1) }))
+            : (t.title || tr('unnamedArc'));
 
         const cardClasses = [
             'afa-psyche-card',
@@ -3162,7 +3897,7 @@ function renderThreadsTab(state, settings) {
 
                 ${masked ? `
                     <div class="afa-psyche-prose" style="color:rgba(205,212,228,0.62);font-style:italic">
-                        Замысел скрыт туманом войны, пока история копит предпосылки в разных сценах.
+                        ${escapeHtml(tr('maskedArcBody'))}
                     </div>
                 ` : `
                     ${t.secretPayoff ? `
@@ -3172,36 +3907,36 @@ function renderThreadsTab(state, settings) {
                     ` : ''}
                     ${t.currentBreadcrumb?.clue && t.status !== 'resolved' ? `
                         <div class="afa-sub-line">
-                            <span class="afa-sub-label is-knows">Текущий симптом</span>${escapeHtml(t.currentBreadcrumb.clue)}
+                            <span class="afa-sub-label is-knows">${escapeHtml(tr('labelSubtleCue'))}</span>${escapeHtml(t.currentBreadcrumb.clue)}
                             ${t.currentBreadcrumb.opportunityWindow ? ` <span style="opacity:0.68">(${escapeHtml(t.currentBreadcrumb.opportunityWindow)})</span>` : ''}
                         </div>
                     ` : ''}
                     ${t.payoffWindow && t.status !== 'resolved' ? `
                         <div class="afa-sub-line">
-                            <span class="afa-sub-label is-false">Условие развязки</span>${escapeHtml(t.payoffWindow)}
+                            <span class="afa-sub-label is-false">${escapeHtml(tr('labelPayoffTrigger'))}</span>${escapeHtml(t.payoffWindow)}
                         </div>
                     ` : ''}
                     ${(t.plantedBreadcrumbs?.length || 0) > 0 ? `
                         <details class="afa-details">
-                            <summary>Вплетённые предпосылки (${t.plantedBreadcrumbs.length})</summary>
+                            <summary>${escapeHtml(tr('confirmedSetupsSummary', { count: t.plantedBreadcrumbs.length }))}</summary>
                             <ul class="afa-crumb-list">
-                                ${t.plantedBreadcrumbs.map((b) => `<li>Сцена ${toRoman(b.sceneNumber)}: ${escapeHtml(b.detail)}</li>`).join('')}
+                                ${t.plantedBreadcrumbs.map((b) => `<li>${escapeHtml(tr('sceneWord'))} ${toRoman(b.sceneNumber)}: ${escapeHtml(b.detail)}</li>`).join('')}
                             </ul>
                         </details>
                     ` : ''}
                 `}
 
                 <div class="afa-card-actions">
-                    ${!masked ? `<button type="button" class="afa-text-action" data-action="edit-thread" data-id="${escapeHtml(t.id)}">править</button>` : ''}
+                    ${!masked ? `<button type="button" class="afa-text-action" data-action="edit-thread" data-id="${escapeHtml(t.id)}">${escapeHtml(tr('actEdit'))}</button>` : ''}
                     ${t.status !== 'resolved' ? `
-                        <button type="button" class="afa-text-action" data-action="toggle-thread-pause" data-id="${escapeHtml(t.id)}">${t.status === 'paused' ? 'возобновить' : 'пауза'}</button>
-                        <button type="button" class="afa-text-action" data-action="manual-plant-seed" data-id="${escapeHtml(t.id)}" title="Засчитать подводку в текущей сцене вручную">+ предпосылка</button>
-                        ${t.phase !== 'ready' ? `<button type="button" class="afa-text-action is-accent" data-action="ignite-thread" data-id="${escapeHtml(t.id)}" title="Немедленно открыть развязку для писателя">развязка</button>` : ''}
-                        <button type="button" class="afa-text-action" data-action="resolve-thread" data-id="${escapeHtml(t.id)}">завершить</button>
+                        <button type="button" class="afa-text-action" data-action="toggle-thread-pause" data-id="${escapeHtml(t.id)}">${escapeHtml(t.status === 'paused' ? tr('actResume') : tr('actPause'))}</button>
+                        <button type="button" class="afa-text-action" data-action="manual-plant-seed" data-id="${escapeHtml(t.id)}" title="${escapeHtml(tr('actMarkSetupHint'))}">${escapeHtml(tr('actMarkSetup'))}</button>
+                        ${t.phase !== 'ready' ? `<button type="button" class="afa-text-action is-accent" data-action="ignite-thread" data-id="${escapeHtml(t.id)}" title="${escapeHtml(tr('actUnlockPayoffHint'))}">${escapeHtml(tr('actUnlockPayoff'))}</button>` : ''}
+                        <button type="button" class="afa-text-action" data-action="resolve-thread" data-id="${escapeHtml(t.id)}">${escapeHtml(tr('actResolve'))}</button>
                     ` : `
-                        <button type="button" class="afa-text-action" data-action="reopen-thread" data-id="${escapeHtml(t.id)}">вернуть в игру</button>
+                        <button type="button" class="afa-text-action" data-action="reopen-thread" data-id="${escapeHtml(t.id)}">${escapeHtml(tr('actReopen'))}</button>
                     `}
-                    <button type="button" class="afa-text-action is-danger" data-action="delete-thread" data-id="${escapeHtml(t.id)}" style="margin-left:auto">удалить</button>
+                    <button type="button" class="afa-text-action is-danger" data-action="delete-thread" data-id="${escapeHtml(t.id)}" style="margin-left:auto">${escapeHtml(tr('actDelete'))}</button>
                 </div>
             </div>
         `;
@@ -3211,20 +3946,20 @@ function renderThreadsTab(state, settings) {
         ${briefHtml}
 
         <div class="afa-section-bar">
-            <span class="afa-section-title">✦ Сюжетные линии и чеховские ружья</span>
+            <span class="afa-section-title">${escapeHtml(tr('sectionArcsTitle'))}</span>
             <div class="afa-btn-cluster">
-                <button type="button" class="afa-text-action is-accent" data-action="new-thread">+ создать нить</button>
-                <button type="button" class="afa-text-action" data-action="blind-hook" title="Поручить ИИ заложить скрытую сюжетную нить без спойлеров">+ тайная нить ИИ</button>
+                <button type="button" class="afa-text-action is-accent" data-action="new-thread">${escapeHtml(tr('btnNewArc'))}</button>
+                <button type="button" class="afa-text-action" data-action="blind-hook" title="${escapeHtml(tr('btnHiddenAiArcHint'))}">${escapeHtml(tr('btnHiddenAiArc'))}</button>
             </div>
         </div>
 
         ${activeList.length === 0
-            ? `<div class="afa-empty-state">Активных сюжетных нитей пока нет. Создай свою линию, загляни в «Ателье» или нажми «Режиссура», чтобы Actave наметил первые подводки по чату.</div>`
+            ? `<div class="afa-empty-state">${escapeHtml(tr('emptyArcs'))}</div>`
             : activeList.map((t, i) => renderCard(t, i)).join('')}
 
         ${resolvedList.length > 0 ? `
             <details class="afa-details" style="margin-top:4px">
-                <summary>✦ Завершённые линии (${resolvedList.length}) ── .✦</summary>
+                <summary>${escapeHtml(tr('resolvedArcsSummary', { count: resolvedList.length }))}</summary>
                 <div style="display:flex;flex-direction:column;gap:10px;margin-top:8px">
                     ${resolvedList.map((t, i) => renderCard(t, i)).join('')}
                 </div>
@@ -3233,7 +3968,7 @@ function renderThreadsTab(state, settings) {
     `;
 }
 
-/* ================= Tab 2: Character Psyche / Knowledge & Web ================= */
+/* ================= Tab 2: Cast & Knowledge ================= */
 
 function renderKnowledgeTab(state, settings) {
     const shield = Boolean(settings.spoilerShield);
@@ -3246,12 +3981,12 @@ function renderKnowledgeTab(state, settings) {
 
     return `
         <div class="afa-section-bar">
-            <span class="afa-section-title">✦ Фаервол знаний (защита от всеведения NPC)</span>
-            <button type="button" class="afa-text-action is-accent" data-action="add-knowledge-char">+ персонаж</button>
+            <span class="afa-section-title">${escapeHtml(tr('sectionFirewallTitle'))}</span>
+            <button type="button" class="afa-text-action is-accent" data-action="add-knowledge-char">${escapeHtml(tr('btnAddCharacter'))}</button>
         </div>
 
         ${chars.length === 0
-            ? `<div class="afa-empty-state">Список знаний пока пуст — нажми «Архивариус» в шапке окна или отправь сообщение в чат.</div>`
+            ? `<div class="afa-empty-state">${escapeHtml(tr('emptyKnowledge'))}</div>`
             : chars.map((c, idx) => {
                 const inScene = relevant.has(String(c.name || '').trim().toLowerCase());
                 return `
@@ -3259,38 +3994,38 @@ function renderKnowledgeTab(state, settings) {
                         <div class="afa-entry-top">
                             <span class="afa-psyche-tag ${inScene ? 'is-bright' : ''}">✦ ${escapeHtml(c.name)} ── .✦</span>
                             <div class="afa-entry-meta">
-                                <span>${inScene ? 'в сцене' : 'вне кадра'}</span>
-                                <button type="button" class="afa-text-action" data-action="edit-knowledge-char" data-idx="${idx}">править</button>
+                                <span>${escapeHtml(inScene ? tr('badgeInScene') : tr('badgeOffScene'))}</span>
+                                <button type="button" class="afa-text-action" data-action="edit-knowledge-char" data-idx="${idx}">${escapeHtml(tr('actEdit'))}</button>
                                 <button type="button" class="afa-text-action is-danger" data-action="delete-knowledge-char" data-idx="${idx}">✕</button>
                             </div>
                         </div>
 
                         ${c.knows?.length ? `
                             <div class="afa-sub-line">
-                                <span class="afa-sub-label is-knows">Знает</span><span class="afa-psyche-prose" style="font-size:13.6px">${escapeHtml(c.knows.join(' · '))}</span>
+                                <span class="afa-sub-label is-knows">${escapeHtml(tr('labelKnows'))}</span><span class="afa-psyche-prose" style="font-size:13.6px">${escapeHtml(c.knows.join(' · '))}</span>
                             </div>
                         ` : ''}
 
                         ${c.doesNotKnow?.length ? `
                             <div class="afa-sub-line">
-                                <span class="afa-sub-label is-blind">Не знает</span><span class="afa-psyche-prose" style="font-size:13.6px">${escapeHtml(c.doesNotKnow.join(' · '))}</span>
+                                <span class="afa-sub-label is-blind">${escapeHtml(tr('labelBlindTo'))}</span><span class="afa-psyche-prose" style="font-size:13.6px">${escapeHtml(c.doesNotKnow.join(' · '))}</span>
                             </div>
                         ` : ''}
 
                         ${c.believesIncorrectly?.length ? `
                             <div class="afa-sub-line">
-                                <span class="afa-sub-label is-false">Заблуждение</span>
+                                <span class="afa-sub-label is-false">${escapeHtml(tr('labelFalseBelief'))}</span>
                                 ${shield
-                                    ? `<span style="font-style:italic;opacity:0.65">скрыто туманом войны (${c.believesIncorrectly.length})</span>`
+                                    ? `<span style="font-style:italic;opacity:0.65">${escapeHtml(tr('maskedCount', { count: c.believesIncorrectly.length }))}</span>`
                                     : `<span class="afa-psyche-prose" style="font-size:13.6px">${escapeHtml(c.believesIncorrectly.join(' · '))}</span>`}
                             </div>
                         ` : ''}
 
                         ${c.secretAgenda ? `
                             <div class="afa-sub-line">
-                                <span class="afa-sub-label">Мотив</span>
+                                <span class="afa-sub-label">${escapeHtml(tr('labelAgenda'))}</span>
                                 ${shield
-                                    ? `<span style="font-style:italic;opacity:0.65">скрыто туманом войны</span>`
+                                    ? `<span style="font-style:italic;opacity:0.65">${escapeHtml(tr('maskedSingle'))}</span>`
                                     : `<span class="afa-psyche-prose" style="font-size:13.6px">${escapeHtml(c.secretAgenda)}</span>`}
                             </div>
                         ` : ''}
@@ -3299,18 +4034,18 @@ function renderKnowledgeTab(state, settings) {
             }).join('')}
 
         <div class="afa-section-bar" style="margin-top:6px">
-            <span class="afa-section-title">✦ Переплетение отношений (Character Web)</span>
-            <button type="button" class="afa-text-action is-accent" data-action="add-web-edge">+ связь</button>
+            <span class="afa-section-title">${escapeHtml(tr('sectionWebTitle'))}</span>
+            <button type="button" class="afa-text-action is-accent" data-action="add-web-edge">${escapeHtml(tr('btnAddRelation'))}</button>
         </div>
 
         ${shifts.length ? `
             <div class="afa-sub-line" style="padding:0 4px;font-style:italic">
-                Недавние сдвиги: ${escapeHtml(shifts.slice(-3).join(' · '))}
+                ${escapeHtml(tr('recentShiftsPrefix'))} ${escapeHtml(shifts.slice(-3).join(' · '))}
             </div>
         ` : ''}
 
         ${edges.length === 0
-            ? `<div class="afa-empty-state">Связи персонажей появятся после первого прохода Архивариуса.</div>`
+            ? `<div class="afa-empty-state">${escapeHtml(tr('emptyWeb'))}</div>`
             : edges.map((e, idx) => `
                 <div class="afa-psyche-card">
                     <div class="afa-psyche-inline">
@@ -3318,15 +4053,15 @@ function renderKnowledgeTab(state, settings) {
                         <span class="afa-psyche-prose">${escapeHtml([e.relationship, e.attitude, e.tensionTrust].filter(Boolean).join(' · '))}</span>
                     </div>
                     <div class="afa-card-actions">
-                        <button type="button" class="afa-text-action" data-action="edit-web-edge" data-idx="${idx}">править</button>
-                        <button type="button" class="afa-text-action is-danger" data-action="delete-web-edge" data-idx="${idx}" style="margin-left:auto">удалить</button>
+                        <button type="button" class="afa-text-action" data-action="edit-web-edge" data-idx="${idx}">${escapeHtml(tr('actEdit'))}</button>
+                        <button type="button" class="afa-text-action is-danger" data-action="delete-web-edge" data-idx="${idx}" style="margin-left:auto">${escapeHtml(tr('actDelete'))}</button>
                     </div>
                 </div>
             `).join('')}
     `;
 }
 
-/* ================= Tab 3: Scene State, Off-Screen & Continuity ================= */
+/* ================= Tab 3: Scene & Ledger ================= */
 
 function renderSceneTab(state, settings) {
     const shield = Boolean(settings.spoilerShield);
@@ -3340,28 +4075,28 @@ function renderSceneTab(state, settings) {
     return `
         <div class="afa-psyche-card">
             <div class="afa-entry-top">
-                <span class="afa-psyche-tag is-bright">✦ Состояние текущей сцены · ${toRoman(sc.sceneNumber || 1)} ── .✦</span>
-                <button type="button" class="afa-text-action is-accent" data-action="advance-scene-manual" title="Вручную зафиксировать переход к следующей сцене">+ новая сцена</button>
+                <span class="afa-psyche-tag is-bright">${escapeHtml(tr('sceneCardTitle', { roman: toRoman(sc.sceneNumber || 1) }))}</span>
+                <button type="button" class="afa-text-action is-accent" data-action="advance-scene-manual" title="${escapeHtml(tr('btnNextSceneHint'))}">${escapeHtml(tr('btnNextScene'))}</button>
             </div>
 
             <div class="afa-grid-2">
                 <div class="afa-field">
-                    <span class="afa-field-label">Время / Дата</span>
-                    <input type="text" class="afa-input" data-scene-field="dateTime" value="${escapeHtml(sc.dateTime || '')}" placeholder="Поздний вечер, дождь…" />
+                    <span class="afa-field-label">${escapeHtml(tr('fieldDateTime'))}</span>
+                    <input type="text" class="afa-input" data-scene-field="dateTime" value="${escapeHtml(sc.dateTime || '')}" placeholder="${escapeHtml(tr('phDateTime'))}" />
                 </div>
                 <div class="afa-field">
-                    <span class="afa-field-label">Локация</span>
-                    <input type="text" class="afa-input" data-scene-field="location" value="${escapeHtml(sc.location || '')}" placeholder="Кабинет на втором этаже…" />
+                    <span class="afa-field-label">${escapeHtml(tr('fieldLocation'))}</span>
+                    <input type="text" class="afa-input" data-scene-field="location" value="${escapeHtml(sc.location || '')}" placeholder="${escapeHtml(tr('phLocation'))}" />
                 </div>
             </div>
 
             <div class="afa-grid-2">
                 <div class="afa-field">
-                    <span class="afa-field-label">Атмосфера</span>
-                    <input type="text" class="afa-input" data-scene-field="atmosphere" value="${escapeHtml(sc.atmosphere || '')}" placeholder="Приглушённый свет, неловкая пауза…" />
+                    <span class="afa-field-label">${escapeHtml(tr('fieldAtmosphere'))}</span>
+                    <input type="text" class="afa-input" data-scene-field="atmosphere" value="${escapeHtml(sc.atmosphere || '')}" placeholder="${escapeHtml(tr('phAtmosphere'))}" />
                 </div>
                 <div class="afa-field">
-                    <span class="afa-field-label">Жанровый фокус</span>
+                    <span class="afa-field-label">${escapeHtml(tr('fieldGenreFocus'))}</span>
                     <select class="afa-select" data-chronicle-field="storyType">
                         ${storyTypes.map((st) => `<option value="${st}" ${state.chronicle?.storyType === st ? 'selected' : ''}>${st}</option>`).join('')}
                     </select>
@@ -3370,7 +4105,7 @@ function renderSceneTab(state, settings) {
 
             ${(sc.presentCharacters || []).length > 0 ? `
                 <div style="display:flex;flex-direction:column;gap:5px;margin-top:4px;padding-top:8px;border-top:1px solid rgba(210,214,238,0.07)">
-                    <span class="afa-field-label">Присутствуют в кадре</span>
+                    <span class="afa-field-label">${escapeHtml(tr('fieldPresentCast'))}</span>
                     ${sc.presentCharacters.map((c) => `
                         <div class="afa-psyche-inline">
                             <span class="afa-psyche-tag">✦ ${escapeHtml(c.name)} ── .✦</span>
@@ -3382,16 +4117,16 @@ function renderSceneTab(state, settings) {
         </div>
 
         <div class="afa-section-bar">
-            <span class="afa-section-title">✦ За кадром (Off-screen · макс. 2)</span>
+            <span class="afa-section-title">${escapeHtml(tr('sectionOffStage'))}</span>
         </div>
         ${offScreen.length === 0
-            ? `<div class="afa-empty-state">Закулисных перемещений пока не зафиксировано.</div>`
+            ? `<div class="afa-empty-state">${escapeHtml(tr('emptyOffStage'))}</div>`
             : offScreen.map((o) => `
                 <div class="afa-psyche-card ${shield ? 'is-fogged' : ''}">
                     ${shield ? `
                         <div class="afa-psyche-inline">
-                            <span class="afa-psyche-tag">✦ За кулисами ── .✦</span>
-                            <span class="afa-psyche-prose" style="font-style:italic;opacity:0.68">Мир продолжает двигаться вне поля зрения (скрыто туманом войны).</span>
+                            <span class="afa-psyche-tag">✦ ${escapeHtml(tr('offStageMaskedTag'))} ── .✦</span>
+                            <span class="afa-psyche-prose" style="font-style:italic;opacity:0.68">${escapeHtml(tr('offStageMaskedBody'))}</span>
                         </div>
                     ` : `
                         <div class="afa-psyche-inline">
@@ -3403,26 +4138,26 @@ function renderSceneTab(state, settings) {
             `).join('')}
 
         <div class="afa-section-bar">
-            <span class="afa-section-title">✦ Улики и открытые вопросы</span>
+            <span class="afa-section-title">${escapeHtml(tr('sectionEvidence'))}</span>
             <div class="afa-btn-cluster">
-                <button type="button" class="afa-text-action is-accent" data-action="add-intel">+ деталь</button>
-                <button type="button" class="afa-text-action is-accent" data-action="add-unresolved">+ вопрос</button>
+                <button type="button" class="afa-text-action is-accent" data-action="add-intel">${escapeHtml(tr('btnAddFact'))}</button>
+                <button type="button" class="afa-text-action is-accent" data-action="add-unresolved">${escapeHtml(tr('btnAddQuestion'))}</button>
             </div>
         </div>
 
         ${(intel.length === 0 && unresolved.length === 0)
-            ? `<div class="afa-empty-state">Ключевые находки и неразгаданные вопросы будут накапливаться по ходу сцен.</div>`
+            ? `<div class="afa-empty-state">${escapeHtml(tr('emptyEvidence'))}</div>`
             : `
                 <div class="afa-psyche-card">
                     ${intel.map((it, idx) => `
                         <div class="afa-row-between">
-                            <div class="afa-sub-line"><span class="afa-sub-label is-knows">Улика</span><span class="afa-psyche-prose" style="font-size:13.5px">${escapeHtml(it.item)}${it.meaning ? ` — ${escapeHtml(it.meaning)}` : ''}</span></div>
+                            <div class="afa-sub-line"><span class="afa-sub-label is-knows">${escapeHtml(tr('labelFact'))}</span><span class="afa-psyche-prose" style="font-size:13.5px">${escapeHtml(it.item)}${it.meaning ? ` — ${escapeHtml(it.meaning)}` : ''}</span></div>
                             <button type="button" class="afa-text-action is-danger" data-action="del-intel" data-idx="${idx}">✕</button>
                         </div>
                     `).join('')}
                     ${unresolved.map((u, idx) => `
                         <div class="afa-row-between">
-                            <div class="afa-sub-line"><span class="afa-sub-label is-false">Вопрос</span><span class="afa-psyche-prose" style="font-size:13.5px">${escapeHtml(u.question)}</span></div>
+                            <div class="afa-sub-line"><span class="afa-sub-label is-false">${escapeHtml(tr('labelQuestion'))}</span><span class="afa-psyche-prose" style="font-size:13.5px">${escapeHtml(u.question)}</span></div>
                             <button type="button" class="afa-text-action is-danger" data-action="del-unresolved" data-idx="${idx}">✕</button>
                         </div>
                     `).join('')}
@@ -3431,64 +4166,66 @@ function renderSceneTab(state, settings) {
 
         <div class="afa-psyche-card" style="margin-top:4px">
             <div class="afa-entry-top">
-                <span class="afa-psyche-tag">✦ Инструменты хроники и миграция ── .✦</span>
+                <span class="afa-psyche-tag">${escapeHtml(tr('sectionLedgerTools'))}</span>
             </div>
             <div class="afa-card-actions" style="border-top:none;padding-top:0">
-                <button type="button" class="afa-text-action is-accent" data-action="import-legacy">импорт старых трекеров из чата</button>
-                <button type="button" class="afa-text-action" data-action="preview-injection">предпросмотр промпта</button>
-                <button type="button" class="afa-text-action" data-action="export-state">экспорт json</button>
-                <button type="button" class="afa-text-action" data-action="import-state">импорт json</button>
-                <button type="button" class="afa-text-action is-danger" data-action="reset-state" style="margin-left:auto">очистить память чата</button>
+                <button type="button" class="afa-text-action is-accent" data-action="import-legacy">${escapeHtml(tr('btnImportLegacy'))}</button>
+                <button type="button" class="afa-text-action" data-action="preview-injection">${escapeHtml(tr('btnPreviewPrompt'))}</button>
+                <button type="button" class="afa-text-action" data-action="export-state">${escapeHtml(tr('btnExportJson'))}</button>
+                <button type="button" class="afa-text-action" data-action="import-state">${escapeHtml(tr('btnImportJson'))}</button>
+                <button type="button" class="afa-text-action is-danger" data-action="reset-state" style="margin-left:auto">${escapeHtml(tr('btnResetChat'))}</button>
             </div>
         </div>
     `;
 }
 
-/* ================= Tab 4: Story Atelier (Workshop) ================= */
+/* ================= Tab 4: Playwright's Desk ================= */
 
-function renderWorkshopTab(_state, settings) {
+function renderDeskTab(_state, settings) {
     return `
         <div class="afa-psyche-card">
             <div class="afa-entry-top">
-                <span class="afa-psyche-tag is-bright">✦ Литературное ателье · Постановка нитей ── .✦</span>
+                <span class="afa-psyche-tag is-bright">${escapeHtml(tr('deskCardTitle'))}</span>
             </div>
             <div class="afa-sub-line">
-                Опиши сырую задумку или будущий поворот — Ателье разобьёт его на скрытую развязку (которую Actave не увидит раньше времени) и тонкую бытовую предпосылку с окном уместности.
+                ${escapeHtml(tr('deskIntro'))}
             </div>
 
-            <textarea id="afa_ws_idea" class="afa-textarea" rows="3" placeholder="Например: шкатулка покойной матери на самом деле с двойным дном, и Адриан давно догадывается, что письмо внутри адресовано не ему…"></textarea>
+            <textarea id="afa_ws_idea" class="afa-textarea" rows="3" placeholder="${escapeHtml(tr('phDeskIdea'))}"></textarea>
 
             <div class="afa-row-between">
                 <div class="afa-field" style="flex-direction:row;align-items:center;gap:8px">
-                    <span class="afa-field-label">Сцен подводки до развязки</span>
+                    <span class="afa-field-label">${escapeHtml(tr('fieldSetupScenes'))}</span>
                     <input id="afa_ws_seeds" type="number" min="1" max="8" class="afa-input" style="width:68px" value="${settings.defaultRequiredSeeds || 2}" />
                 </div>
                 <div class="afa-btn-cluster">
-                    <button type="button" class="afa-ctrl-pill is-fog-on" data-action="ws-decompose">✦ Оформить в нить</button>
-                    <button type="button" class="afa-ghost-btn" data-action="ws-brainstorm">3 идеи на выбор</button>
-                    <button type="button" class="afa-ghost-btn" data-action="ws-blind">Тайная нить вслепую</button>
+                    <button type="button" class="afa-ctrl-pill is-fog-on" data-action="ws-decompose">${escapeHtml(tr('btnDraftArc'))}</button>
+                    <button type="button" class="afa-ghost-btn" data-action="ws-surprise" title="${escapeHtml(tr('btnSurpriseArcHint'))}">${escapeHtml(tr('btnSurpriseArc'))}</button>
+                    <button type="button" class="afa-ghost-btn" data-action="ws-brainstorm">${escapeHtml(tr('btnThreePitches'))}</button>
+                    <button type="button" class="afa-ghost-btn" data-action="ws-blind">${escapeHtml(tr('btnBlindTwist'))}</button>
                 </div>
             </div>
         </div>
 
         ${brainstormProposals.length > 0 ? `
             <div class="afa-section-bar">
-                <span class="afa-section-title">✦ Предложенные эскизы</span>
-                <button type="button" class="afa-text-action" data-action="ws-clear-proposals">скрыть</button>
+                <span class="afa-section-title">${escapeHtml(tr('proposalsTitle'))}</span>
+                <button type="button" class="afa-text-action" data-action="ws-clear-proposals">${escapeHtml(tr('btnClearProposals'))}</button>
             </div>
             ${brainstormProposals.map((p, idx) => `
                 <div class="afa-psyche-card">
                     <div class="afa-entry-top">
                         <span class="afa-psyche-tag is-bright">✦ ${escapeHtml(p.title)} ── .✦</span>
-                        <span class="afa-entry-meta">${p.requiredSeeds || 2} сцен</span>
+                        <span class="afa-entry-meta">${escapeHtml(tr('scenesCountSuffix', { count: p.requiredSeeds || 2 }))}</span>
                     </div>
+                    ${p.pitch ? `<div class="afa-sub-line" style="font-style:italic;opacity:0.84">${escapeHtml(p.pitch)}</div>` : ''}
                     <div class="afa-psyche-prose">${escapeHtml(p.secretPayoff)}</div>
                     <div class="afa-sub-line">
-                        <span class="afa-sub-label is-knows">Первая предпосылка</span>${escapeHtml(p.firstClue)}
+                        <span class="afa-sub-label is-knows">${escapeHtml(tr('labelFirstSetup'))}</span>${escapeHtml(p.firstClue)}
                         ${p.opportunityWindow ? ` <span style="opacity:0.65">(${escapeHtml(p.opportunityWindow)})</span>` : ''}
                     </div>
                     <div class="afa-card-actions">
-                        <button type="button" class="afa-text-action is-accent" data-action="ws-accept-proposal" data-idx="${idx}">✦ вплести в хронику</button>
+                        <button type="button" class="afa-text-action is-accent" data-action="ws-accept-proposal" data-idx="${idx}">${escapeHtml(tr('btnAcceptProposal'))}</button>
                     </div>
                 </div>
             `).join('')}
@@ -3496,16 +4233,18 @@ function renderWorkshopTab(_state, settings) {
     `;
 }
 
-/* ================= Tab 5: API Connections & Preferences ================= */
+/* ================= Tab 5: API & Settings ================= */
 
 function renderConnectionsTab(settings) {
-    const profiles = getAvailableConnectionProfiles();
+    const profileLookup = getAvailableConnectionProfiles();
+    const profiles = Array.isArray(profileLookup.profiles) ? profileLookup.profiles : [];
     const savedList = settings.savedConnections || [];
+    const outletNameVal = settings.outletName || DEFAULT_OUTLET_NAME;
 
     const roleMeta = [
-        { key: 'pulse', title: 'Архивариус · Pulse', desc: 'Обновляет сцену, фаервол знаний и проверяет вплетённые намёки после реплик.', hasToggle: true },
-        { key: 'director', title: 'Режиссёр · Director', desc: 'Просыпается только на смене сцен, таймскипах или застое.', hasToggle: true },
-        { key: 'workshop', title: 'Ателье · Workshop', desc: 'Помогает раскладывать твои задумки и придумывать новые крючки по запросу.', hasToggle: false },
+        { key: 'pulse', title: tr('workerPulseTitle'), desc: tr('workerPulseDesc'), hasToggle: true },
+        { key: 'director', title: tr('workerDirectorTitle'), desc: tr('workerDirectorDesc'), hasToggle: true },
+        { key: 'workshop', title: tr('workerWorkshopTitle'), desc: tr('workerWorkshopDesc'), hasToggle: false },
     ];
 
     const editingConn = editingConnectionId
@@ -3515,46 +4254,62 @@ function renderConnectionsTab(settings) {
     return `
         <div class="afa-psyche-card">
             <div class="afa-entry-top">
-                <span class="afa-psyche-tag is-bright">✦ Режимы работы и инъекции ── .✦</span>
+                <span class="afa-psyche-tag is-bright">${escapeHtml(tr('prefsCardTitle'))}</span>
             </div>
             <div class="afa-grid-2">
-                <label class="afa-check-row"><input type="checkbox" data-pref-check="autoPulse" ${settings.autoPulse ? 'checked' : ''} /><span>Авто-Архивариус после ответа ИИ</span></label>
-                <label class="afa-check-row"><input type="checkbox" data-pref-check="autoDirector" ${settings.autoDirector ? 'checked' : ''} /><span>Авто-Режиссёр на смене сцен</span></label>
-                <label class="afa-check-row"><input type="checkbox" data-pref-check="autoGenerateHooks" ${settings.autoGenerateHooks ? 'checked' : ''} /><span>Разрешить скрытые нити от ИИ</span></label>
-                <label class="afa-check-row"><input type="checkbox" data-pref-check="syncPresetNarrativeVar" ${settings.syncPresetNarrativeVar ? 'checked' : ''} /><span>Синхронизировать narrative_shape</span></label>
+                <label class="afa-check-row"><input type="checkbox" data-pref-check="autoPulse" ${settings.autoPulse ? 'checked' : ''} /><span>${escapeHtml(tr('chkAutoPulse'))}</span></label>
+                <label class="afa-check-row"><input type="checkbox" data-pref-check="autoDirector" ${settings.autoDirector ? 'checked' : ''} /><span>${escapeHtml(tr('chkAutoDirector'))}</span></label>
+                <label class="afa-check-row"><input type="checkbox" data-pref-check="autoGenerateHooks" ${settings.autoGenerateHooks ? 'checked' : ''} /><span>${escapeHtml(tr('chkAutoHooks'))}</span></label>
+                <label class="afa-check-row"><input type="checkbox" data-pref-check="syncPresetNarrativeVar" ${settings.syncPresetNarrativeVar ? 'checked' : ''} /><span>${escapeHtml(tr('chkSyncVar'))}</span></label>
             </div>
             <div class="afa-grid-2" style="margin-top:4px">
                 <div class="afa-field">
-                    <span class="afa-field-label">Язык записей</span>
-                    <select class="afa-select" data-pref-select="stateLanguage">
-                        <option value="ru" ${settings.stateLanguage === 'ru' ? 'selected' : ''}>Русский</option>
-                        <option value="en" ${settings.stateLanguage === 'en' ? 'selected' : ''}>English</option>
-                        <option value="match" ${settings.stateLanguage === 'match' ? 'selected' : ''}>Под язык чата</option>
+                    <span class="afa-field-label">${escapeHtml(tr('fieldUiLang'))}</span>
+                    <select class="afa-select" data-pref-select="uiLanguage">
+                        <option value="en" ${getUiLang() === 'en' ? 'selected' : ''}>${escapeHtml(tr('langOptEn'))}</option>
+                        <option value="ru" ${getUiLang() === 'ru' ? 'selected' : ''}>${escapeHtml(tr('langOptRu'))}</option>
                     </select>
                 </div>
                 <div class="afa-field">
-                    <span class="afa-field-label">Инъекция в промпт</span>
-                    <select class="afa-select" data-pref-select="injectionMode">
-                        <option value="auto" ${settings.injectionMode === 'auto' ? 'selected' : ''}>Авто ({{actave_advise}} или глубина)</option>
-                        <option value="extension_prompt" ${settings.injectionMode === 'extension_prompt' ? 'selected' : ''}>Всегда на глубину чата</option>
-                        <option value="macro_only" ${settings.injectionMode === 'macro_only' ? 'selected' : ''}>Только макрос {{actave_advise}}</option>
+                    <span class="afa-field-label">${escapeHtml(tr('fieldStateLang'))}</span>
+                    <select class="afa-select" data-pref-select="stateLanguage">
+                        <option value="en" ${settings.stateLanguage === 'en' ? 'selected' : ''}>${escapeHtml(tr('langOptEn'))}</option>
+                        <option value="ru" ${settings.stateLanguage === 'ru' ? 'selected' : ''}>${escapeHtml(tr('langOptRu'))}</option>
+                        <option value="match" ${settings.stateLanguage === 'match' ? 'selected' : ''}>${escapeHtml(tr('langOptMatch'))}</option>
                     </select>
                 </div>
             </div>
             <div class="afa-grid-2">
                 <div class="afa-field">
-                    <span class="afa-field-label">Мин. сцен подводки</span>
+                    <span class="afa-field-label">${escapeHtml(tr('fieldInjectionMode'))}</span>
+                    <select class="afa-select" data-pref-select="injectionMode">
+                        <option value="auto" ${settings.injectionMode === 'auto' ? 'selected' : ''}>${escapeHtml(tr('injOptAuto'))}</option>
+                        <option value="extension_prompt" ${settings.injectionMode === 'extension_prompt' ? 'selected' : ''}>${escapeHtml(tr('injOptDepth'))}</option>
+                        <option value="macro_only" ${settings.injectionMode === 'macro_only' ? 'selected' : ''}>${escapeHtml(tr('injOptMacro'))}</option>
+                    </select>
+                </div>
+                <div class="afa-field">
+                    <span class="afa-field-label">${escapeHtml(tr('fieldOutletName'))}</span>
+                    <input type="text" class="afa-input" data-pref-text="outletName" value="${escapeHtml(outletNameVal)}" placeholder="ActaveAdvise" />
+                </div>
+            </div>
+            <div class="afa-sub-line" style="font-size:11.8px;opacity:0.78">
+                ${escapeHtml(tr('outletHelp', { outlet: outletNameVal }))}
+            </div>
+            <div class="afa-grid-2">
+                <div class="afa-field">
+                    <span class="afa-field-label">${escapeHtml(tr('fieldDefaultSetups'))}</span>
                     <input type="number" min="1" max="8" class="afa-input" data-pref-num="defaultRequiredSeeds" value="${settings.defaultRequiredSeeds ?? 2}" />
                 </div>
                 <div class="afa-field">
-                    <span class="afa-field-label">Глубина (In-Chat Depth)</span>
+                    <span class="afa-field-label">${escapeHtml(tr('fieldInChatDepth'))}</span>
                     <input type="number" min="0" max="50" class="afa-input" data-pref-num="injectionDepth" value="${settings.injectionDepth ?? 2}" />
                 </div>
             </div>
         </div>
 
         <div class="afa-section-bar">
-            <span class="afa-section-title">✦ Маршрутизация API по ролям</span>
+            <span class="afa-section-title">${escapeHtml(tr('sectionApiRouting'))}</span>
         </div>
 
         ${roleMeta.map((rm) => {
@@ -3564,24 +4319,24 @@ function renderConnectionsTab(settings) {
                 <div class="afa-psyche-card">
                     <div class="afa-entry-top">
                         <span class="afa-psyche-tag is-bright">✦ ${escapeHtml(rm.title)} ── .✦</span>
-                        ${rm.hasToggle ? `<label class="afa-check-row" style="font-size:12px"><input type="checkbox" data-worker-enabled="${rm.key}" ${w.enabled !== false ? 'checked' : ''} /><span>активен</span></label>` : ''}
+                        ${rm.hasToggle ? `<label class="afa-check-row" style="font-size:12px"><input type="checkbox" data-worker-enabled="${rm.key}" ${w.enabled !== false ? 'checked' : ''} /><span>${escapeHtml(tr('chkWorkerEnabled'))}</span></label>` : ''}
                     </div>
                     <div class="afa-sub-line">${escapeHtml(rm.desc)}</div>
 
                     <div class="afa-field">
-                        <span class="afa-field-label">Источник подключения</span>
+                        <span class="afa-field-label">${escapeHtml(tr('fieldConnSource'))}</span>
                         <select class="afa-select" data-worker-mode="${rm.key}">
-                            <option value="active" ${mode === 'active' ? 'selected' : ''}>Текущее активное подключение чата</option>
-                            <option value="profile" ${mode === 'profile' ? 'selected' : ''}>Connection Profile из SillyTavern</option>
-                            <option value="saved" ${mode === 'saved' ? 'selected' : ''}>Сохранённое подключение расширения</option>
+                            <option value="active" ${mode === 'active' ? 'selected' : ''}>${escapeHtml(tr('connModeActive'))}</option>
+                            <option value="profile" ${mode === 'profile' ? 'selected' : ''}>${escapeHtml(tr('connModeProfile'))}</option>
+                            <option value="saved" ${mode === 'saved' ? 'selected' : ''}>${escapeHtml(tr('connModeSaved'))}</option>
                         </select>
                     </div>
 
                     ${mode === 'profile' ? `
                         <div class="afa-field">
-                            <span class="afa-field-label">Профиль SillyTavern</span>
+                            <span class="afa-field-label">${escapeHtml(tr('fieldStProfile'))}</span>
                             <select class="afa-select" data-worker-profile="${rm.key}">
-                                <option value="">— Выбери Connection Profile —</option>
+                                <option value="">${escapeHtml(tr('phSelectProfile'))}</option>
                                 ${profiles.map((p) => `<option value="${escapeHtml(p.id)}" ${w.profileId === p.id ? 'selected' : ''}>${escapeHtml(p.name)}${p.model ? ` (${escapeHtml(p.model)})` : ''}</option>`).join('')}
                             </select>
                         </div>
@@ -3589,9 +4344,9 @@ function renderConnectionsTab(settings) {
 
                     ${mode === 'saved' ? `
                         <div class="afa-field">
-                            <span class="afa-field-label">Сохранённый пресет API</span>
+                            <span class="afa-field-label">${escapeHtml(tr('fieldSavedConn'))}</span>
                             <select class="afa-select" data-worker-saved="${rm.key}">
-                                <option value="">— Выбери сохранённое подключение —</option>
+                                <option value="">${escapeHtml(tr('phSelectSaved'))}</option>
                                 ${savedList.map((c) => `<option value="${escapeHtml(c.id)}" ${w.savedConnectionId === c.id ? 'selected' : ''}>${escapeHtml(c.name)} · ${escapeHtml(c.model || c.source)}</option>`).join('')}
                             </select>
                         </div>
@@ -3612,23 +4367,23 @@ function renderConnectionsTab(settings) {
         }).join('')}
 
         <div class="afa-section-bar">
-            <span class="afa-section-title">✦ Собственные сохранённые подключения (серверный secrets.json)</span>
-            <button type="button" class="afa-text-action is-accent" data-action="conn-new">+ добавить api</button>
+            <span class="afa-section-title">${escapeHtml(tr('sectionSavedApis'))}</span>
+            <button type="button" class="afa-text-action is-accent" data-action="conn-new">${escapeHtml(tr('btnNewConn'))}</button>
         </div>
 
         ${savedList.length === 0 && !editingConn
-            ? `<div class="afa-empty-state">Здесь можно сохранить отдельный быстрый/бюджетный API (OpenRouter, Custom /v1, DeepSeek, Gemini и др.) специально для трекеров. Ключи хранятся только на сервере Таверны.</div>`
+            ? `<div class="afa-empty-state">${escapeHtml(tr('emptySavedApis'))}</div>`
             : savedList.map((c) => `
                 <div class="afa-psyche-card">
                     <div class="afa-entry-top">
                         <span class="afa-psyche-tag is-bright">✦ ${escapeHtml(c.name)} ── .✦</span>
-                        <span class="afa-entry-meta">${c.secretId ? 'ключ сохранён' : 'без ключа'}</span>
+                        <span class="afa-entry-meta">${escapeHtml(c.secretId ? tr('keySavedBadge') : tr('noKeyBadge'))}</span>
                     </div>
-                    <div class="afa-sub-line">${escapeHtml(c.source)} · ${escapeHtml(c.model || 'модель не указана')}${c.apiUrl ? ` · ${escapeHtml(c.apiUrl)}` : ''}</div>
+                    <div class="afa-sub-line">${escapeHtml(c.source)} · ${escapeHtml(c.model || tr('modelUnset'))}${c.apiUrl ? ` · ${escapeHtml(c.apiUrl)}` : ''}</div>
                     <div class="afa-card-actions">
-                        <button type="button" class="afa-text-action is-accent" data-action="conn-test" data-id="${escapeHtml(c.id)}">проверить связь</button>
-                        <button type="button" class="afa-text-action" data-action="conn-edit" data-id="${escapeHtml(c.id)}">править</button>
-                        <button type="button" class="afa-text-action is-danger" data-action="conn-delete" data-id="${escapeHtml(c.id)}" style="margin-left:auto">удалить</button>
+                        <button type="button" class="afa-text-action is-accent" data-action="conn-test" data-id="${escapeHtml(c.id)}">${escapeHtml(tr('btnTestConn'))}</button>
+                        <button type="button" class="afa-text-action" data-action="conn-edit" data-id="${escapeHtml(c.id)}">${escapeHtml(tr('actEdit'))}</button>
+                        <button type="button" class="afa-text-action is-danger" data-action="conn-delete" data-id="${escapeHtml(c.id)}" style="margin-left:auto">${escapeHtml(tr('actDelete'))}</button>
                     </div>
                 </div>
             `).join('')}
@@ -3642,40 +4397,40 @@ function renderConnectionEditorCard(conn) {
     return `
         <div class="afa-psyche-card is-brief">
             <div class="afa-entry-top">
-                <span class="afa-psyche-tag is-bright">✦ ${conn.id ? 'Редактирование подключения' : 'Новое подключение API'} ── .✦</span>
+                <span class="afa-psyche-tag is-bright">✦ ${escapeHtml(conn.id ? tr('connEditTitle') : tr('connNewTitle'))} ── .✦</span>
             </div>
             <input type="hidden" id="afa_ce_id" value="${escapeHtml(conn.id || '')}" />
             <div class="afa-grid-2">
                 <div class="afa-field">
-                    <span class="afa-field-label">Название</span>
+                    <span class="afa-field-label">${escapeHtml(tr('fieldConnName'))}</span>
                     <input type="text" id="afa_ce_name" class="afa-input" value="${escapeHtml(conn.name || '')}" placeholder="Fast Flash / OpenRouter" />
                 </div>
                 <div class="afa-field">
-                    <span class="afa-field-label">Провайдер</span>
+                    <span class="afa-field-label">${escapeHtml(tr('fieldProvider'))}</span>
                     <select id="afa_ce_source" class="afa-select">
                         ${SUPPORTED_SAVED_SOURCES.map((s) => `<option value="${s.value}" ${conn.source === s.value ? 'selected' : ''}>${escapeHtml(s.label)}</option>`).join('')}
                     </select>
                 </div>
             </div>
             <div id="afa_ce_url_wrap" class="afa-field" style="${srcObj.needsUrl ? '' : 'display:none'}">
-                <span class="afa-field-label">Base URL (OpenAI-совместимый /v1)</span>
+                <span class="afa-field-label">${escapeHtml(tr('fieldBaseUrl'))}</span>
                 <input type="text" id="afa_ce_url" class="afa-input" value="${escapeHtml(conn.apiUrl || '')}" placeholder="https://openrouter.ai/api/v1" />
             </div>
             <div class="afa-field">
-                <span class="afa-field-label">API-ключ ${conn.secretId ? '(уже сохранён — оставь пустым, чтобы не менять)' : ''}</span>
+                <span class="afa-field-label">${escapeHtml(tr('fieldApiKey'))} ${conn.secretId ? escapeHtml(tr('fieldApiKeySavedHint')) : ''}</span>
                 <input type="password" id="afa_ce_key" class="afa-input" autocomplete="off" placeholder="sk-..." />
             </div>
             <div class="afa-field">
                 <div class="afa-row-between">
-                    <span class="afa-field-label">ID модели</span>
-                    <button type="button" class="afa-text-action is-accent" data-action="conn-fetch-models">загрузить список моделей</button>
+                    <span class="afa-field-label">${escapeHtml(tr('fieldModelId'))}</span>
+                    <button type="button" class="afa-text-action is-accent" data-action="conn-fetch-models">${escapeHtml(tr('btnFetchModels'))}</button>
                 </div>
                 <input type="text" id="afa_ce_model" class="afa-input" list="afa_ce_models_datalist" value="${escapeHtml(conn.model || '')}" placeholder="google/gemini-2.5-flash" />
                 <datalist id="afa_ce_models_datalist"></datalist>
             </div>
             <div class="afa-row-between" style="justify-content:flex-end;margin-top:4px">
-                <button type="button" class="afa-ghost-btn" data-action="conn-cancel">Отмена</button>
-                <button type="button" class="afa-ctrl-pill is-fog-on" data-action="conn-save">✦ Сохранить подключение</button>
+                <button type="button" class="afa-ghost-btn" data-action="conn-cancel">${escapeHtml(tr('btnCancel'))}</button>
+                <button type="button" class="afa-ctrl-pill is-fog-on" data-action="conn-save">✦ ${escapeHtml(tr('btnSaveConn'))}</button>
             </div>
         </div>
     `;
@@ -3702,6 +4457,22 @@ async function handleWindowChange(e) {
         settings[key] = String(target.value);
         saveSettings();
         refreshPromptInjection();
+        if (key === 'uiLanguage') {
+            syncSettingsInputs();
+            renderDrawer();
+            updatePillContent();
+        }
+        return;
+    }
+
+    if (target.dataset.prefText) {
+        const key = target.dataset.prefText;
+        const cleaned = String(target.value || '').trim().replace(/[^\w\-]/g, '') || DEFAULT_OUTLET_NAME;
+        settings[key] = cleaned;
+        saveSettings();
+        syncSettingsInputs();
+        refreshPromptInjection();
+        renderDrawer();
         return;
     }
 
@@ -3799,6 +4570,15 @@ async function handleWindowClick(e) {
             break;
         }
 
+        case 'toggle-lang': {
+            settings.uiLanguage = getUiLang() === 'en' ? 'ru' : 'en';
+            saveSettings();
+            syncSettingsInputs();
+            renderDrawer();
+            updatePillContent();
+            break;
+        }
+
         case 'toggle-shield': {
             settings.spoilerShield = !settings.spoilerShield;
             saveSettings();
@@ -3813,7 +4593,7 @@ async function handleWindowClick(e) {
         }
 
         case 'run-director': {
-            await runDirectorOnly('Ручной вызов Режиссёра');
+            await runDirectorOnly(tr('reasonManualDirector'));
             renderDrawer();
             break;
         }
@@ -3833,7 +4613,7 @@ async function handleWindowClick(e) {
             state.activeBrief = {
                 mode: 'breathe',
                 targetThreadId: null,
-                writerInstruction: 'Дай текущей сцене спокойно подышать без новых внешних поворотов.',
+                writerInstruction: '',
                 opportunityWindow: '',
                 generatedAtScene: state.scene.sceneNumber || 1,
             };
@@ -3848,46 +4628,47 @@ async function handleWindowClick(e) {
             const existing = action === 'edit-thread'
                 ? state.chronicle.threads.find((t) => t.id === id)
                 : null;
+            const phaseKeys = ['dormant', 'seed', 'pressure', 'ready', 'resolved'];
             const res = await openSheet({
-                title: existing ? 'Редактирование сюжетной нити' : 'Новая сюжетная нить',
+                title: existing ? tr('modalEditArc') : tr('modalNewArc'),
                 bodyHtml: `
                     <div class="afa-field">
-                        <span class="afa-field-label">Название линии</span>
-                        <input type="text" name="title" class="afa-input" value="${escapeHtml(existing?.title || '')}" placeholder="Двойное дно шкатулки" />
+                        <span class="afa-field-label">${escapeHtml(tr('fieldArcTitle'))}</span>
+                        <input type="text" name="title" class="afa-input" value="${escapeHtml(existing?.title || '')}" placeholder="${escapeHtml(tr('phArcTitle'))}" />
                     </div>
                     <div class="afa-field">
-                        <span class="afa-field-label">Скрытая развязка (не попадёт в промпт до созревания)</span>
-                        <textarea name="secretPayoff" class="afa-textarea" rows="2" placeholder="Что именно вскроется в кульминации…">${escapeHtml(existing?.secretPayoff || '')}</textarea>
+                        <span class="afa-field-label">${escapeHtml(tr('fieldSecretPayoff'))}</span>
+                        <textarea name="secretPayoff" class="afa-textarea" rows="2" placeholder="${escapeHtml(tr('phSecretPayoff'))}">${escapeHtml(existing?.secretPayoff || '')}</textarea>
                     </div>
                     <div class="afa-field">
-                        <span class="afa-field-label">Текущий безопасный симптом / намёк для писателя</span>
-                        <textarea name="clue" class="afa-textarea" rows="2" placeholder="Лёгкое несовпадение резьбы на внутренней крышке…">${escapeHtml(existing?.currentBreadcrumb?.clue || '')}</textarea>
+                        <span class="afa-field-label">${escapeHtml(tr('fieldCurrentCue'))}</span>
+                        <textarea name="clue" class="afa-textarea" rows="2" placeholder="${escapeHtml(tr('phCurrentCue'))}">${escapeHtml(existing?.currentBreadcrumb?.clue || '')}</textarea>
                     </div>
                     <div class="afa-grid-2">
                         <div class="afa-field">
-                            <span class="afa-field-label">Окно уместности намёка</span>
-                            <input type="text" name="opportunityWindow" class="afa-input" value="${escapeHtml(existing?.currentBreadcrumb?.opportunityWindow || '')}" placeholder="Когда персонаж возьмёт предмет в руки" />
+                            <span class="afa-field-label">${escapeHtml(tr('fieldOppWindowShort'))}</span>
+                            <input type="text" name="opportunityWindow" class="afa-input" value="${escapeHtml(existing?.currentBreadcrumb?.opportunityWindow || '')}" placeholder="${escapeHtml(tr('phOppWindowShort'))}" />
                         </div>
                         <div class="afa-field">
-                            <span class="afa-field-label">Условие финальной развязки</span>
-                            <input type="text" name="payoffWindow" class="afa-input" value="${escapeHtml(existing?.payoffWindow || '')}" placeholder="Когда замок попытаются вскрыть" />
+                            <span class="afa-field-label">${escapeHtml(tr('fieldPayoffWindowShort'))}</span>
+                            <input type="text" name="payoffWindow" class="afa-input" value="${escapeHtml(existing?.payoffWindow || '')}" placeholder="${escapeHtml(tr('phPayoffWindowShort'))}" />
                         </div>
                     </div>
                     <div class="afa-grid-2">
                         <div class="afa-field">
-                            <span class="afa-field-label">Фаза</span>
+                            <span class="afa-field-label">${escapeHtml(tr('fieldPhase'))}</span>
                             <select name="phase" class="afa-select">
-                                ${Object.entries(THREAD_PHASE_LABELS).map(([k, lbl]) => `<option value="${k}" ${(existing?.phase || 'seed') === k ? 'selected' : ''}>${escapeHtml(lbl)}</option>`).join('')}
+                                ${phaseKeys.map((k) => `<option value="${k}" ${(existing?.phase || 'seed') === k ? 'selected' : ''}>${escapeHtml(getPhaseLabel(k))}</option>`).join('')}
                             </select>
                         </div>
                         <div class="afa-field">
-                            <span class="afa-field-label">Сцен с предпосылками до развязки</span>
+                            <span class="afa-field-label">${escapeHtml(tr('fieldRequiredSetups'))}</span>
                             <input type="number" name="requiredSeeds" min="1" max="8" class="afa-input" value="${existing?.requiredSeeds ?? settings.defaultRequiredSeeds ?? 2}" />
                         </div>
                     </div>
                     <label class="afa-check-row">
                         <input type="checkbox" name="makeBrief" ${!existing ? 'checked' : ''} />
-                        <span>Сделать этот намёк активной директивой для следующей реплики</span>
+                        <span>${escapeHtml(tr('chkMakeActiveBrief'))}</span>
                     </label>
                 `,
             });
@@ -3903,7 +4684,7 @@ async function handleWindowClick(e) {
                     opportunityWindow: String(res.opportunityWindow || '').trim(),
                 };
                 existing.payoffWindow = String(res.payoffWindow || '').trim();
-                if (res.makeBrief && existing.currentBreadcrumb.clue) {
+                if (res.makeBrief && (existing.currentBreadcrumb.clue || existing.phase === 'ready')) {
                     state.activeBrief = {
                         mode: existing.phase === 'ready' ? 'payoff' : 'seed',
                         targetThreadId: existing.id,
@@ -3914,7 +4695,7 @@ async function handleWindowClick(e) {
                 }
             } else {
                 const created = {
-                    id: uid('thr'),
+                    id: uid('arc'),
                     title: res.title.trim(),
                     publicHint: res.title.trim(),
                     origin: 'user',
@@ -3930,7 +4711,7 @@ async function handleWindowClick(e) {
                         opportunityWindow: String(res.opportunityWindow || '').trim(),
                     },
                     payoffWindow: String(res.payoffWindow || '').trim(),
-                    lastShift: 'Создано вручную',
+                    lastShift: 'Created manually',
                 };
                 state.chronicle.threads.push(created);
                 if (res.makeBrief && created.currentBreadcrumb.clue) {
@@ -3963,19 +4744,20 @@ async function handleWindowClick(e) {
         case 'manual-plant-seed': {
             const t = state.chronicle.threads.find((x) => x.id === id);
             if (t) {
+                const roman = toRoman(state.scene.sceneNumber || 1);
                 const res = await openSheet({
-                    title: 'Отметить вплетённую предпосылку',
+                    title: tr('modalMarkSetupTitle'),
                     bodyHtml: `
                         <div class="afa-field">
-                            <span class="afa-field-label">Какая деталь прозвучала в сцене ${toRoman(state.scene.sceneNumber || 1)}?</span>
-                            <input type="text" name="detail" class="afa-input" value="${escapeHtml(t.currentBreadcrumb?.clue || 'Симптом отмечен вручную')}" />
+                            <span class="afa-field-label">${escapeHtml(tr('fieldMarkSetupPrompt', { roman }))}</span>
+                            <input type="text" name="detail" class="afa-input" value="${escapeHtml(t.currentBreadcrumb?.clue || tr('defaultManualSetup'))}" />
                         </div>
                     `,
                 });
                 if (!res) break;
                 t.plantedBreadcrumbs.push({
                     sceneNumber: state.scene.sceneNumber || 1,
-                    detail: String(res.detail || 'Отмечено вручную').trim(),
+                    detail: String(res.detail || tr('defaultManualSetup')).trim(),
                     mesId: state.lastProcessedMesId,
                 });
                 t.lastPlantedScene = state.scene.sceneNumber || 1;
@@ -3997,7 +4779,7 @@ async function handleWindowClick(e) {
                 while (t.plantedBreadcrumbs.length < (t.requiredSeeds || 1)) {
                     t.plantedBreadcrumbs.push({
                         sceneNumber: state.scene.sceneNumber || 1,
-                        detail: 'Разблокировано автором',
+                        detail: 'Primed directly by co-author',
                         mesId: state.lastProcessedMesId,
                     });
                 }
@@ -4007,13 +4789,13 @@ async function handleWindowClick(e) {
                     mode: 'payoff',
                     targetThreadId: t.id,
                     writerInstruction: t.secretPayoff || t.title,
-                    opportunityWindow: t.payoffWindow || 'В ближайший драматически уместный момент сцены',
+                    opportunityWindow: t.payoffWindow || 'At the next dramatically earned moment on stage',
                     generatedAtScene: state.scene.sceneNumber || 1,
                 };
                 await saveStoryState(state);
                 refreshPromptInjection();
                 renderDrawer();
-                notify('info', `Развязка «${t.title}» открыта для следующей реплики.`);
+                notify('info', tr('toastPayoffUnlocked', { title: t.title }));
             }
             break;
         }
@@ -4048,9 +4830,9 @@ async function handleWindowClick(e) {
 
         case 'delete-thread': {
             const ok = await openSheet({
-                title: 'Удаление сюжетной нити',
-                bodyHtml: `<div class="afa-psyche-prose">Удалить эту сюжетную линию из хроники чата?</div>`,
-                confirmLabel: 'Удалить',
+                title: tr('modalDeleteArcTitle'),
+                bodyHtml: `<div class="afa-psyche-prose">${escapeHtml(tr('modalDeleteArcBody'))}</div>`,
+                confirmLabel: tr('btnDelete'),
             });
             if (!ok) break;
             state.chronicle.threads = state.chronicle.threads.filter((x) => x.id !== id);
@@ -4065,13 +4847,14 @@ async function handleWindowClick(e) {
 
         case 'blind-hook':
         case 'ws-blind': {
+            const guidance = document.getElementById('afa_ws_idea')?.value || '';
             try {
-                await workshopBrainstorm({ blindInsert: true });
+                await workshopBrainstorm({ blindTwist: true, userGuidance: guidance });
                 settings.spoilerShield = true;
                 saveSettings();
                 activeTab = 'threads';
                 renderDrawer();
-                notify('success', 'Скрытая сюжетная линия заложена под защитой Тумана войны.');
+                notify('success', tr('toastBlindPlanted'));
             } catch (err) {
                 notify('error', err?.message || String(err));
             }
@@ -4082,26 +4865,26 @@ async function handleWindowClick(e) {
         case 'edit-knowledge-char': {
             const existing = action === 'edit-knowledge-char' ? state.knowledgeState.characters[idx] : null;
             const res = await openSheet({
-                title: existing ? `Психика и знания · ${existing.name}` : 'Добавить персонажа в фаервол знаний',
+                title: existing ? tr('modalEditChar', { name: existing.name }) : tr('modalNewChar'),
                 bodyHtml: `
                     <div class="afa-field">
-                        <span class="afa-field-label">Имя персонажа</span>
+                        <span class="afa-field-label">${escapeHtml(tr('fieldCharName'))}</span>
                         <input type="text" name="name" class="afa-input" value="${escapeHtml(existing?.name || '')}" placeholder="Adrian Sable" />
                     </div>
                     <div class="afa-field">
-                        <span class="afa-field-label">Знает (через точку с запятой ;)</span>
+                        <span class="afa-field-label">${escapeHtml(tr('fieldCharKnows'))}</span>
                         <textarea name="knows" class="afa-textarea" rows="2">${escapeHtml((existing?.knows || []).join('; '))}</textarea>
                     </div>
                     <div class="afa-field">
-                        <span class="afa-field-label">Слепая зона — НЕ знает и не может угадать (;)</span>
+                        <span class="afa-field-label">${escapeHtml(tr('fieldCharBlind'))}</span>
                         <textarea name="doesNotKnow" class="afa-textarea" rows="2">${escapeHtml((existing?.doesNotKnow || []).join('; '))}</textarea>
                     </div>
                     <div class="afa-field">
-                        <span class="afa-field-label">Ложные убеждения (;)</span>
+                        <span class="afa-field-label">${escapeHtml(tr('fieldCharFalse'))}</span>
                         <textarea name="believes" class="afa-textarea" rows="2">${escapeHtml((existing?.believesIncorrectly || []).join('; '))}</textarea>
                     </div>
                     <div class="afa-field">
-                        <span class="afa-field-label">Скрытый внутренний мотив</span>
+                        <span class="afa-field-label">${escapeHtml(tr('fieldCharMotive'))}</span>
                         <input type="text" name="agenda" class="afa-input" value="${escapeHtml(existing?.secretAgenda || '')}" />
                     </div>
                 `,
@@ -4135,30 +4918,30 @@ async function handleWindowClick(e) {
         case 'edit-web-edge': {
             const existing = action === 'edit-web-edge' ? state.characterWeb.edges[idx] : null;
             const res = await openSheet({
-                title: existing ? 'Редактировать связь' : 'Новая связь между персонажами',
+                title: existing ? tr('modalEditRel') : tr('modalNewRel'),
                 bodyHtml: `
                     <div class="afa-grid-2">
                         <div class="afa-field">
-                            <span class="afa-field-label">От кого</span>
+                            <span class="afa-field-label">${escapeHtml(tr('fieldRelFrom'))}</span>
                             <input type="text" name="from" class="afa-input" value="${escapeHtml(existing?.from || '')}" />
                         </div>
                         <div class="afa-field">
-                            <span class="afa-field-label">К кому</span>
+                            <span class="afa-field-label">${escapeHtml(tr('fieldRelTo'))}</span>
                             <input type="text" name="to" class="afa-input" value="${escapeHtml(existing?.to || '')}" />
                         </div>
                     </div>
                     <div class="afa-field">
-                        <span class="afa-field-label">Кем приходятся</span>
-                        <input type="text" name="relationship" class="afa-input" value="${escapeHtml(existing?.relationship || '')}" placeholder="Соперники за столом" />
+                        <span class="afa-field-label">${escapeHtml(tr('fieldRelBond'))}</span>
+                        <input type="text" name="relationship" class="afa-input" value="${escapeHtml(existing?.relationship || '')}" placeholder="${escapeHtml(tr('phRelBond'))}" />
                     </div>
                     <div class="afa-grid-2">
                         <div class="afa-field">
-                            <span class="afa-field-label">Отношение</span>
-                            <input type="text" name="attitude" class="afa-input" value="${escapeHtml(existing?.attitude || '')}" placeholder="Холодный азарт" />
+                            <span class="afa-field-label">${escapeHtml(tr('fieldRelAttitude'))}</span>
+                            <input type="text" name="attitude" class="afa-input" value="${escapeHtml(existing?.attitude || '')}" placeholder="${escapeHtml(tr('phRelAttitude'))}" />
                         </div>
                         <div class="afa-field">
-                            <span class="afa-field-label">Напряжение / Доверие</span>
-                            <input type="text" name="tensionTrust" class="afa-input" value="${escapeHtml(existing?.tensionTrust || '')}" placeholder="Доверие шаткое, интерес растёт" />
+                            <span class="afa-field-label">${escapeHtml(tr('fieldRelTension'))}</span>
+                            <input type="text" name="tensionTrust" class="afa-input" value="${escapeHtml(existing?.tensionTrust || '')}" placeholder="${escapeHtml(tr('phRelTension'))}" />
                         </div>
                     </div>
                 `,
@@ -4199,15 +4982,15 @@ async function handleWindowClick(e) {
 
         case 'add-intel': {
             const res = await openSheet({
-                title: 'Добавить установленную деталь / улику',
+                title: tr('modalAddEvidence'),
                 bodyHtml: `
                     <div class="afa-field">
-                        <span class="afa-field-label">Предмет или факт</span>
-                        <input type="text" name="item" class="afa-input" placeholder="Сургучная печать с трещиной" />
+                        <span class="afa-field-label">${escapeHtml(tr('fieldEvidenceItem'))}</span>
+                        <input type="text" name="item" class="afa-input" placeholder="${escapeHtml(tr('phEvidenceItem'))}" />
                     </div>
                     <div class="afa-field">
-                        <span class="afa-field-label">Значение для истории</span>
-                        <input type="text" name="meaning" class="afa-input" placeholder="Конверт вскрывали до вручения" />
+                        <span class="afa-field-label">${escapeHtml(tr('fieldEvidenceMeaning'))}</span>
+                        <input type="text" name="meaning" class="afa-input" placeholder="${escapeHtml(tr('phEvidenceMeaning'))}" />
                     </div>
                 `,
             });
@@ -4230,11 +5013,11 @@ async function handleWindowClick(e) {
 
         case 'add-unresolved': {
             const res = await openSheet({
-                title: 'Добавить открытый вопрос',
+                title: tr('modalAddQuestion'),
                 bodyHtml: `
                     <div class="afa-field">
-                        <span class="afa-field-label">Неразгаданный вопрос</span>
-                        <input type="text" name="question" class="afa-input" placeholder="Почему Адриан умышленно уступил первую партию?" />
+                        <span class="afa-field-label">${escapeHtml(tr('fieldQuestionText'))}</span>
+                        <input type="text" name="question" class="afa-input" placeholder="${escapeHtml(tr('phQuestionText'))}" />
                     </div>
                 `,
             });
@@ -4259,22 +5042,22 @@ async function handleWindowClick(e) {
             const context = SillyTavern.getContext();
             const imported = importLegacyTrackersFromChat(context.chat);
             if (!imported) {
-                notify('warning', 'В текущем чате не найдено старых блоков SCENE STATE / CHRONICLE.');
+                notify('warning', tr('toastNoLegacyFound'));
                 break;
             }
             await saveStoryState(imported, { recordSnapshot: true });
             refreshPromptInjection();
             renderDrawer();
-            notify('success', 'Старые трекеры успешно перенесены в хронику.');
+            notify('success', tr('toastLegacyImported'));
             break;
         }
 
         case 'preview-injection': {
-            const block = getFormattedWriterBlock() || '(Пока пусто — память ещё не заполнена)';
+            const block = getFormattedWriterBlock({ markConsumed: false }) || tr('previewEmpty');
             await openSheet({
-                title: 'Блок промпта для писателя (Actave)',
+                title: tr('modalPreviewTitle'),
                 bodyHtml: `<pre class="afa-code-block">${escapeHtml(block)}</pre>`,
-                confirmLabel: 'Закрыть',
+                confirmLabel: tr('btnClose'),
                 hideCancel: true,
             });
             break;
@@ -4293,9 +5076,9 @@ async function handleWindowClick(e) {
 
         case 'import-state': {
             const res = await openSheet({
-                title: 'Импорт JSON состояния истории',
+                title: tr('modalImportJsonTitle'),
                 bodyHtml: `<textarea name="json" class="afa-textarea" rows="7" placeholder='{"scene": ...}'></textarea>`,
-                confirmLabel: 'Импортировать',
+                confirmLabel: tr('btnImport'),
             });
             if (res && res.json) {
                 try {
@@ -4303,9 +5086,9 @@ async function handleWindowClick(e) {
                     await saveStoryState(parsed, { recordSnapshot: true });
                     refreshPromptInjection();
                     renderDrawer();
-                    notify('success', 'Состояние истории импортировано.');
+                    notify('success', tr('toastStateImported'));
                 } catch (err) {
-                    notify('error', `Некорректный JSON: ${err.message}`);
+                    notify('error', tr('toastInvalidJson', { msg: err.message }));
                 }
             }
             break;
@@ -4313,9 +5096,9 @@ async function handleWindowClick(e) {
 
         case 'reset-state': {
             const ok = await openSheet({
-                title: 'Очистить хронику чата',
-                bodyHtml: `<div class="afa-psyche-prose">Сбросить все сюжетные нити, знания и сцену только для текущего чата?</div>`,
-                confirmLabel: 'Очистить',
+                title: tr('modalResetTitle'),
+                bodyHtml: `<div class="afa-psyche-prose">${escapeHtml(tr('modalResetBody'))}</div>`,
+                confirmLabel: tr('btnWipe'),
             });
             if (!ok) break;
             await saveStoryState(createEmptyStoryState(), { recordSnapshot: true });
@@ -4324,18 +5107,28 @@ async function handleWindowClick(e) {
             break;
         }
 
-        case 'ws-decompose': {
+        case 'ws-decompose':
+        case 'ws-surprise': {
             const idea = document.getElementById('afa_ws_idea')?.value || '';
             const seeds = Number(document.getElementById('afa_ws_seeds')?.value) || 2;
+            const surpriseMe = action === 'ws-surprise';
             if (!idea.trim()) {
-                notify('warning', 'Сначала опиши задумку в поле выше.');
+                notify('warning', tr('toastWriteIdeaFirst'));
                 break;
             }
             try {
-                const created = await workshopCreateThreadFromIdea(idea, seeds);
+                const created = await workshopCreateThreadFromIdea({
+                    rawIdea: idea,
+                    surpriseMe,
+                    requiredSeeds: seeds,
+                });
+                if (surpriseMe) {
+                    settings.spoilerShield = true;
+                    saveSettings();
+                }
                 activeTab = 'threads';
                 renderDrawer();
-                notify('success', `Линия «${created.title}» оформлена и добавлена.`);
+                notify('success', surpriseMe ? tr('toastBlindPlanted') : tr('toastArcDrafted', { title: created.title }));
             } catch (err) {
                 notify('error', err?.message || String(err));
             }
@@ -4345,7 +5138,8 @@ async function handleWindowClick(e) {
         case 'ws-brainstorm': {
             const guidance = document.getElementById('afa_ws_idea')?.value || '';
             try {
-                brainstormProposals = await workshopBrainstorm({ userGuidance: guidance, blindInsert: false });
+                const result = await workshopBrainstorm({ blindTwist: false, userGuidance: guidance });
+                brainstormProposals = Array.isArray(result?.proposals) ? result.proposals : [];
                 renderDrawer();
             } catch (err) {
                 notify('error', err?.message || String(err));
@@ -4363,15 +5157,15 @@ async function handleWindowClick(e) {
             const p = brainstormProposals[idx];
             if (p) {
                 state.chronicle.threads.push({
-                    id: uid('thr'),
-                    title: p.title || 'Сюжетная линия',
-                    publicHint: p.publicHint || 'Назревающий мотив',
+                    id: uid('arc'),
+                    title: p.title || tr('unnamedArc'),
+                    publicHint: p.publicHint || p.title || tr('unnamedArc'),
                     origin: 'user',
                     spoilerHidden: false,
                     status: 'active',
                     phase: 'seed',
                     secretPayoff: p.secretPayoff || '',
-                    requiredSeeds: Math.max(1, Math.min(6, Number(p.requiredSeeds) || 2)),
+                    requiredSeeds: Math.max(1, Math.min(8, Number(p.requiredSeeds) || 2)),
                     plantedBreadcrumbs: [],
                     lastPlantedScene: 0,
                     currentBreadcrumb: {
@@ -4379,13 +5173,13 @@ async function handleWindowClick(e) {
                         opportunityWindow: p.opportunityWindow || '',
                     },
                     payoffWindow: p.payoffWindow || '',
-                    lastShift: 'Выбрано в Ателье',
+                    lastShift: 'Selected from Desk pitches',
                 });
                 brainstormProposals.splice(idx, 1);
                 await saveStoryState(state);
                 refreshPromptInjection();
                 renderDrawer();
-                notify('success', 'Линия добавлена во вкладку «Нити».');
+                notify('success', tr('toastProposalAccepted'));
             }
             break;
         }
@@ -4438,9 +5232,9 @@ async function handleWindowClick(e) {
                 if (modelInput && !modelInput.value && models[0]) {
                     modelInput.value = models[0];
                 }
-                notify('success', `Найдено моделей: ${models.length}`);
+                notify('success', tr('toastModelsFound', { count: models.length }));
             } catch (err) {
-                notify('error', `Не удалось получить список моделей: ${err.message}`);
+                notify('error', tr('toastModelsError', { msg: err.message }));
             }
             break;
         }
@@ -4453,7 +5247,7 @@ async function handleWindowClick(e) {
             const model = document.getElementById('afa_ce_model')?.value || '';
             const rawApiKey = document.getElementById('afa_ce_key')?.value || '';
             if (!model.trim()) {
-                notify('warning', 'Укажи ID модели (например, google/gemini-2.5-flash).');
+                notify('warning', tr('toastSpecifyModel'));
                 break;
             }
             try {
@@ -4467,9 +5261,9 @@ async function handleWindowClick(e) {
                 });
                 editingConnectionId = null;
                 renderDrawer();
-                notify('success', 'Подключение сохранено.');
+                notify('success', tr('toastConnSaved'));
             } catch (err) {
-                notify('error', `Ошибка сохранения: ${err.message}`);
+                notify('error', tr('toastSaveError', { msg: err.message }));
             }
             break;
         }
@@ -4478,20 +5272,20 @@ async function handleWindowClick(e) {
             const conn = (settings.savedConnections || []).find((c) => c.id === id);
             if (!conn) break;
             try {
-                notify('info', `Проверка ${conn.name}…`);
-                const reply = await testSavedConnection(conn);
-                notify('success', `Ответ получен: ${reply.slice(0, 80)}`);
+                notify('info', tr('toastTestingConn', { name: conn.name }));
+                const reply = await testSavedConnection(conn.id);
+                notify('success', tr('toastConnOk', { reply: reply.slice(0, 80) }));
             } catch (err) {
-                notify('error', `Ошибка подключения: ${err.message}`);
+                notify('error', tr('toastConnErr', { msg: err.message }));
             }
             break;
         }
 
         case 'conn-delete': {
             const ok = await openSheet({
-                title: 'Удалить сохранённое подключение',
-                bodyHtml: `<div class="afa-psyche-prose">Удалить это подключение и его серверный ключ?</div>`,
-                confirmLabel: 'Удалить',
+                title: tr('modalDeleteConnTitle'),
+                bodyHtml: `<div class="afa-psyche-prose">${escapeHtml(tr('modalDeleteConnBody'))}</div>`,
+                confirmLabel: tr('btnDelete'),
             });
             if (!ok) break;
             await removeSavedConnection(id);
@@ -4502,17 +5296,19 @@ async function handleWindowClick(e) {
     }
 }
 
-
-/* ================= Entry Point & Lifecycle ================= */
+/* ================= Entry Point & SillyTavern Lifecycle ================= */
 
 let coreWired = false;
 let lastAutoProcessedKey = '';
 
 /**
  * Global Prompt Interceptor (referenced in manifest.json -> "generate_interceptor")
+ * Runs BEFORE World Info scan (`script.js:4564`) on live generations.
  */
 globalThis.actaveFictionAdviseInterceptor = async function actaveFictionAdviseInterceptor(_chat, _contextSize, _abort, type) {
     try {
+        clearWiOutletBuffer();
+
         if (isInternalAdviseCall() || type === 'quiet' || type === 'impersonate') {
             refreshPromptInjection({ clearOnly: true });
             return;
@@ -4533,27 +5329,49 @@ globalThis.actaveFictionAdviseInterceptor = async function actaveFictionAdviseIn
 
 function registerAdviseMacros() {
     const context = SillyTavern.getContext();
-    const macroNames = [MACRO_NAME, 'actave_advice'];
-    const description = "Injects Actave's Fiction Advise filtered scene state, epistemic firewall, and spoiler-free pacing brief.";
+    const description = "Injects Actave's Fiction Advise scene state, epistemic firewall, and spoiler-blind dramaturgy cue.";
+    const handler = () => getFormattedWriterBlock({ markConsumed: true });
 
-    for (const name of macroNames) {
-        if (typeof context.registerMacro === 'function') {
+    const isExpEngine = Boolean(context.powerUserSettings?.experimental_macro_engine);
+    const hasNewRegistry = Boolean(context.macros && typeof context.macros.register === 'function');
+
+    if (isExpEngine && hasNewRegistry) {
+        try {
+            const category = context.macros.category?.STATE || 'state';
+            context.macros.register(MACRO_NAME, {
+                aliases: [{ alias: 'actave_advice', visible: false }],
+                category,
+                description,
+                handler,
+            });
+            return;
+        } catch (err) {
+            console.warn("[Actave's Fiction Advise] macros.register fallback:", err);
+        }
+    }
+
+    // Legacy MacrosParser registration (plus pre-registration in MacroRegistry if user switches engines live)
+    if (typeof context.registerMacro === 'function') {
+        for (const name of [MACRO_NAME, 'actave_advice']) {
             try {
-                context.registerMacro(name, () => getFormattedWriterBlock(), description);
+                context.registerMacro(name, handler, description);
             } catch (err) {
                 console.warn(`[Actave's Fiction Advise] registerMacro(${name}) warning:`, err);
             }
         }
+    }
 
-        if (context.macros && typeof context.macros.register === 'function') {
-            try {
-                context.macros.register(name, {
-                    description,
-                    handler: () => getFormattedWriterBlock(),
-                });
-            } catch (err) {
-                console.warn(`[Actave's Fiction Advise] macros.register(${name}) warning:`, err);
-            }
+    if (hasNewRegistry && !context.macros.registry?.hasMacro?.(MACRO_NAME)) {
+        try {
+            const category = context.macros.category?.STATE || 'state';
+            context.macros.register(MACRO_NAME, {
+                aliases: [{ alias: 'actave_advice', visible: false }],
+                category,
+                description,
+                handler,
+            });
+        } catch {
+            // Non-fatal
         }
     }
 }
@@ -4569,7 +5387,7 @@ function registerAdviseSlashCommands() {
         SlashCommandParser.addCommandObject(SlashCommand.fromProps({
             name: 'advise',
             aliases: ['afa', 'fiction-advise'],
-            helpString: "Открыть или закрыть панель Actave's Fiction Advise.",
+            helpString: "Open or collapse the Actave's Fiction Advise window.",
             callback: () => {
                 toggleDrawer();
                 return '';
@@ -4578,7 +5396,8 @@ function registerAdviseSlashCommands() {
 
         SlashCommandParser.addCommandObject(SlashCommand.fromProps({
             name: 'afa-pulse',
-            helpString: 'Запустить Архивариуса (Pulse) для обновления сцены, фаервола знаний и проверки подводок.',
+            aliases: ['afa-sync'],
+            helpString: "Run Actave's Scene Sync (update scene state, epistemic firewall, and verify setup cues).",
             callback: async () => {
                 await runPulseCycle({ manual: true });
                 syncFloatingVisibility();
@@ -4588,7 +5407,8 @@ function registerAdviseSlashCommands() {
 
         SlashCommandParser.addCommandObject(SlashCommand.fromProps({
             name: 'afa-director',
-            helpString: 'Запустить Шоураннера (Director) для пересмотра сюжетных арок и брифа сцены.',
+            aliases: ['afa-stage'],
+            helpString: "Run Actave's Stage Direction (recalibrate pacing, plot arcs, and active scene cue).",
             callback: async () => {
                 await runDirectorOnly('Slash command /afa-director');
                 syncFloatingVisibility();
@@ -4598,7 +5418,8 @@ function registerAdviseSlashCommands() {
 
         SlashCommandParser.addCommandObject(SlashCommand.fromProps({
             name: 'afa-fog',
-            helpString: 'Переключить режим «Туман войны» (защита игрока от спойлеров Шоураннера).',
+            aliases: ['afa-shield'],
+            helpString: 'Toggle Spoiler Shield vs Co-Author mode.',
             callback: () => {
                 const s = getSettings();
                 s.spoilerShield = !s.spoilerShield;
@@ -4678,6 +5499,7 @@ function wireEvents() {
     if (eventTypes.CHAT_CHANGED) {
         eventSource.on(eventTypes.CHAT_CHANGED, () => {
             lastAutoProcessedKey = '';
+            clearWiOutletBuffer();
             getStoryState();
             reconcileTimelineWithChat();
             refreshPromptInjection();
@@ -4689,6 +5511,12 @@ function wireEvents() {
         eventSource.on(eventTypes.CHARACTER_MESSAGE_RENDERED, handleCharacterReplyFinished);
     } else if (eventTypes.MESSAGE_RECEIVED) {
         eventSource.on(eventTypes.MESSAGE_RECEIVED, handleCharacterReplyFinished);
+    }
+
+    for (const endEvt of [eventTypes.GENERATION_ENDED, eventTypes.GENERATION_STOPPED].filter(Boolean)) {
+        eventSource.on(endEvt, () => {
+            clearWiOutletBuffer();
+        });
     }
 
     if (eventTypes.MESSAGE_SWIPED) {
@@ -4738,54 +5566,41 @@ async function initActaveFictionAdvise() {
     }
 
     try {
+        installOutletBridge();
         registerAdviseMacros();
     } catch (err) {
-        console.error("[Actave's Fiction Advise] Macro init error:", err);
+        console.error("[Actave's Fiction Advise] Macro/Outlet init error:", err);
     }
 
     try {
         registerAdviseSlashCommands();
     } catch (err) {
-        console.error("[Actave's Fiction Advise] Slash commands init error:", err);
+        console.error("[Actave's Fiction Advise] Slash command init error:", err);
     }
 
     try {
         wireEvents();
-        refreshPromptInjection();
     } catch (err) {
         console.error("[Actave's Fiction Advise] Event wiring error:", err);
     }
 
-    // Self-healing retries for slow/mobile DOM containers
-    for (const delayMs of [250, 800, 2000, 5000]) {
-        setTimeout(() => {
-            ensureAllUiMounted();
-        }, delayMs);
+    try {
+        reconcileTimelineWithChat();
+        refreshPromptInjection();
+    } catch (err) {
+        console.error("[Actave's Fiction Advise] Initial prompt sync error:", err);
     }
 
-    console.log("[Actave's Fiction Advise] Initialized successfully.");
+    console.log("[Actave's Fiction Advise] Ready — floating window, epistemic firewall, and native {{actave_advise}} / {{outlet::ActaveAdvise}} bridge active.");
 }
 
-if (typeof jQuery === 'function') {
+if (typeof jQuery !== 'undefined') {
     jQuery(() => {
         initActaveFictionAdvise();
     });
+} else if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => initActaveFictionAdvise());
 } else {
     initActaveFictionAdvise();
 }
 
-export {
-    createEmptyStoryState,
-    getSettings,
-    getStoryState,
-    saveStoryState,
-    reconcileTimelineWithChat,
-    importLegacyTrackersFromChat,
-    upsertSavedConnection,
-    callWorkerLLM,
-    extractJsonObject,
-    buildWriterInjection,
-    applyPulseResult,
-    applyDirectorResult,
-    shouldTriggerDirector,
-};

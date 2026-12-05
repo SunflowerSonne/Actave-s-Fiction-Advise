@@ -1,19 +1,25 @@
-# ✒️ Actave's Fiction Advise — Сюжетная режиссура и трекеры для SillyTavern
+# ✦ Actave's Fiction Advise ── .✦
 
-**Actave's Fiction Advise** — расширение для SillyTavern (плоская сборка без подпапок специально для удобной загрузки через GitHub).
+Backstage dramaturgy, epistemic firewall, and scene-paced Chekhov's mechanisms for **SillyTavern** — styled after the `Character Psyche` aesthetic.
 
-## 🚀 Как залить на свой GitHub, чтобы SillyTavern установила с первого раза
+* **Default Language:** English (`EN`), with instant toggle to Russian (`RU`) in the window header or settings.
+* **Flat GitHub-Ready Layout:** `manifest.json`, `index.js`, and `style.css` sit directly at repository root (zero subfolders).
 
-В расширении теперь **всего 3 рабочих файла** (`manifest.json`, `index.js`, `style.css` + этот `README.md`) — никаких вложенных папок `src/`!
+---
 
-1. Создай **Public** (публичный!) репозиторий на GitHub *(если репозиторий Private, сервер SillyTavern не сможет его склонировать без токена)*.
-2. Загрузи файлы **`manifest.json`**, **`index.js`** и **`style.css`** **прямо в корень репозитория** *(не кидай их внутри папки — когда открываешь свой репозиторий на GitHub, `manifest.json` должен быть виден сразу на главной странице репо!)*.
-3. В SillyTavern открой **Extensions (три кубика)** → **Install extension** и вставь чистую ссылку на корень репозитория:
-   `https://github.com/ТВОЙ_НИК/НАЗВАНИЕ_РЕПО`
-   *(без `/tree/main` или `/blob/...` на конце)*.
-4. Если старая сломанная версия уже стояла в Таверне под тем же именем — сначала удали её кнопкой корзины в `Manage Extensions` (или нажми `Update` и обнови страницу `Ctrl + F5`).
+## Installation / Установка (GitHub → SillyTavern)
 
-Сразу после установки появятся:
-- ✒️ **Иконка пера** слева от поля ввода чата;
-- 🪄 Пункт **«Actave's Fiction Advise — Сюжет и Трекеры»** в меню волшебной палочки;
-- 🧩 Панель **«✒️ Actave's Fiction Advise»** на самом верху правой колонки в меню `Extensions`.
+1. Upload **`manifest.json`**, **`index.js`**, and **`style.css`** to the root of a **Public** GitHub repository.
+2. In SillyTavern, open **Extensions → Install extension**, paste your repository URL, and click **Install** (or **Update** if already installed, followed by `Ctrl + F5`).
+3. Once enabled, the draggable floating window **`✦ Actave's Fiction Advise ── .✦`** opens automatically (click `✕` or press `Esc` to collapse it into the corner bookmark **`✦ Actave's Advise ── .✦`**).
+
+---
+
+## Prompt & `{{outlet}}` Integration
+
+Actave's Fiction Advise supports **all** SillyTavern prompt-building workflows automatically without duplicate injection:
+
+1. **Direct Macro in Prompt Manager:** Place `{{actave_advise}}` anywhere in your Chat Completion preset (pre-configured in `Sunflower's Jumble_1.7_FictionAdvise.json`).
+2. **Native `{{outlet}}` in Prompt Manager:** Place `{{outlet::ActaveAdvise}}` (or customize the Outlet Key in **API & Settings**) anywhere in Prompt Manager — works even without creating a World Info entry, and seamlessly coexists with World Info entries targeting the same outlet or preset outlets like `{{outlet::Genre}}` / `{{outlet::Tone}}`.
+3. **Inside a World Info `Outlet` Entry:** Place `{{actave_advise}}` inside any Lorebook entry set to `Position: Outlet` (e.g. `Outlet Name: Trackers`) and reference `{{outlet::Trackers}}` in your preset — automatic consumption detection clears fallback depth injection so the block is never duplicated.
+4. **Zero-Config Fallback (`Auto` mode):** With any standard preset that lacks the macro or outlet, the block injects automatically at In-Chat Depth (default Depth `2`, System role).
