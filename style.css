@@ -115,13 +115,20 @@
 }
 
 /* --- Main Floating Popup Window --- */
+.afa-hidden {
+    display: none !important;
+}
+
 .afa-window {
     position: fixed;
     left: max(14px, calc(50vw - 335px));
     top: max(18px, 9vh);
     width: min(670px, calc(100vw - 28px));
     height: min(76vh, 690px);
-    min-height: 380px;
+    min-width: min(390px, calc(100vw - 20px));
+    min-height: 320px;
+    max-width: calc(100vw - 16px);
+    max-height: calc(100vh - 16px);
     z-index: 3050;
     display: flex;
     flex-direction: column;
@@ -548,8 +555,60 @@
 }
 
 .afa-textarea {
-    resize: vertical;
+    resize: vertical !important;
     min-height: 68px;
+    overflow-y: auto;
+}
+
+.afa-textarea.afa-textarea-compact {
+    min-height: 40px;
+    rows: 1;
+}
+
+/* Visible subtle corner grip on all resizable textareas */
+.afa-textarea::-webkit-resizer,
+.afa-prompt-textarea::-webkit-resizer {
+    background:
+        linear-gradient(135deg,
+            transparent 45%,
+            rgba(186, 210, 198, 0.45) 45%,
+            rgba(186, 210, 198, 0.45) 55%,
+            transparent 55%,
+            transparent 72%,
+            rgba(186, 210, 198, 0.65) 72%,
+            rgba(186, 210, 198, 0.65) 82%,
+            transparent 82%);
+}
+
+/* --- Corner Resize Handle for Floating Window --- */
+.afa-resize-handle {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 20px;
+    height: 20px;
+    cursor: nwse-resize;
+    z-index: 40;
+    touch-action: none;
+    user-select: none;
+    opacity: 0.55;
+    transition: opacity 0.15s ease;
+}
+
+.afa-resize-handle::after {
+    content: '';
+    position: absolute;
+    right: 4px;
+    bottom: 4px;
+    width: 10px;
+    height: 10px;
+    border-right: 2px solid rgba(190, 216, 204, 0.68);
+    border-bottom: 2px solid rgba(190, 216, 204, 0.68);
+    border-bottom-right-radius: 2px;
+}
+
+.afa-resize-handle:hover {
+    opacity: 1;
 }
 
 .afa-field {
@@ -745,11 +804,12 @@
 }
 
 .afa-tooltip-pop.is-visible {
-    opacity: 1;
-    transform: translateY(0);
+    opacity: 1 !important;
+    transform: translateY(0) !important;
 }
 
 .afa-tooltip-title {
+    display: block;
     font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
     font-size: 10.5px;
     font-weight: 600;
@@ -873,11 +933,47 @@
     border-left-color: rgba(224, 202, 156, 0.68);
 }
 
+.afa-prompt-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.afa-prompt-badge {
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 9.8px;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+    padding: 2px 7px;
+    border-radius: 3px 6px 3px 6px;
+    border: 1px solid rgba(210, 214, 238, 0.16);
+    color: rgba(202, 208, 226, 0.66);
+    background: rgba(210, 214, 238, 0.04);
+}
+
+.afa-prompt-badge.is-custom {
+    border-color: rgba(224, 202, 156, 0.52);
+    color: rgba(238, 218, 174, 0.94);
+    background: rgba(224, 202, 156, 0.10);
+}
+
+.afa-pipeline-step-title {
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 10.2px;
+    font-weight: 600;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+    color: rgba(190, 220, 206, 0.92);
+    margin-bottom: 3px;
+}
+
 .afa-prompt-textarea {
     width: 100%;
     box-sizing: border-box;
     min-height: 132px;
-    resize: vertical;
+    resize: vertical !important;
     background: rgba(7, 8, 12, 0.82);
     border: 1px solid rgba(210, 214, 238, 0.15);
     border-radius: 3px 7px 4px 8px;

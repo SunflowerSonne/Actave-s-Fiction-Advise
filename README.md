@@ -1,4 +1,4 @@
-# ✦ Actave's Fiction Advise `v1.5.0` ── .✦
+# ✦ Actave's Fiction Advise `v1.5.1` ── .✦
 
 Backstage dramaturgy, epistemic firewall, and scene-paced Chekhov's mechanisms for **SillyTavern** — styled after the `Character Psyche` aesthetic.
 

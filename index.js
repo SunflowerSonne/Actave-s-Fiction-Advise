@@ -93,6 +93,7 @@ const DEFAULT_SETTINGS = Object.freeze({
     uiLanguage: 'en', // 'en' (default) | 'ru'
     windowOpen: true,
     windowPos: null,
+    windowSize: null,
     pillPos: null,
     spoilerShield: true,
     autoPulse: true,
@@ -126,6 +127,7 @@ const I18N = Object.freeze({
         brandTitle: "Actave's Fiction Advise",
         brandShort: "Actave's Advise",
         dragHint: 'Drag by header to reposition this window',
+        resizeHint: 'Drag corner to resize window (double-click corner to reset size)',
         closeHint: 'Collapse into a corner bookmark (Esc)',
         pillHint: "Click to open Actave's Fiction Advise (draggable)",
         wandHint: "Open or collapse Actave's Fiction Advise",
@@ -478,6 +480,7 @@ const I18N = Object.freeze({
         brandTitle: "Actave's Fiction Advise",
         brandShort: "Actave's Advise",
         dragHint: 'Потяни за шапку, чтобы переместить окно',
+        resizeHint: 'Потяни за уголок, чтобы изменить размер окна (двойной клик — сбросить размер)',
         closeHint: 'Свернуть окно в аккуратную закладку (Esc)',
         pillHint: "Нажми, чтобы раскрыть окно Actave's Fiction Advise (можно перетаскивать)",
         wandHint: "Открыть или свернуть окно Actave's Fiction Advise",
@@ -3762,9 +3765,13 @@ function ensureTooltipElement() {
 }
 
 function hideTooltip() {
+    if (activeTooltipAnchor) {
+        activeTooltipAnchor.classList?.remove?.('is-active');
+    }
     activeTooltipAnchor = null;
     const pop = document.getElementById('afa_tooltip');
     if (pop) {
+        pop.classList.remove('is-visible');
         pop.classList.add('afa-hidden');
     }
 }
@@ -3779,18 +3786,24 @@ function showTooltipFor(anchorEl) {
     const pop = ensureTooltipElement();
     if (!pop) return;
 
+    if (activeTooltipAnchor && activeTooltipAnchor !== anchorEl) {
+        activeTooltipAnchor.classList?.remove?.('is-active');
+    }
     activeTooltipAnchor = anchorEl;
+    anchorEl.classList?.add?.('is-active');
+
     pop.innerHTML = `
         <span class="afa-tooltip-title">✦ ${escapeHtml(tip.title)}</span>
-        <div>${escapeHtml(tip.body)}</div>
+        <div class="afa-tooltip-body">${escapeHtml(tip.body)}</div>
     `;
     pop.classList.remove('afa-hidden');
+    pop.classList.add('is-visible');
 
     const rect = anchorEl.getBoundingClientRect?.() || { left: 20, top: 20, bottom: 36, width: 16, height: 16 };
     const vw = Math.max(360, globalThis.innerWidth || 1200);
     const vh = Math.max(360, globalThis.innerHeight || 800);
-    const popW = Math.min(336, pop.offsetWidth || 310);
-    const popH = pop.offsetHeight || 110;
+    const popW = Math.min(355, pop.offsetWidth || 320);
+    const popH = pop.offsetHeight || 120;
 
     let left = Math.round(rect.left + (rect.width / 2) - (popW / 2));
     left = Math.max(10, Math.min(vw - popW - 10, left));
@@ -3957,10 +3970,10 @@ function renderExtensionsControlCenterHtml() {
 
         <!-- 1. API Connections & Task Routing (Open by Default) -->
         <details id="afa_ext_sec_api" class="afa-ext-section" data-ext-sec="api" ${extOpenSections.api ? 'open' : ''}>
-            <summary>
+            <summary class="afa-ext-summary">
                 <span>✦ ${escapeHtml(tr('extSecApi'))} ${helpIcon('api_routing')}</span>
             </summary>
-            <div class="afa-ext-section-body">
+            <div class="afa-ext-body">
                 ${roleMeta.map((rm) => {
                     const w = settings.workers?.[rm.key] || {};
                     const mode = w.connectionMode || 'active';
@@ -4051,10 +4064,10 @@ function renderExtensionsControlCenterHtml() {
 
         <!-- 2. Editable Worker System Prompts -->
         <details id="afa_ext_sec_prompts" class="afa-ext-section" data-ext-sec="prompts" ${extOpenSections.prompts ? 'open' : ''}>
-            <summary>
+            <summary class="afa-ext-summary">
                 <span>✦ ${escapeHtml(tr('extSecPrompts'))} ${helpIcon('worker_prompts')}</span>
             </summary>
-            <div class="afa-ext-section-body">
+            <div class="afa-ext-body">
                 <div class="afa-settings-note">${escapeHtml(tr('promptEditorIntro'))}</div>
                 ${promptCardsMeta.map((pm) => {
                     const isCustom = isWorkerPromptCustomized(pm.key, settings);
@@ -4088,10 +4101,10 @@ function renderExtensionsControlCenterHtml() {
 
         <!-- 3. General & Prompt Injection Preferences -->
         <details id="afa_ext_sec_general" class="afa-ext-section" data-ext-sec="general" ${extOpenSections.general ? 'open' : ''}>
-            <summary>
+            <summary class="afa-ext-summary">
                 <span>✦ ${escapeHtml(tr('extSecGeneral'))}</span>
             </summary>
-            <div class="afa-ext-section-body">
+            <div class="afa-ext-body">
                 <div class="afa-psyche-card">
                     <div class="afa-ext-grid">
                         <label class="afa-check-row"><input type="checkbox" data-pref-check="autoPulse" ${settings.autoPulse ? 'checked' : ''} /><span>${escapeHtml(tr('chkAutoPulse'))} ${helpIcon('auto_pulse')}</span></label>
@@ -4140,10 +4153,10 @@ function renderExtensionsControlCenterHtml() {
 
         <!-- 4. How Generation Works (Factual Architecture Overview) -->
         <details id="afa_ext_sec_how" class="afa-ext-section" data-ext-sec="how" ${extOpenSections.how ? 'open' : ''}>
-            <summary>
+            <summary class="afa-ext-summary">
                 <span>✦ ${escapeHtml(tr('extSecHowItWorks'))}</span>
             </summary>
-            <div class="afa-ext-section-body">
+            <div class="afa-ext-body">
                 <div class="afa-pipeline-step">
                     <div class="afa-pipeline-step-title">${escapeHtml(tr('pipeStep1Title'))}</div>
                     <div>${escapeHtml(tr('pipeStep1Body'))}</div>
@@ -4228,6 +4241,7 @@ function bindTopSettingsQuickButtons() {
     $('#al_reset_pos_btn').off('click').on('click', () => {
         const s = getSettings();
         s.windowPos = null;
+        s.windowSize = null;
         s.pillPos = null;
         s.windowOpen = true;
         saveSettings();
@@ -4570,6 +4584,18 @@ function applySavedPositions() {
     const pill = document.getElementById('afa_pill');
 
     if (win && win.style) {
+        if (s.windowSize && typeof s.windowSize.width === 'number' && typeof s.windowSize.height === 'number') {
+            const vw = Math.max(400, globalThis.innerWidth || 1200);
+            const vh = Math.max(360, globalThis.innerHeight || 800);
+            const w = Math.max(390, Math.min(vw - 16, Math.round(s.windowSize.width)));
+            const h = Math.max(320, Math.min(vh - 16, Math.round(s.windowSize.height)));
+            win.style.width = `${w}px`;
+            win.style.height = `${h}px`;
+        } else {
+            win.style.width = '';
+            win.style.height = '';
+        }
+
         if (s.windowPos && typeof s.windowPos.left === 'number' && typeof s.windowPos.top === 'number') {
             const p = clampPosition(s.windowPos.left, s.windowPos.top, win.offsetWidth || 640, 80);
             win.style.left = `${p.left}px`;
@@ -4594,6 +4620,110 @@ function applySavedPositions() {
             pill.style.bottom = '84px';
         }
     }
+}
+
+function attachResizable(win) {
+    if (!win || typeof win.addEventListener !== 'function') return;
+
+    let resizing = false;
+    let startX = 0;
+    let startY = 0;
+    let startW = 0;
+    let startH = 0;
+    let startLeft = 0;
+    let startTop = 0;
+
+    win.addEventListener('pointerdown', (e) => {
+        if (e.button !== undefined && e.button !== 0) return;
+        const handle = e.target?.closest?.('.afa-resize-handle');
+        if (!handle) return;
+
+        e.preventDefault();
+        e.stopPropagation();
+
+        const rect = win.getBoundingClientRect();
+        resizing = true;
+        startX = e.clientX;
+        startY = e.clientY;
+        startW = rect.width;
+        startH = rect.height;
+        startLeft = rect.left;
+        startTop = rect.top;
+
+        win.style.left = `${Math.round(rect.left)}px`;
+        win.style.top = `${Math.round(rect.top)}px`;
+
+        try {
+            win.setPointerCapture?.(e.pointerId);
+        } catch {
+            // Ignore
+        }
+    });
+
+    win.addEventListener('pointermove', (e) => {
+        if (!resizing) return;
+        const vw = Math.max(400, globalThis.innerWidth || 1200);
+        const vh = Math.max(360, globalThis.innerHeight || 800);
+        const maxW = Math.max(390, vw - startLeft - 8);
+        const maxH = Math.max(320, vh - startTop - 8);
+
+        const nextW = Math.max(390, Math.min(maxW, Math.round(startW + (e.clientX - startX))));
+        const nextH = Math.max(320, Math.min(maxH, Math.round(startH + (e.clientY - startY))));
+
+        win.style.width = `${nextW}px`;
+        win.style.height = `${nextH}px`;
+    });
+
+    const stopResize = (e) => {
+        if (!resizing) return;
+        resizing = false;
+        try {
+            win.releasePointerCapture?.(e.pointerId);
+        } catch {
+            // Ignore
+        }
+        const rect = win.getBoundingClientRect();
+        const s = getSettings();
+        s.windowSize = { width: Math.round(rect.width), height: Math.round(rect.height) };
+        s.windowPos = { left: Math.round(rect.left), top: Math.round(rect.top) };
+        saveSettings();
+        autoFitCompactTextareas(win);
+    };
+
+    win.addEventListener('pointerup', stopResize);
+    win.addEventListener('pointercancel', () => { resizing = false; });
+
+    win.addEventListener('dblclick', (e) => {
+        if (!e.target?.closest?.('.afa-resize-handle')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const s = getSettings();
+        s.windowSize = null;
+        saveSettings();
+        applySavedPositions();
+        autoFitCompactTextareas(win);
+    });
+}
+
+function autoFitSingleTextarea(ta, isInitial = false) {
+    if (!ta || !ta.style) return;
+    if (isInitial) {
+        ta.style.height = 'auto';
+        const targetH = Math.max(44, Math.min(260, (ta.scrollHeight || 44) + 2));
+        ta.style.height = `${targetH}px`;
+        return;
+    }
+    if (ta.scrollHeight && ta.clientHeight && ta.scrollHeight > ta.clientHeight + 2) {
+        const grown = Math.min(320, ta.scrollHeight + 2);
+        ta.style.height = `${grown}px`;
+    }
+}
+
+function autoFitCompactTextareas(root) {
+    if (!root || typeof root.querySelectorAll !== 'function') return;
+    root.querySelectorAll('textarea.afa-textarea-compact').forEach((ta) => {
+        autoFitSingleTextarea(ta, true);
+    });
 }
 
 function attachDraggable(element, handleSelector, posSettingKey, onTap = null) {
@@ -4781,10 +4911,17 @@ function mountGlobalUI() {
         document.body.appendChild(win);
 
         attachDraggable(win, '.afa-drag-zone', 'windowPos', null);
+        attachResizable(win);
 
         if (typeof win.addEventListener === 'function') {
             win.addEventListener('click', handleWindowClick);
             win.addEventListener('change', handleWindowChange);
+            win.addEventListener('input', (e) => {
+                const t = e.target;
+                if (t && t.classList?.contains?.('afa-textarea-compact')) {
+                    autoFitSingleTextarea(t);
+                }
+            });
 
             win.addEventListener('keydown', (e) => {
                 if (e.key === 'Escape') {
@@ -4892,6 +5029,7 @@ function openSheet({ title, bodyHtml, confirmLabel = null, cancelLabel = null, h
             </div>
         `;
         sheet.classList.remove('afa-hidden');
+        autoFitCompactTextareas(sheet);
 
         const firstInput = sheet.querySelector?.('input:not([type="checkbox"]), textarea, select');
         if (firstInput && typeof firstInput.focus === 'function') {
@@ -5008,9 +5146,11 @@ function renderDrawer() {
             ${tabBody}
             <div id="afa_sheet" class="afa-sheet-backdrop afa-hidden"></div>
         </div>
+        <div class="afa-resize-handle" title="${escapeHtml(tr('resizeHint'))}"></div>
     `;
 
     updateWindowStatusLine();
+    autoFitCompactTextareas(win);
 }
 
 /* ================= Tab 1: Plot Arcs & Stage Cue ================= */
@@ -5271,18 +5411,18 @@ function renderSceneTab(state, settings) {
             <div class="afa-grid-2">
                 <div class="afa-field">
                     <span class="afa-field-label">${escapeHtml(tr('fieldDateTime'))}</span>
-                    <input type="text" class="afa-input" data-scene-field="dateTime" value="${escapeHtml(sc.dateTime || '')}" placeholder="${escapeHtml(tr('phDateTime'))}" />
+                    <textarea class="afa-textarea afa-textarea-compact" rows="2" data-scene-field="dateTime" placeholder="${escapeHtml(tr('phDateTime'))}">${escapeHtml(sc.dateTime || '')}</textarea>
                 </div>
                 <div class="afa-field">
                     <span class="afa-field-label">${escapeHtml(tr('fieldLocation'))}</span>
-                    <input type="text" class="afa-input" data-scene-field="location" value="${escapeHtml(sc.location || '')}" placeholder="${escapeHtml(tr('phLocation'))}" />
+                    <textarea class="afa-textarea afa-textarea-compact" rows="2" data-scene-field="location" placeholder="${escapeHtml(tr('phLocation'))}">${escapeHtml(sc.location || '')}</textarea>
                 </div>
             </div>
 
             <div class="afa-grid-2">
                 <div class="afa-field">
                     <span class="afa-field-label">${escapeHtml(tr('fieldAtmosphere'))}</span>
-                    <input type="text" class="afa-input" data-scene-field="atmosphere" value="${escapeHtml(sc.atmosphere || '')}" placeholder="${escapeHtml(tr('phAtmosphere'))}" />
+                    <textarea class="afa-textarea afa-textarea-compact" rows="2" data-scene-field="atmosphere" placeholder="${escapeHtml(tr('phAtmosphere'))}">${escapeHtml(sc.atmosphere || '')}</textarea>
                 </div>
                 <div class="afa-field">
                     <span class="afa-field-label">${escapeHtml(tr('fieldGenreFocus'))}</span>
@@ -5553,11 +5693,11 @@ async function handleWindowClick(e) {
                     <div class="afa-grid-2">
                         <div class="afa-field">
                             <span class="afa-field-label">${escapeHtml(tr('fieldOppWindowShort'))}</span>
-                            <input type="text" name="opportunityWindow" class="afa-input" value="${escapeHtml(existing?.currentBreadcrumb?.opportunityWindow || '')}" placeholder="${escapeHtml(tr('phOppWindowShort'))}" />
+                            <textarea name="opportunityWindow" class="afa-textarea afa-textarea-compact" rows="2" placeholder="${escapeHtml(tr('phOppWindowShort'))}">${escapeHtml(existing?.currentBreadcrumb?.opportunityWindow || '')}</textarea>
                         </div>
                         <div class="afa-field">
                             <span class="afa-field-label">${escapeHtml(tr('fieldPayoffWindowShort'))}</span>
-                            <input type="text" name="payoffWindow" class="afa-input" value="${escapeHtml(existing?.payoffWindow || '')}" placeholder="${escapeHtml(tr('phPayoffWindowShort'))}" />
+                            <textarea name="payoffWindow" class="afa-textarea afa-textarea-compact" rows="2" placeholder="${escapeHtml(tr('phPayoffWindowShort'))}">${escapeHtml(existing?.payoffWindow || '')}</textarea>
                         </div>
                     </div>
                     <div class="afa-grid-2">
@@ -5656,7 +5796,7 @@ async function handleWindowClick(e) {
                     bodyHtml: `
                         <div class="afa-field">
                             <span class="afa-field-label">${escapeHtml(tr('fieldMarkSetupPrompt', { roman }))}</span>
-                            <input type="text" name="detail" class="afa-input" value="${escapeHtml(t.currentBreadcrumb?.clue || tr('defaultManualSetup'))}" />
+                            <textarea name="detail" class="afa-textarea afa-textarea-compact" rows="2">${escapeHtml(t.currentBreadcrumb?.clue || tr('defaultManualSetup'))}</textarea>
                         </div>
                     `,
                 });
@@ -5791,7 +5931,7 @@ async function handleWindowClick(e) {
                     </div>
                     <div class="afa-field">
                         <span class="afa-field-label">${escapeHtml(tr('fieldCharMotive'))}</span>
-                        <input type="text" name="agenda" class="afa-input" value="${escapeHtml(existing?.secretAgenda || '')}" />
+                        <textarea name="agenda" class="afa-textarea afa-textarea-compact" rows="2">${escapeHtml(existing?.secretAgenda || '')}</textarea>
                     </div>
                 `,
             });
@@ -5838,16 +5978,16 @@ async function handleWindowClick(e) {
                     </div>
                     <div class="afa-field">
                         <span class="afa-field-label">${escapeHtml(tr('fieldRelBond'))}</span>
-                        <input type="text" name="relationship" class="afa-input" value="${escapeHtml(existing?.relationship || '')}" placeholder="${escapeHtml(tr('phRelBond'))}" />
+                        <textarea name="relationship" class="afa-textarea afa-textarea-compact" rows="2" placeholder="${escapeHtml(tr('phRelBond'))}">${escapeHtml(existing?.relationship || '')}</textarea>
                     </div>
                     <div class="afa-grid-2">
                         <div class="afa-field">
                             <span class="afa-field-label">${escapeHtml(tr('fieldRelAttitude'))}</span>
-                            <input type="text" name="attitude" class="afa-input" value="${escapeHtml(existing?.attitude || '')}" placeholder="${escapeHtml(tr('phRelAttitude'))}" />
+                            <textarea name="attitude" class="afa-textarea afa-textarea-compact" rows="2" placeholder="${escapeHtml(tr('phRelAttitude'))}">${escapeHtml(existing?.attitude || '')}</textarea>
                         </div>
                         <div class="afa-field">
                             <span class="afa-field-label">${escapeHtml(tr('fieldRelTension'))}</span>
-                            <input type="text" name="tensionTrust" class="afa-input" value="${escapeHtml(existing?.tensionTrust || '')}" placeholder="${escapeHtml(tr('phRelTension'))}" />
+                            <textarea name="tensionTrust" class="afa-textarea afa-textarea-compact" rows="2" placeholder="${escapeHtml(tr('phRelTension'))}">${escapeHtml(existing?.tensionTrust || '')}</textarea>
                         </div>
                     </div>
                 `,
@@ -5892,11 +6032,11 @@ async function handleWindowClick(e) {
                 bodyHtml: `
                     <div class="afa-field">
                         <span class="afa-field-label">${escapeHtml(tr('fieldEvidenceItem'))}</span>
-                        <input type="text" name="item" class="afa-input" placeholder="${escapeHtml(tr('phEvidenceItem'))}" />
+                        <textarea name="item" class="afa-textarea afa-textarea-compact" rows="2" placeholder="${escapeHtml(tr('phEvidenceItem'))}"></textarea>
                     </div>
                     <div class="afa-field">
                         <span class="afa-field-label">${escapeHtml(tr('fieldEvidenceMeaning'))}</span>
-                        <input type="text" name="meaning" class="afa-input" placeholder="${escapeHtml(tr('phEvidenceMeaning'))}" />
+                        <textarea name="meaning" class="afa-textarea afa-textarea-compact" rows="2" placeholder="${escapeHtml(tr('phEvidenceMeaning'))}"></textarea>
                     </div>
                 `,
             });
@@ -5923,7 +6063,7 @@ async function handleWindowClick(e) {
                 bodyHtml: `
                     <div class="afa-field">
                         <span class="afa-field-label">${escapeHtml(tr('fieldQuestionText'))}</span>
-                        <input type="text" name="question" class="afa-input" placeholder="${escapeHtml(tr('phQuestionText'))}" />
+                        <textarea name="question" class="afa-textarea afa-textarea-compact" rows="2" placeholder="${escapeHtml(tr('phQuestionText'))}"></textarea>
                     </div>
                 `,
             });
@@ -6387,7 +6527,7 @@ async function initActaveFictionAdvise() {
         console.error("[Actave's Fiction Advise] Initial prompt sync error:", err);
     }
 
-    console.log("[Actave's Fiction Advise] v1.5.0 Ready — floating window, Extensions Control Center, editable prompts, and native {{actave_advise}} / {{outlet::ActaveAdvise}} bridge active.");
+    console.log("[Actave's Fiction Advise] v1.5.1 Ready — resizable floating window, ? help popovers, Extensions Control Center, editable prompts, and native {{actave_advise}} / {{outlet::ActaveAdvise}} bridge active.");
 }
 
 if (typeof jQuery !== 'undefined') {
