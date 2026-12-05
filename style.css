@@ -158,7 +158,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 8px 12px;
+    flex-wrap: wrap;
 }
 
 .afa-drag-zone {
@@ -207,7 +208,8 @@
 .afa-win-controls {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
+    flex-wrap: wrap;
     flex-shrink: 0;
 }
 
@@ -273,16 +275,11 @@
 .afa-nav {
     display: flex;
     align-items: center;
-    gap: 4px;
+    flex-wrap: wrap;
+    gap: 2px 6px;
     margin-top: 10px;
     padding-top: 8px;
     border-top: 1px solid rgba(210, 214, 238, 0.06);
-    overflow-x: auto;
-    scrollbar-width: none;
-}
-
-.afa-nav::-webkit-scrollbar {
-    display: none;
 }
 
 .afa-tab {
@@ -687,3 +684,219 @@
         grid-template-columns: 1fr;
     }
 }
+
+/* --- Contextual "?" Help Trigger & Floating Factual Popover --- */
+.afa-label-with-tip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.afa-help-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    border: 1px solid rgba(205, 212, 234, 0.26);
+    background: rgba(210, 214, 238, 0.05);
+    color: rgba(210, 216, 236, 0.62);
+    font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-size: 9.5px;
+    font-weight: 600;
+    font-style: normal;
+    letter-spacing: 0;
+    line-height: 1;
+    cursor: help;
+    user-select: none;
+    flex-shrink: 0;
+    transition: all 0.15s ease;
+    vertical-align: middle;
+}
+
+.afa-help-icon:hover,
+.afa-help-icon:focus-visible,
+.afa-help-icon.is-active {
+    border-color: rgba(176, 212, 196, 0.72);
+    background: rgba(145, 190, 170, 0.18);
+    color: rgba(235, 244, 240, 0.98);
+    outline: none;
+}
+
+.afa-tooltip-pop {
+    position: fixed;
+    z-index: 10090;
+    width: max-content;
+    max-width: min(355px, calc(100vw - 24px));
+    background: linear-gradient(176deg, rgba(22, 24, 31, 0.98), rgba(11, 12, 17, 0.99));
+    border-left: 2px solid rgba(176, 212, 196, 0.62);
+    border-top: 1px solid rgba(210, 214, 238, 0.22);
+    border-right: 1px solid rgba(210, 214, 238, 0.12);
+    border-bottom: 1px solid rgba(210, 214, 238, 0.10);
+    border-radius: 3px 10px 5px 11px;
+    padding: 10px 13px;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.68);
+    backdrop-filter: blur(12px);
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(3px);
+    transition: opacity 0.13s ease, transform 0.13s ease;
+}
+
+.afa-tooltip-pop.is-visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.afa-tooltip-title {
+    font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    color: rgba(190, 220, 206, 0.92);
+    margin-bottom: 5px;
+}
+
+.afa-tooltip-body {
+    font-family: 'Literata', Georgia, serif;
+    font-size: 12.6px;
+    line-height: 1.48;
+    color: rgba(224, 228, 240, 0.88);
+    white-space: pre-line;
+}
+
+/* --- Extensions Drawer Control Center (API, Routing & Prompt Editors) --- */
+.afa-ext-section {
+    background: linear-gradient(176deg, rgba(18, 19, 25, 0.82), rgba(10, 11, 15, 0.78));
+    border-left: 2px solid rgba(210, 214, 238, 0.26);
+    border-top: 1px solid rgba(210, 214, 238, 0.13);
+    border-right: 1px solid rgba(210, 214, 238, 0.08);
+    border-bottom: 1px solid rgba(210, 214, 238, 0.07);
+    border-radius: 3px 9px 5px 11px;
+    overflow: hidden;
+    transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.afa-ext-section[open] {
+    border-left-color: rgba(176, 212, 196, 0.56);
+}
+
+.afa-ext-section.afa-flash-highlight {
+    border-left-color: rgba(190, 232, 212, 0.95);
+    box-shadow: 0 0 0 1px rgba(176, 212, 196, 0.45), 0 0 18px rgba(145, 195, 175, 0.28);
+}
+
+.afa-ext-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 9px 12px;
+    cursor: pointer;
+    user-select: none;
+    list-style: none;
+    font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-size: 10.8px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgba(215, 220, 238, 0.84);
+    background: rgba(210, 214, 238, 0.025);
+}
+
+.afa-ext-summary::-webkit-summary-marker {
+    display: none;
+}
+
+.afa-ext-summary:hover {
+    color: rgba(238, 242, 252, 0.96);
+    background: rgba(210, 214, 238, 0.055);
+}
+
+.afa-ext-summary-badge {
+    font-size: 9.8px;
+    letter-spacing: 0.08em;
+    font-weight: 500;
+    color: rgba(182, 214, 198, 0.82);
+    text-transform: none;
+}
+
+.afa-ext-body {
+    padding: 10px 12px 12px 12px;
+    border-top: 1px solid rgba(210, 214, 238, 0.07);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.afa-ext-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 9px;
+}
+
+.afa-pipeline-step {
+    background: rgba(210, 214, 238, 0.03);
+    border-left: 2px solid rgba(182, 214, 198, 0.36);
+    border-radius: 2px 7px 3px 8px;
+    padding: 7px 10px;
+    font-family: 'Literata', Georgia, serif;
+    font-size: 12.4px;
+    line-height: 1.45;
+    color: rgba(218, 223, 238, 0.82);
+}
+
+.afa-pipeline-step b {
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 10.2px;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+    color: rgba(190, 220, 206, 0.92);
+    display: block;
+    margin-bottom: 2px;
+}
+
+.afa-prompt-card {
+    background: rgba(10, 11, 16, 0.58);
+    border: 1px solid rgba(210, 214, 238, 0.11);
+    border-left: 2px solid rgba(210, 214, 238, 0.26);
+    border-radius: 3px 8px 4px 9px;
+    padding: 9px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.afa-prompt-card.is-custom {
+    border-left-color: rgba(224, 202, 156, 0.68);
+}
+
+.afa-prompt-textarea {
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 132px;
+    resize: vertical;
+    background: rgba(7, 8, 12, 0.82);
+    border: 1px solid rgba(210, 214, 238, 0.15);
+    border-radius: 3px 7px 4px 8px;
+    color: rgba(226, 230, 242, 0.90);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11.8px;
+    line-height: 1.46;
+    padding: 8px 10px;
+}
+
+.afa-prompt-textarea:focus {
+    outline: none;
+    border-color: rgba(176, 212, 196, 0.55);
+}
+
+.afa-token-hint {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 10.6px;
+    color: rgba(196, 204, 224, 0.58);
+    line-height: 1.4;
+}
+

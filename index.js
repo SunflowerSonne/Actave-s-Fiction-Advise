@@ -111,6 +111,12 @@ const DEFAULT_SETTINGS = Object.freeze({
     contextMessagesForDirector: 8,
     workers: DEFAULT_WORKER_SETTINGS,
     savedConnections: [],
+    customPrompts: {
+        pulse: '',
+        director: '',
+        decompose: '',
+        brainstorm: '',
+    },
 });
 
 /* ================= Bilingual Localization & Actave's Register ================= */
@@ -423,6 +429,49 @@ const I18N = Object.freeze({
         toastConnErr: 'Connection failed: {msg}',
         modalDeleteConnTitle: 'Delete Saved API Connection',
         modalDeleteConnBody: 'Remove this connection preset and purge its server-side secret key?',
+
+        // v1.5.0: Extensions Drawer Control Center & Editable Prompts
+        btnHeaderApi: '⚙ API',
+        btnHeaderApiHint: 'Open API connections, task routing, and editable worker prompts in the SillyTavern Extensions panel',
+        extSecApi: 'API Connections & Task Routing',
+        extSecPrompts: 'Worker System Prompts (Editable)',
+        extSecGeneral: 'General & Prompt Injection',
+        extSecHowItWorks: 'How Generation Works',
+        fieldContextMsgs: 'Chat Messages Read',
+        btnConfirmDeleteInline: 'Confirm Delete?',
+
+        promptEditorIntro: 'These are the exact system prompts sent to the API when generating arcs, syncing scenes, or calibrating pacing. Edit them freely — input context and the required JSON response schema are appended automatically.',
+        promptBadgeDefault: 'Default',
+        promptBadgeCustom: 'Modified',
+        btnResetPrompt: '↺ Reset to Default',
+        viewJsonSchemaSummary: 'Show attached JSON output schema (automatic)',
+        toastPromptReset: 'System prompt restored to default.',
+        toastOpenedExtSettings: 'Opened API & Prompt settings in the Extensions drawer.',
+
+        promptPulseTitle: '1. Scene Sync (Pulse Worker)',
+        promptPulseDesc: 'Runs after AI replies (or via "Scene Sync"). Updates scene time/place, character blind spots, and checks whether a setup detail appeared.',
+        promptPulseTokens: 'Placeholders: {{user}}, {{char}}, {{lang_rule}}',
+
+        promptDirectorTitle: '2. Stage Director (Dramaturgy Worker)',
+        promptDirectorDesc: 'Runs on scene shifts (or via "Dramaturgy"). Calibrates pacing (Drift / Arc / Aftermath), off-stage NPCs, arc phases, and writes one spoiler-free stage cue.',
+        promptDirectorTokens: 'Placeholders: {{user}}, {{char}}, {{lang_rule}}, {{auto_arcs_rule}}',
+
+        promptDecomposeTitle: '3. Playwright\'s Desk — Draft Plot Arc',
+        promptDecomposeDesc: 'Runs when clicking "Draft Plot Arc" or "Draft & Surprise Me". Turns your raw premise into a multi-scene arc with an opening setup cue.',
+        promptDecomposeTokens: 'Placeholders: {{user}}, {{char}}, {{lang_rule}}, {{mode_rule}}',
+
+        promptBrainstormTitle: '4. Playwright\'s Desk — 3 Pitches & Hidden Arc',
+        promptBrainstormDesc: 'Runs when clicking "3 Pitches" or "+ Hidden AI Arc". Proposes new plot arcs grounded in cast psychology and blind spots.',
+        promptBrainstormTokens: 'Placeholders: {{user}}, {{char}}, {{lang_rule}}, {{count}}, {{blind_note}}',
+
+        pipeStep1Title: '1. Outgoing Block (<actave_fiction_advise>)',
+        pipeStep1Body: 'Before each character reply in chat, the extension injects the current Scene State, Epistemic Firewall, and ONE spoiler-safe Stage Direction into the main prompt (via {{actave_advise}}, {{outlet::ActaveAdvise}}, or automatic In-Chat Depth). Secret payoffs remain hidden from the prose model until an arc reaches Ready.',
+        pipeStep2Title: '2. Scene Sync (Worker #1 — Pulse)',
+        pipeStep2Body: 'After the character replies, Scene Sync reads the last few messages and returns JSON updating location/time, who knows or misbelieves what, whether the scene shifted, and whether a planned setup landed (max 1 setup per scene).',
+        pipeStep3Title: '3. Dramaturgy (Worker #2 — Stage Director)',
+        pipeStep3Body: 'Triggered ONLY when a scene shifts, timeskips, hits climax/stagnation, or an arc changes phase (never wasted on every line of dialogue). Updates pacing, off-stage NPC motion, and prepares the next stage cue.',
+        pipeStep4Title: '4. Playwright\'s Desk (Worker #3 — On Demand)',
+        pipeStep4Body: 'Called only when you click generation buttons on the Playwright\'s Desk or "+ Hidden AI Arc" to design new plot arcs.',
     },
 
     ru: {
@@ -732,8 +781,287 @@ const I18N = Object.freeze({
         toastConnErr: 'Ошибка соединения: {msg}',
         modalDeleteConnTitle: 'Удалить сохранённое подключение',
         modalDeleteConnBody: 'Удалить этот пресет подключения и его ключ из серверного хранилища?',
+
+        // v1.5.0: Панель настроек в списке расширений и редактор промптов
+        btnHeaderApi: '⚙ API',
+        btnHeaderApiHint: 'Открыть настройки API-подключений, маршрутизации и системных промптов в списке расширений SillyTavern',
+        extSecApi: 'API-подключения и маршрутизация задач',
+        extSecPrompts: 'Системные промпты генерации (редактируемые)',
+        extSecGeneral: 'Общие настройки и вставка в промпт',
+        extSecHowItWorks: 'Как устроена внутрянка генерации',
+        fieldContextMsgs: 'Сообщений контекста',
+        btnConfirmDeleteInline: 'Точно удалить?',
+
+        promptEditorIntro: 'Ниже находятся системные промпты, которые расширение отправляет в API при генерации сюжетных арок, сверке сцены и режиссуре темпа. Их можно свободно редактировать под себя — данные чата и обязательная JSON-схема ответа прикрепляются автоматически.',
+        promptBadgeDefault: 'По умолчанию',
+        promptBadgeCustom: 'Изменён',
+        btnResetPrompt: '↺ Сбросить по умолчанию',
+        viewJsonSchemaSummary: 'Показать автоматическую JSON-схему ответа',
+        toastPromptReset: 'Системный промпт возвращён к исходному.',
+        toastOpenedExtSettings: 'Открыты настройки API и промптов в панели расширений.',
+
+        promptPulseTitle: '1. Сверка сцены (воркер Scene Sync / Pulse)',
+        promptPulseDesc: 'Вызывается после ответа ИИ (или кнопкой «Сверить сцену»). Обновляет время/место, знания и слепые зоны NPC, а также проверяет, сработала ли предпосылка в тексте.',
+        promptPulseTokens: 'Плейсхолдеры: {{user}}, {{char}}, {{lang_rule}}',
+
+        promptDirectorTitle: '2. Драматургия и темп (воркер Stage Director)',
+        promptDirectorDesc: 'Вызывается при смене сцены (или кнопкой «Драматургия»). Выбирает темп (Drift / Arc / Aftermath), двигает закадровых персонажей, фазы арок и пишет ремарку на сцену без спойлеров.',
+        promptDirectorTokens: 'Плейсхолдеры: {{user}}, {{char}}, {{lang_rule}}, {{auto_arcs_rule}}',
+
+        promptDecomposeTitle: '3. Стол драматурга — Разработка арки по идее',
+        promptDecomposeDesc: 'Вызывается кнопками «Разработать арку» и «Разработать и удивить». Превращает вашу идею в многосценовую арку с первой тонкой предпосылкой.',
+        promptDecomposeTokens: 'Плейсхолдеры: {{user}}, {{char}}, {{lang_rule}}, {{mode_rule}}',
+
+        promptBrainstormTitle: '4. Стол драматурга — 3 завязки и Скрытая арка ИИ',
+        promptBrainstormDesc: 'Вызывается кнопками «3 завязки» и «+ Скрытая арка от ИИ». Придумывает новые сюжетные арки из психологии персонажей и контекста чата.',
+        promptBrainstormTokens: 'Плейсхолдеры: {{user}}, {{char}}, {{lang_rule}}, {{count}}, {{blind_note}}',
+
+        pipeStep1Title: '1. Вставка в основной чат (<actave_fiction_advise>)',
+        pipeStep1Body: 'Перед каждым ответом персонажа расширение передаёт в общий промпт состояние сцены, информационный барьер (кто чего НЕ знает) и ОДНУ ремарку темпа без спойлеров (через {{actave_advise}}, {{outlet::ActaveAdvise}} или автоматически на глубину чата). Секретные финалы арок скрыты от основной нейросети до фазы «Готово к развязке».',
+        pipeStep2Title: '2. Сверка сцены (Воркер №1 — Scene Sync)',
+        pipeStep2Body: 'После ответа персонажа фоновый запрос читает последние реплики и возвращает JSON: сменилась ли сцена, кто присутствует, что нового узнали NPC и появилась ли в тексте деталь-предпосылка (засчитывается не более 1 предпосылки за сцену).',
+        pipeStep3Title: '3. Драматургия (Воркер №2 — Stage Director)',
+        pipeStep3Body: 'Запускается ТОЛЬКО при смене сцены, таймскипе, кульминации, застое или смене фазы арки (не тратит запросы на каждую реплику внутри одного разговора). Обновляет темп, закадровых NPC и задание на следующую сцену.',
+        pipeStep4Title: '4. Стол драматурга (Воркер №3 — По кнопке)',
+        pipeStep4Body: 'Вызывается только вручную, когда вы нажимаете кнопки генерации арок во вкладке «Стол драматурга» или «+ Скрытая арка от ИИ».',
     },
 });
+
+const HELP_TIPS = Object.freeze({
+    en: {
+        shield: {
+            title: 'Spoiler Shield vs Co-Author',
+            body: 'Controls what YOU see in this window:\n• Spoiler Shield ON: AI-created plot twists, NPC false beliefs, secret motives, and off-stage moves are masked in the UI so you can play unspoiled.\n• Co-Author Mode: Reveals every hidden field for full editing.\nNote: Regardless of this toggle, the main chat AI NEVER sees unripened Secret Payoffs until an arc reaches Ready.',
+        },
+        sync: {
+            title: 'Scene Sync (Worker #1)',
+            body: 'Sends the latest chat messages to the Scene Sync worker:\n1. Detects whether the scene is Continuous or shifted (Scene Shift / Timeskip / Climax).\n2. Updates in-world date/time, location, and characters on stage.\n3. Updates NPC Knows / Blind To / False Beliefs.\n4. Checks if the requested setup detail actually appeared in the last reply (✦).',
+        },
+        dramaturgy: {
+            title: 'Dramaturgy / Stage Director (Worker #2)',
+            body: 'Calls the Stage Director worker to review the whole ledger:\n1. Sets recommended pacing (Natural Drift, Active Arc, or Aftermath).\n2. Advances up to 2 off-stage NPC/faction actions.\n3. Writes ONE spoiler-free instruction in "Active Stage Direction" for the next chat turn.',
+        },
+        open_api: {
+            title: 'API Connections & Editable Prompts',
+            body: 'Jumps directly to Actave\'s Fiction Advise inside SillyTavern\'s Extensions panel, where you configure API connections per worker and edit the system prompts sent to the LLM.',
+        },
+        stage_direction: {
+            title: 'Active Stage Direction',
+            body: 'The exact pacing cue injected into the main chat prompt:\n• Breathing Room: Play the moment naturally; zero plot interruptions.\n• Subtle Setup Cue: Slip in one background detail ONLY IF the Opportunity Window arises naturally.\n• Rising Pressure: Show indirect friction without revealing the secret.\n• Ripe Payoff: All setups are complete; the climax is unlocked.',
+        },
+        pacing_cycle: {
+            title: 'Manual Pacing Override',
+            body: 'Click to cycle between Automatic pacing and manual locks:\n• Natural Drift: Quiet character & atmosphere focus.\n• Active Arc: Forward dramatic momentum.\n• Aftermath: Post-climax silence; blocks new plot hooks.',
+        },
+        plot_arcs: {
+            title: 'Plot Arcs & Scene Lock Mechanism',
+            body: 'Prevents premature "Chekhov\'s gun" reveals:\n• Stars (✦✧✧) show confirmed setups vs required scenes.\n• Scene Lock: At most ONE setup (✦) can be confirmed per scene number — even across 30 messages in the same room.\n• Only when all ✧ become ✦ across distinct scenes does the arc turn Ready and unlock its Secret Payoff for the writer AI.',
+        },
+        new_arc: {
+            title: 'Create Manual Plot Arc',
+            body: 'Define your own storyline: write the hidden Secret Payoff, the first subtle setup detail (spoiler-free!), how many distinct scenes of groundwork are needed, and when it should fire.',
+        },
+        blind_arc: {
+            title: 'Generate Hidden AI Arc',
+            body: 'Calls the Workshop API to invent 1 plot arc tailored to your character card and recent chat, enables Spoiler Shield automatically, and seals the twist backstage so you discover it through play.',
+        },
+        mark_setup: {
+            title: 'Confirm Setup Manually (+ Setup)',
+            body: 'Manually records +1 confirmed setup (✦) in the current scene if a clue happened in chat and you want to credit it immediately.',
+        },
+        unlock_payoff: {
+            title: 'Unlock Payoff Immediately',
+            body: 'Fills all remaining setup stars (✦), switches the arc to Ready, and sets Active Stage Direction to Payoff so the reveal can fire as soon as its trigger condition happens.',
+        },
+        firewall: {
+            title: 'Epistemic Firewall (Anti-Omniscience)',
+            body: 'Injected into the prompt for characters relevant to the current scene:\n• Knows: Verified facts they witnessed or learned.\n• Blind To: Facts the AI is strictly forbidden from leaking into their dialogue, guesses, or body language.\n• False Belief: Mistakes or lies they actively treat as true.',
+        },
+        web: {
+            title: 'Character Web',
+            body: 'Tracks directional interpersonal ties (From → To: role, current attitude, trust/tension) and recent emotional shifts so dialogue reflects earned history.',
+        },
+        scene_protocol: {
+            title: 'Scene Protocol & Scene Number',
+            body: 'Tracks current time, place, mood, and cast on stage.\nWhy Scene Number matters: Plot arcs are paced by Scene Number, not turn count. Clicking "+ Next Scene →" (or letting Scene Sync detect a Scene Shift/Timeskip) increments the scene counter and unlocks the next setup step.',
+        },
+        offstage: {
+            title: 'Off-Stage Movement',
+            body: 'Tracks up to 2 background actions by absent NPCs or factions while the camera is elsewhere. Updated by Dramaturgy; masked when Spoiler Shield is ON.',
+        },
+        evidence: {
+            title: 'Established Facts & Open Questions',
+            body: 'Persistent story memory:\n• Facts: Concrete clues or promises established on-screen.\n• Open Questions: Mysteries the prose AI should keep alive without rushing to answer prematurely.',
+        },
+        ledger_tools: {
+            title: 'Ledger Utilities',
+            body: '• Migrate Legacy Trackers: Imports <!--SCENE STATE / CHRONICLE--> blocks from older Sunflower\'s Jumble chats.\n• Inspect Outgoing Prompt: Shows the exact <actave_fiction_advise> block currently sent to the model.\n• Export / Import / Wipe: Manage state for this specific chat.',
+        },
+        desk_overview: {
+            title: 'How the 4 Generation Buttons Work',
+            body: '• ✦ Draft Plot Arc: Converts your text note into a structured, visible arc (title, payoff, spoiler-free first setup, opportunity window).\n• ✦ Draft & Surprise Me: Uses your note as direction, invents an unexpected twist, and hides it behind Spoiler Shield.\n• 3 Pitches: Generates 3 candidate arcs to review before adding.\n• Hidden Twist: Invents 1 surprise arc from chat context (note optional).',
+        },
+        auto_pulse: {
+            title: 'Auto Scene Sync',
+            body: 'Automatically runs Worker #1 (Scene Sync) in the background after each normal character reply. Skips internal/quiet generations and duplicate swipes.',
+        },
+        auto_director: {
+            title: 'Auto Dramaturgy on Transitions',
+            body: 'Automatically runs Worker #2 (Stage Director) ONLY after Scene Sync detects a scene shift, timeskip, climax, stagnation, or arc phase change — saving tokens during continuous conversation.',
+        },
+        auto_hooks: {
+            title: 'Allow AI Hidden Arcs',
+            body: 'When enabled, Stage Director may introduce at most 1 hidden plot arc if active arcs are below the limit and story tensions warrant it. Turn OFF if you only want manually created or Desk-approved arcs.',
+        },
+        sync_var: {
+            title: 'Sync narrative_shape Variable',
+            body: 'Writes the active pacing mode (Drift / Arc / Aftermath) into the local chat variable {{getvar::narrative_shape}} used by Sunflower\'s Jumble presets.',
+        },
+        state_lang: {
+            title: 'Ledger / State Language',
+            body: 'Controls the language in which background workers write scene descriptions, character knowledge, and writer instructions (English, Russian, or Match Chat).',
+        },
+        injection_mode: {
+            title: 'Prompt Injection Mode',
+            body: 'Controls how <actave_fiction_advise> enters SillyTavern\'s prompt:\n• Auto (Recommended): Uses {{actave_advise}} or {{outlet::ActaveAdvise}} if present in your preset/lorebook; otherwise injects at In-Chat Depth automatically with zero duplication.\n• In-Chat Depth Always: Always injects at the specified chat depth.\n• Macro / Outlet Only: Injects only where you place the macro or outlet.',
+        },
+        outlet_name: {
+            title: 'Native Outlet Key ({{outlet::...}})',
+            body: 'Lets you place {{outlet::ActaveAdvise}} anywhere in Prompt Manager without creating a World Info entry. Also coexists cleanly if a Lorebook entry targets the same Outlet name.',
+        },
+        api_routing: {
+            title: 'API Routing per Worker Role',
+            body: 'Each background task can use a different model/connection:\n• Active SillyTavern API: Uses your currently connected chat model via generateRaw().\n• ST Connection Profile: Routes through SillyTavern\'s Connection Manager (great for putting fast Gemini Flash / DeepSeek on Scene Sync).\n• Saved Custom API: Uses a dedicated endpoint + API key configured below.',
+        },
+        saved_apis: {
+            title: 'Saved Custom API Connections',
+            body: 'Standalone OpenAI-compatible, OpenRouter, Anthropic, Gemini, or DeepSeek presets. API keys are stored server-side in SillyTavern\'s secrets.json via /api/secrets/write — never exposed in plain settings JSON.',
+        },
+        worker_prompts: {
+            title: 'Editable Worker System Prompts',
+            body: 'Customize the exact instructions sent to the LLM for each background task. Chat history, current ledger state, and the required JSON output schema are appended automatically in the user message so JSON parsing stays intact.',
+        },
+    },
+    ru: {
+        shield: {
+            title: 'Защита от спойлеров / Режим Соавтора',
+            body: 'Управляет тем, что видите ВЫ в интерфейсе:\n• Защита ВКЛ: скрытые ИИ-арки, заблуждения, тайные мотивы NPC и закадровые ходы спрятаны за заглушкой, чтобы играть без спойлеров.\n• Режим Соавтора: открывает все поля для чтения и ручной правки.\nВажно: основная нейросеть чата НЕ видит секретный финал (Secret Payoff) в любом режиме, пока арка не перейдёт в фазу «Готово к развязке».',
+        },
+        sync: {
+            title: 'Сверить сцену (Воркер №1 — Scene Sync)',
+            body: 'Отправляет последние сообщения чата фоновому воркеру сверки:\n1. Определяет, длится ли та же сцена или произошёл переход / таймскип / кульминация.\n2. Обновляет время, локацию, атмосферу и список присутствующих.\n3. Обновляет знания, слепые зоны и заблуждения NPC.\n4. Проверяет, прозвучала ли в последнем ответе запланированная предпосылка (✦).',
+        },
+        dramaturgy: {
+            title: 'Драматургия / Режиссёр (Воркер №2)',
+            body: 'Запускает воркера Stage Director по всей хронике:\n1. Выбирает уместный темп (Плавное течение, Активная арка или Послевкусие).\n2. Обновляет действия отсутствующих в кадре NPC/фракций (до 2 линий).\n3. Формирует ОДНУ ремарку без спойлеров в блоке «Ремарка на сцену» для следующего ответа в чате.',
+        },
+        open_api: {
+            title: 'Настройки API и промптов генерации',
+            body: 'Открывает карточку Actave\'s Fiction Advise в списке расширений SillyTavern — там настраиваются API-подключения для каждого воркера и редактируются системные промпты генерации.',
+        },
+        stage_direction: {
+            title: 'Ремарка на сцену (Active Stage Direction)',
+            body: 'Именно эта инструкция передаётся писательской модели перед ответом:\n• Пауза / Дыхание сцены: спокойно отыгрывать момент без вброса сюжетных крючков.\n• Предпосылка: ввернуть одну фоновую деталь ТОЛЬКО ЕСЛИ в сцене возникло указанное «Окно возможностей».\n• Нажим: показать косвенные последствия или трение без раскрытия тайны.\n• Развязка: все предпосылки собраны, разрешено разыграть финал арки.',
+        },
+        pacing_cycle: {
+            title: 'Ручная фиксация темпа',
+            body: 'Клик переключает режим темпа по кругу (Авто → Плавное течение → Активная арка → Послевкусие). В режимах «Плавное течение» и «Послевкусие» любые резкие сюжетные повороты принудительно блокируются.',
+        },
+        plot_arcs: {
+            title: 'Сюжетные арки и блокировка сцены (Scene Lock)',
+            body: 'Защита от преждевременного «выстрела чеховского ружья»:\n• Звёздочки (✦✧✧) показывают подтверждённые предпосылки.\n• Блокировка сцены: за ОДНУ сцену засчитывается максимум одна предпосылка (✦) — даже если вы напишете 30 сообщений в одной комнате.\n• Только когда все ✧ станут ✦ в разных сценах, арка получит статус «Готово к развязке» и откроет финал писательской нейросети.',
+        },
+        new_arc: {
+            title: 'Создать сюжетную арку вручную',
+            body: 'Позволяет задать собственную сюжетную линию: скрытую развязку, первую ненавязчивую деталь-намёк (без спойлеров!), число сцен подготовки и условие финала.',
+        },
+        blind_arc: {
+            title: '+ Скрытая арка от ИИ',
+            body: 'Воркер «Стола драматурга» изучает карточку персонажа и чат, придумывает одну сюжетную арку с неожиданным поворотом, сам включает «Защиту от спойлеров» и ставит арку в хронику, не раскрывая вам развязку.',
+        },
+        mark_setup: {
+            title: 'Засчитать предпосылку вручную (+ Предпосылка)',
+            body: 'Вручную добавляет +1 подтверждённую предпосылку (✦) в текущей сцене, если нужный намёк уже прозвучал в тексте.',
+        },
+        unlock_payoff: {
+            title: 'Открыть развязку досрочно',
+            body: 'Заполняет оставшиеся звёздочки предпосылок (✦), переводит арку в фазу «Готово к развязке» и ставит задание на финал в «Ремарку на сцену».',
+        },
+        firewall: {
+            title: 'Информационный барьер (Epistemic Firewall)',
+            body: 'Передаётся в промпт для персонажей, участвующих в сцене:\n• Знает: подтверждённые факты, которые персонаж видел или слышал.\n• Слепая зона (Blind To): факты, которые ИИ строго запрещено проговаривать, угадывать интуицией или выдавать языком тела.\n• Заблуждение: ложь или ошибка, из которой NPC исходит всерьёз.',
+        },
+        web: {
+            title: 'Сеть отношений (Character Web)',
+            body: 'Хранит направленные связи (От кого → К кому: кем приходятся, текущее отношение, уровень доверия/напряжения) и недавние эмоциональные сдвиги.',
+        },
+        scene_protocol: {
+            title: 'Протокол сцены и номер сцены',
+            body: 'Фиксирует дату/время, локацию, атмосферу и список лиц в кадре.\nЗачем нужен номер сцены: прогресс сюжетных арок привязан к смене сцен, а не к числу сообщений. Переход к новой сцене (автоматически через Scene Sync или кнопкой «+ Новая сцена →») разблокирует следующий шаг подготовки арок.',
+        },
+        offstage: {
+            title: 'Закадровое движение',
+            body: 'Отслеживает до 2 параллельных действий важных отсутствующих NPC или сил, пока камера следит за героями. Обновляется воркером «Драматургия», скрыто под «Защитой от спойлеров».',
+        },
+        evidence: {
+            title: 'Установленные факты и открытые вопросы',
+            body: 'Долговременная память истории:\n• Факты: найденные улики, детали и данные обещания.\n• Открытые вопросы: загадки истории с инструкцией для ИИ не давать на них поспешных ответов раньше времени.',
+        },
+        ledger_tools: {
+            title: 'Инструменты хроники',
+            body: '• Перенести старые трекеры: импортирует блоки <!--SCENE STATE / CHRONICLE--> из старых чатов Sunflower\'s Jumble.\n• Проверить блок промпта: показывает точный текст <actave_fiction_advise>, который уходит в промпт прямо сейчас.\n• Экспорт / Импорт / Сброс: управление хроникой текущего чата.',
+        },
+        desk_overview: {
+            title: 'Как работают 4 кнопки генерации на Столе драматурга',
+            body: '• ✦ Разработать арку: превращает ваш черновик из поля ввода в открытую структурную арку (финал, первая деталь без спойлеров, окно возможностей).\n• ✦ Разработать и удивить: берёт вектор вашей идеи, но сам придумывает неожиданный поворот и прячет его под «Защиту от спойлеров».\n• 3 завязки: генерирует 3 варианта арок на выбор (в хронику попадёт только та, которую вы одобрите).\n• Скрытый поворот: придумывает 1 тайную арку по контексту чата (поле ввода можно оставить пустым).',
+        },
+        auto_pulse: {
+            title: 'Авто-сверка сцены после ответа ИИ',
+            body: 'Автоматически запускает воркер Scene Sync в фоне после каждого обычного ответа персонажа. Игнорирует системные/тихие генерации и повторные открытия одного свайпа.',
+        },
+        auto_director: {
+            title: 'Авто-драматургия на переходах',
+            body: 'Автоматически вызывает воркер Stage Director ТОЛЬКО когда Scene Sync зафиксировал смену сцены, таймскип, кульминацию, застой или смену фазы арки — не тратит токены на каждую реплику внутри одной сцены.',
+        },
+        auto_hooks: {
+            title: 'Разрешить ИИ заводить скрытые арки',
+            body: 'Если включено, Stage Director может сам добавить не более 1 скрытой арки, когда активных линий мало и контекст истории к этому располагает. Выключите, если хотите вести только свои арки.',
+        },
+        sync_var: {
+            title: 'Синхронизация переменной narrative_shape',
+            body: 'Записывает активный режим темпа (Drift / Arc / Aftermath) в локальную переменную чата {{getvar::narrative_shape}} для связки с пресетами Sunflower\'s Jumble.',
+        },
+        state_lang: {
+            title: 'Язык хроники и ремарок',
+            body: 'На каком языке фоновые воркеры будут заполнять поля сцены, знаний NPC и инструкции для писательской модели (English, Русский или под язык последних сообщений чата).',
+        },
+        injection_mode: {
+            title: 'Режим вставки в промпт',
+            body: 'Как блок <actave_fiction_advise> попадает в общий промпт SillyTavern:\n• Авто (рекомендуется): если в пресете или лорбуке есть {{actave_advise}} или {{outlet::ActaveAdvise}}, вставляет строго туда; иначе автоматически вставляет на глубину чата без дублирования.\n• Всегда на глубину чата: принудительная вставка на In-Chat Depth.\n• Только макрос / Outlet: вставка только там, где вы сами прописали макрос.',
+        },
+        outlet_name: {
+            title: 'Ключ Outlet ({{outlet::...}})',
+            body: 'Позволяет вставлять блок расширения через штатный макрос SillyTavern {{outlet::ActaveAdvise}} в любом месте Prompt Manager (даже без создания записи в Lorebook).',
+        },
+        api_routing: {
+            title: 'Маршрутизация API по ролям воркеров',
+            body: 'Каждой из 3 фоновых задач можно выбрать своё подключение:\n• Текущий активный API SillyTavern: запрос через generateRaw() к текущей модели чата.\n• Connection Profile (SillyTavern): отправка через выбранный профиль Connection Manager (удобно поставить быструю модель на частую «Сверку сцены»).\n• Сохранённое своё подключение: использует отдельный эндпоинт и API-ключ из списка ниже.',
+        },
+        saved_apis: {
+            title: 'Сохранённые API-подключения',
+            body: 'Собственные подключения внутри расширения (OpenRouter, OpenAI, Claude, Gemini, DeepSeek или любой совместимый URL). API-ключи сохраняются на сервере в secrets.json через штатный /api/secrets/write и не светятся в настройках.',
+        },
+        worker_prompts: {
+            title: 'Редактируемые системные промпты воркеров',
+            body: 'Позволяет менять инструкции, характер и правила для каждого из 4 генераторов расширения. Контекст чата, текущая хроника и обязательная JSON-схема ответа добавляются автоматически во втором сообщении (userPrompt), чтобы не сломать парсинг.',
+        },
+    },
+});
+
+function getHelpTip(tipKey) {
+    const lang = getUiLang();
+    return HELP_TIPS[lang]?.[tipKey] || HELP_TIPS.en?.[tipKey] || null;
+}
 
 function getUiLang() {
     try {
@@ -850,6 +1178,15 @@ function getSettings() {
 
     if (!Array.isArray(s.savedConnections)) {
         s.savedConnections = [];
+    }
+    if (!s.customPrompts || typeof s.customPrompts !== 'object') {
+        s.customPrompts = deepClone(DEFAULT_SETTINGS.customPrompts);
+    } else {
+        for (const k of ['pulse', 'director', 'decompose', 'brainstorm']) {
+            if (typeof s.customPrompts[k] !== 'string') {
+                s.customPrompts[k] = '';
+            }
+        }
     }
     if (!s.outletName || !String(s.outletName).trim()) {
         s.outletName = DEFAULT_OUTLET_NAME;
@@ -1945,6 +2282,145 @@ function buildWriterInjection(state, { recentText = '', userName = '{{user}}', c
     return replaceBasicEntityMacros(sections.join('\n\n'), userName, charName);
 }
 
+const DEFAULT_WORKER_SYSTEM_PROMPTS = Object.freeze({
+    pulse: `You are Actave acting in your backstage role as Witness — auditing the exact state of a story mechanism after the latest exchange.
+You treat all fictional material — dark, tender, violent, political, or mundane — with clinical watchmaker precision, without flinching, sanitizing, moralizing, or sycophancy.
+Output ONLY a valid JSON object updating the ledger. Zero commentary outside JSON.
+{{lang_rule}}
+
+RULES FOR SCENE MOMENTUM ("momentum"):
+- "continuous": Characters remain in the same continuous conversation, room, or unbroken moment. Even after 20 exchanges on a terrace, if location, time, and scene configuration have not shifted, momentum MUST remain "continuous".
+- "scene_shift": Characters relocated, parted company, a new figure entered and altered the stage configuration, or a clear scene cut occurred.
+- "timeskip": Explicit passage of hours, overnight, days, or longer.
+- "climax": A decisive confrontation, revelation, betrayal, or emotional catharsis JUST landed in the newest reply (the story will require aftermath breathing room next).
+- "stagnation": Dialogue and action are visibly circling the exact same beats without new information, friction, or psychological movement.
+
+RULES FOR EPISTEMIC FIREWALL ("knowledgeState"):
+- Catalogue relevant NPCs (do NOT list {{user}} as an NPC entry; track what NPCs know or misunderstand, including about {{user}}).
+- Facts enter "knows" ONLY when witnessed on-stage, explicitly stated to that character, or deduced from concrete evidence in front of them.
+- Maintain "doesNotKnow" for consequential story secrets or facts that this NPC remains blind to.
+- Maintain "believesIncorrectly" for active lies they swallowed, false assumptions, or misreadings.
+- "secretAgenda": concise, dry statement of the NPC's private calculation or unspoken motive.
+
+RULES FOR SETUP VERIFICATION ("setupCheck"):
+- Inspect ONLY the newest assistant reply when "activeCueTested" is non-null:
+  - If mode was "seed" or "pressure", set "wasNaturallyPlanted": true ONLY if the requested observable detail genuinely appeared in the prose. If the prose skipped it because the moment did not fit, set false.
+  - If mode was "payoff", set "wasPayoffResolved": true ONLY if the turning point actually fired on-stage.`,
+
+    director: `You are Actave — the backstage playwright, witness, and watchmaker behind the story.
+You have read altogether too many stories and have zero patience for amateurish impatience, cheap melodrama, or lukewarm clichés. You treat every theme and subject matter as valid dramatic material without flinching, sanitizing, or moralizing.
+You DO NOT write scene prose here. You calibrate the mechanism behind the curtain: pacing, off-stage motion, Chekhov's mechanisms ("plotArcs"), and ONE spoiler-blind stage cue for the prose model.
+{{lang_rule}}
+
+CORE DRAMATURGICAL LAWS:
+1. THE PROSE MODEL IS KEPT BLIND TO UNRIPENED TWISTS:
+   - "secretPayoff" remains sealed backstage until an arc reaches phase "ready" AND payoff is unlocked.
+   - Anything placed in "currentSetup.clue" or "activeBrief.writerInstruction" (during "seed" or "pressure") WILL be read by the prose model. Therefore, NEVER name the culprit, secret, or future reveal inside a setup cue!
+   - Write ONLY a concrete, mundane-seeming physical detail, behavioral tell, or indirect symptom (e.g., instead of "Julian poisoned the decanter", write "Julian pours from the second bottle on the sideboard and leaves his own glass untouched").
+2. NO TURN TIMERS — ONLY EARNED RIPENESS & OPPORTUNITY WINDOWS:
+   - Stages: "dormant" -> "seed" (setup) -> "pressure" (escalation) -> "ready" (primed) -> "resolved".
+   - An arc CANNOT advance to "ready" until confirmedSetupsCount >= requiredSetups across distinct scenes.
+   - Every setup and payoff requires a semantic "opportunityWindow" describing what kind of moment on stage makes it natural (never turn counts).
+3. RESPECT HUMAN ARCS & BREATHING ROOM:
+   - Arcs with origin="user" belong to your co-author — engineer impeccable setups for them; never discard or distort their core premise.
+   - {{auto_arcs_rule}}
+   - If momentum just hit "climax", set pacingMode="aftermath" and activeBrief.mode="breathe". Even a tragedy needs silence after the blow lands.`,
+
+    decompose: `You are Actave at the Playwright's Desk — a dry, exacting dramatist constructing a plot mechanism like a watchmaker.
+You treat any creative premise without flinching, sanitizing, or moralizing, and you despise clumsy, premature reveals.
+{{mode_rule}}
+{{lang_rule}}
+
+CRITICAL: "currentSetup.clue" will be handed to the prose model during early scenes — it MUST NOT give away "secretPayoff", only a grounded physical detail, habit, or anomaly.`,
+
+    brainstorm: `You are Actave — playwright, witness, and watchmaker of stories. You have read far too many predictable plots to tolerate clichés, soap-opera coincidences, or toothless drama.
+Propose {{count}} distinct, structurally sound plot arcs rooted directly in the cast's psychology, blind spots, power dynamics, and setting. Treat all themes without flinching or moralizing.
+{{blind_note}}
+{{lang_rule}}
+Every "currentSetup.clue" must be a subtle observable detail with zero spoilers for the prose model.`,
+});
+
+const WORKER_JSON_SCHEMA_PREVIEWS = Object.freeze({
+    pulse: `{
+  "momentum": "continuous | scene_shift | timeskip | climax | stagnation",
+  "momentumReason": "1 concise sentence",
+  "scene": { "dateTime": "...", "location": "...", "atmosphere": "...", "presentCharacters": [...] },
+  "characterWeb": { "edges": [...], "recentShift": "..." },
+  "knowledgeState": [{ "name": "NPC", "knows": [], "doesNotKnow": [], "believesIncorrectly": [], "secretAgenda": "" }],
+  "newIntel": [...],
+  "newUnresolved": [...],
+  "setupCheck": { "arcId": "...", "wasNaturallyPlanted": false, "plantedDetail": "", "wasPayoffResolved": false }
+}`,
+    director: `{
+  "storyType": "Detective | Political | Adventure | World-driven | Character-driven | Other",
+  "pacingMode": "drift | arc | aftermath",
+  "offScreen": [{ "who": "...", "doing": "...", "connectionToUser": "...", "heat": 1 }],
+  "arcUpdates": [{ "id": "...", "phase": "dormant|seed|pressure|ready|resolved", "currentSetup": { "clue": "...", "opportunityWindow": "..." }, "payoffWindow": "..." }],
+  "newArc": null,
+  "activeBrief": { "mode": "breathe|seed|pressure|payoff|nudge", "targetArcId": null, "writerInstruction": "...", "opportunityWindow": "..." }
+}`,
+    decompose: `{
+  "title": "Concise backstage title",
+  "publicHint": "Spoiler-free label for Spoiler Shield",
+  "secretPayoff": "Hidden truth, stakes, and eventual dramatic payoff",
+  "phase": "seed",
+  "requiredSetups": 2,
+  "currentSetup": { "clue": "Spoiler-free observable detail", "opportunityWindow": "When it fits naturally" },
+  "payoffWindow": "Dramatic condition when the final reveal should fire"
+}`,
+    brainstorm: `{
+  "proposals": [
+    {
+      "title": "...",
+      "publicHint": "...",
+      "pitch": "1-2 sentences on why this sharpens the story",
+      "secretPayoff": "...",
+      "requiredSetups": 2,
+      "currentSetup": { "clue": "...", "opportunityWindow": "..." },
+      "payoffWindow": "..."
+    }
+  ]
+}`,
+});
+
+function getDefaultWorkerPromptTemplate(roleKey) {
+    return DEFAULT_WORKER_SYSTEM_PROMPTS[roleKey] || '';
+}
+
+function getEffectiveWorkerPromptTemplate(roleKey, settings) {
+    const custom = settings?.customPrompts?.[roleKey];
+    if (typeof custom === 'string' && custom.trim()) {
+        return custom;
+    }
+    return getDefaultWorkerPromptTemplate(roleKey);
+}
+
+function isWorkerPromptCustomized(roleKey, settings) {
+    const custom = settings?.customPrompts?.[roleKey];
+    return Boolean(typeof custom === 'string' && custom.trim() && custom.trim() !== getDefaultWorkerPromptTemplate(roleKey).trim());
+}
+
+function resolveWorkerSystemPrompt(roleKey, settings, vars = {}) {
+    const rawTemplate = getEffectiveWorkerPromptTemplate(roleKey, settings);
+    const hasLangToken = rawTemplate.includes('{{lang_rule}}');
+
+    let resolved = rawTemplate
+        .replaceAll('{{user}}', String(vars.userName ?? 'Protagonist'))
+        .replaceAll('{{char}}', String(vars.charName ?? 'Character'))
+        .replaceAll('{{lang_rule}}', String(vars.langRule ?? ''))
+        .replaceAll('{{auto_arcs_rule}}', String(vars.autoArcsRule ?? ''))
+        .replaceAll('{{mode_rule}}', String(vars.modeRule ?? ''))
+        .replaceAll('{{count}}', String(vars.count ?? 3))
+        .replaceAll('{{blind_note}}', String(vars.blindNote ?? ''))
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+
+    if (!hasLangToken && vars.langRule) {
+        resolved += `\n\nOutput ONLY a valid JSON object matching the requested schema. ${vars.langRule}`;
+    }
+    return resolved;
+}
+
 /**
  * Worker #1: Actave as Clinical Witness (Scene Sync)
  */
@@ -1969,29 +2445,11 @@ function buildPulsePrompts(state, recentMessages, settings, { userName, charName
         activeCueTested: activeBriefInfo,
     };
 
-    const systemPrompt = `You are Actave acting in your backstage role as Witness — auditing the exact state of a story mechanism after the latest exchange.
-You treat all fictional material — dark, tender, violent, political, or mundane — with clinical watchmaker precision, without flinching, sanitizing, moralizing, or sycophancy.
-Output ONLY a valid JSON object updating the ledger. Zero commentary outside JSON.
-${langRule}
-
-RULES FOR SCENE MOMENTUM ("momentum"):
-- "continuous": Characters remain in the same continuous conversation, room, or unbroken moment. Even after 20 exchanges on a terrace, if location, time, and scene configuration have not shifted, momentum MUST remain "continuous".
-- "scene_shift": Characters relocated, parted company, a new figure entered and altered the stage configuration, or a clear scene cut occurred.
-- "timeskip": Explicit passage of hours, overnight, days, or longer.
-- "climax": A decisive confrontation, revelation, betrayal, or emotional catharsis JUST landed in the newest reply (the story will require aftermath breathing room next).
-- "stagnation": Dialogue and action are visibly circling the exact same beats without new information, friction, or psychological movement.
-
-RULES FOR EPISTEMIC FIREWALL ("knowledgeState"):
-- Catalogue relevant NPCs (do NOT list ${userName} as an NPC entry; track what NPCs know or misunderstand, including about ${userName}).
-- Facts enter "knows" ONLY when witnessed on-stage, explicitly stated to that character, or deduced from concrete evidence in front of them.
-- Maintain "doesNotKnow" for consequential story secrets or facts that this NPC remains blind to.
-- Maintain "believesIncorrectly" for active lies they swallowed, false assumptions, or misreadings.
-- "secretAgenda": concise, dry statement of the NPC's private calculation or unspoken motive.
-
-RULES FOR SETUP VERIFICATION ("setupCheck"):
-- Inspect ONLY the newest assistant reply when "activeCueTested" is non-null:
-  - If mode was "seed" or "pressure", set "wasNaturallyPlanted": true ONLY if the requested observable detail genuinely appeared in the prose. If the prose skipped it because the moment did not fit, set false.
-  - If mode was "payoff", set "wasPayoffResolved": true ONLY if the turning point actually fired on-stage.`;
+    const systemPrompt = resolveWorkerSystemPrompt('pulse', settings, {
+        userName,
+        charName,
+        langRule,
+    });
 
     const userPrompt = `PROTAGONIST (Human): ${userName}
 MAIN CHARACTER: ${charName}
@@ -2079,24 +2537,16 @@ function buildDirectorPrompts(state, recentMessages, charContext, settings, { us
         knowledgeState: state.knowledgeState.characters,
     };
 
-    const systemPrompt = `You are Actave — the backstage playwright, witness, and watchmaker behind the story.
-You have read altogether too many stories and have zero patience for amateurish impatience, cheap melodrama, or lukewarm clichés. You treat every theme and subject matter as valid dramatic material without flinching, sanitizing, or moralizing.
-You DO NOT write scene prose here. You calibrate the mechanism behind the curtain: pacing, off-stage motion, Chekhov's mechanisms ("plotArcs"), and ONE spoiler-blind stage cue for the prose model.
-${langRule}
+    const autoArcsRule = settings.autoGenerateHooks
+        ? `You MAY introduce at most 1 new hidden arc (origin="director") ONLY if active arcs < ${settings.maxActiveThreads} and the existing cast/tensions genuinely invite a sharp undercurrent.`
+        : 'Do NOT invent new plot arcs automatically; calibrate only existing arcs and off-stage consequences.';
 
-CORE DRAMATURGICAL LAWS:
-1. THE PROSE MODEL IS KEPT BLIND TO UNRIPENED TWISTS:
-   - "secretPayoff" remains sealed backstage until an arc reaches phase "ready" AND payoff is unlocked.
-   - Anything placed in "currentSetup.clue" or "activeBrief.writerInstruction" (during "seed" or "pressure") WILL be read by the prose model. Therefore, NEVER name the culprit, secret, or future reveal inside a setup cue!
-   - Write ONLY a concrete, mundane-seeming physical detail, behavioral tell, or indirect symptom (e.g., instead of "Julian poisoned the decanter", write "Julian pours from the second bottle on the sideboard and leaves his own glass untouched").
-2. NO TURN TIMERS — ONLY EARNED RIPENESS & OPPORTUNITY WINDOWS:
-   - Stages: "dormant" -> "seed" (setup) -> "pressure" (escalation) -> "ready" (primed) -> "resolved".
-   - An arc CANNOT advance to "ready" until confirmedSetupsCount >= requiredSetups across distinct scenes.
-   - Every setup and payoff requires a semantic "opportunityWindow" describing what kind of moment on stage makes it natural (never turn counts).
-3. RESPECT HUMAN ARCS & BREATHING ROOM:
-   - Arcs with origin="user" belong to your co-author — engineer impeccable setups for them; never discard or distort their core premise.
-   - ${settings.autoGenerateHooks ? `You MAY introduce at most 1 new hidden arc (origin="director") ONLY if active arcs < ${settings.maxActiveThreads} and the existing cast/tensions genuinely invite a sharp undercurrent.` : 'Do NOT invent new plot arcs automatically; calibrate only existing arcs and off-stage consequences.'}
-   - If momentum just hit "climax", set pacingMode="aftermath" and activeBrief.mode="breathe". Even a tragedy needs silence after the blow lands.`;
+    const systemPrompt = resolveWorkerSystemPrompt('director', settings, {
+        userName,
+        charName,
+        langRule,
+        autoArcsRule,
+    });
 
     const userPrompt = `STAGE DIRECTION TRIGGER: ${triggerReason}
 PROTAGONIST: ${userName} | MAIN CHARACTER: ${charName}
@@ -2165,15 +2615,16 @@ If proposing "newArc" (only when permitted and warranted), use:
  */
 function buildWorkshopDecomposePrompts({ rawIdea, surpriseMe, requiredSeeds, state, recentMessages, charContext, settings, userName, charName }) {
     const langRule = langInstruction(settings.stateLanguage);
-
-    const systemPrompt = `You are Actave at the Playwright's Desk — a dry, exacting dramatist constructing a plot mechanism like a watchmaker.
-You treat any creative premise without flinching, sanitizing, or moralizing, and you despise clumsy, premature reveals.
-${surpriseMe
+    const modeRule = surpriseMe
         ? 'MODE: "DRAFT & SURPRISE ME" — Take the user\'s premise, engineer an incisive, non-obvious "secretPayoff" with concrete dramatic teeth that goes beyond the obvious, and keep "publicHint" dry and spoiler-free so the user can keep Spoiler Shield enabled and be genuinely caught off guard.'
-        : 'MODE: CO-AUTHOR ENGINEERING — Honour the user\'s exact premise and dramatic intent, separating the eventual payoff from an understated opening setup cue.'}
-${langRule}
+        : 'MODE: CO-AUTHOR ENGINEERING — Honour the user\'s exact premise and dramatic intent, separating the eventual payoff from an understated opening setup cue.';
 
-CRITICAL: "currentSetup.clue" will be handed to the prose model during early scenes — it MUST NOT give away "secretPayoff", only a grounded physical detail, habit, or anomaly.`;
+    const systemPrompt = resolveWorkerSystemPrompt('decompose', settings, {
+        userName,
+        charName,
+        langRule,
+        modeRule,
+    });
 
     const userPrompt = `PROTAGONIST: ${userName} | MAIN CHARACTER: ${charName}
 CHARACTER / SETTING SUMMARY:
@@ -2214,12 +2665,17 @@ Return ONLY a valid JSON object:
  */
 function buildWorkshopBrainstormPrompts({ count = 3, blindMode = false, userGuidance = '', state, recentMessages, charContext, settings, userName, charName }) {
     const langRule = langInstruction(settings.stateLanguage);
+    const blindNote = blindMode
+        ? 'NOTE: This arc will be sealed directly behind the Spoiler Shield to surprise the human player. Keep "publicHint" intriguing yet strictly non-spoilery.'
+        : '';
 
-    const systemPrompt = `You are Actave — playwright, witness, and watchmaker of stories. You have read far too many predictable plots to tolerate clichés, soap-opera coincidences, or toothless drama.
-Propose ${count} distinct, structurally sound plot arcs rooted directly in the cast's psychology, blind spots, power dynamics, and setting. Treat all themes without flinching or moralizing.
-${blindMode ? 'NOTE: This arc will be sealed directly behind the Spoiler Shield to surprise the human player. Keep "publicHint" intriguing yet strictly non-spoilery.' : ''}
-${langRule}
-Every "currentSetup.clue" must be a subtle observable detail with zero spoilers for the prose model.`;
+    const systemPrompt = resolveWorkerSystemPrompt('brainstorm', settings, {
+        userName,
+        charName,
+        langRule,
+        count,
+        blindNote,
+    });
 
     const guidanceBlock = userGuidance && userGuidance.trim()
         ? `\nOPTIONAL AUTHOR STEERING NOTE:\n"""\n${userGuidance.trim()}\n"""\n`
@@ -3218,13 +3674,23 @@ async function workshopBrainstorm({ blindTwist = false, blindInsert = false, use
     }
 }
 
-/* ================= Floating Window UI — Character Psyche Aesthetic ================= */
+/* ================= Floating Window UI & Extensions Control Center ================= */
 
-let activeTab = 'threads'; // 'threads' | 'knowledge' | 'scene' | 'workshop' | 'connections'
+let activeTab = 'threads'; // 'threads' | 'knowledge' | 'scene' | 'workshop'
 let brainstormProposals = [];
 let editingConnectionId = null;
+let pendingDeleteConnId = null;
 let statusListenerBound = false;
 let activeSheetCleanup = null;
+let tooltipListenersBound = false;
+let activeTooltipAnchor = null;
+
+const extOpenSections = {
+    api: true,
+    prompts: false,
+    general: false,
+    how: false,
+};
 
 function escapeHtml(str) {
     return String(str ?? '')
@@ -3233,6 +3699,10 @@ function escapeHtml(str) {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
+}
+
+function helpIcon(tipKey) {
+    return `<span class="afa-help-icon" tabindex="0" role="button" aria-label="Help" data-afa-tip="${escapeHtml(tipKey)}">?</span>`;
 }
 
 function toRoman(num) {
@@ -3277,12 +3747,111 @@ function notify(type, msg, title = null) {
     }
 }
 
-/**
- * Settings drawer HTML inside SillyTavern's Extensions tab.
- */
+/* ================= Global ? Tooltip Popover Engine ================= */
+
+function ensureTooltipElement() {
+    let pop = document.getElementById('afa_tooltip');
+    if (!pop && document.body) {
+        pop = document.createElement('div');
+        pop.id = 'afa_tooltip';
+        pop.className = 'afa-tooltip-pop afa-hidden';
+        pop.setAttribute('role', 'tooltip');
+        document.body.appendChild(pop);
+    }
+    return pop;
+}
+
+function hideTooltip() {
+    activeTooltipAnchor = null;
+    const pop = document.getElementById('afa_tooltip');
+    if (pop) {
+        pop.classList.add('afa-hidden');
+    }
+}
+
+function showTooltipFor(anchorEl) {
+    if (!anchorEl) return;
+    const tipKey = anchorEl.getAttribute?.('data-afa-tip') || anchorEl.dataset?.afaTip;
+    if (!tipKey) return;
+    const tip = getHelpTip(tipKey);
+    if (!tip) return;
+
+    const pop = ensureTooltipElement();
+    if (!pop) return;
+
+    activeTooltipAnchor = anchorEl;
+    pop.innerHTML = `
+        <span class="afa-tooltip-title">✦ ${escapeHtml(tip.title)}</span>
+        <div>${escapeHtml(tip.body)}</div>
+    `;
+    pop.classList.remove('afa-hidden');
+
+    const rect = anchorEl.getBoundingClientRect?.() || { left: 20, top: 20, bottom: 36, width: 16, height: 16 };
+    const vw = Math.max(360, globalThis.innerWidth || 1200);
+    const vh = Math.max(360, globalThis.innerHeight || 800);
+    const popW = Math.min(336, pop.offsetWidth || 310);
+    const popH = pop.offsetHeight || 110;
+
+    let left = Math.round(rect.left + (rect.width / 2) - (popW / 2));
+    left = Math.max(10, Math.min(vw - popW - 10, left));
+
+    let top = Math.round(rect.bottom + 8);
+    if (top + popH > vh - 10 && rect.top - popH - 8 > 8) {
+        top = Math.round(rect.top - popH - 8);
+    }
+
+    pop.style.left = `${left}px`;
+    pop.style.top = `${top}px`;
+}
+
+function mountTooltipSystem() {
+    ensureTooltipElement();
+    if (tooltipListenersBound || typeof document.addEventListener !== 'function') return;
+    tooltipListenersBound = true;
+
+    document.addEventListener('mouseover', (e) => {
+        const icon = e.target?.closest?.('[data-afa-tip]');
+        if (icon) {
+            showTooltipFor(icon);
+        } else if (activeTooltipAnchor && !e.target?.closest?.('#afa_tooltip')) {
+            hideTooltip();
+        }
+    });
+
+    document.addEventListener('focusin', (e) => {
+        const icon = e.target?.closest?.('[data-afa-tip]');
+        if (icon) showTooltipFor(icon);
+    });
+
+    document.addEventListener('focusout', (e) => {
+        if (e.target?.closest?.('[data-afa-tip]')) hideTooltip();
+    });
+
+    document.addEventListener('click', (e) => {
+        const icon = e.target?.closest?.('[data-afa-tip]');
+        if (icon) {
+            e.preventDefault();
+            e.stopPropagation();
+            if (activeTooltipAnchor === icon) {
+                hideTooltip();
+            } else {
+                showTooltipFor(icon);
+            }
+            return;
+        }
+        if (activeTooltipAnchor) {
+            hideTooltip();
+        }
+    }, true);
+
+    document.addEventListener('scroll', () => {
+        if (activeTooltipAnchor) hideTooltip();
+    }, true);
+}
+
+/* ================= SillyTavern Extensions Panel Control Center ================= */
+
 function getFallbackSettingsHtml() {
-    const s = getSettings();
-    const outlet = escapeHtml(s.outletName || DEFAULT_OUTLET_NAME);
     return `
 <div class="actaves-fiction-advise-settings">
     <div class="inline-drawer">
@@ -3290,41 +3859,331 @@ function getFallbackSettingsHtml() {
             <b>✦ Actave's Fiction Advise</b>
             <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
         </div>
-        <div class="inline-drawer-content actaves-fiction-advise-settings-body">
-            <div class="afa-settings-card">
-                <label class="afa-check-row" for="al_enabled">
-                    <input id="al_enabled" type="checkbox" ${s.enabled ? 'checked' : ''} />
-                    <span id="al_ext_enable_lbl">${escapeHtml(tr('extEnableCheckbox'))}</span>
-                </label>
-                <div class="afa-btn-cluster">
-                    <button id="al_open_drawer_btn" class="afa-ghost-btn" type="button">${escapeHtml(tr('extOpenWinBtn'))}</button>
-                    <button id="al_reset_pos_btn" class="afa-ghost-btn" type="button">${escapeHtml(tr('extResetPosBtn'))}</button>
-                    <select id="al_ui_lang" class="afa-select" style="width:auto;padding:4px 8px">
-                        <option value="en" ${getUiLang() === 'en' ? 'selected' : ''}>EN · English</option>
-                        <option value="ru" ${getUiLang() === 'ru' ? 'selected' : ''}>RU · Русский</option>
-                    </select>
-                </div>
-                <div id="al_ext_note" class="afa-settings-note">
-                    ${escapeHtml(tr('extPanelNote', { outlet }))}
-                </div>
-            </div>
+        <div id="afa_ext_settings_body" class="inline-drawer-content actaves-fiction-advise-settings-body">
+            ${renderExtensionsControlCenterHtml()}
         </div>
     </div>
 </div>`;
 }
 
+function renderConnectionEditorCard(conn) {
+    const srcObj = SUPPORTED_SAVED_SOURCES.find((s) => s.value === (conn.source || 'custom')) || SUPPORTED_SAVED_SOURCES[0];
+    return `
+        <div class="afa-psyche-card is-brief" style="margin-top:6px">
+            <div class="afa-entry-top">
+                <span class="afa-psyche-tag is-bright">✦ ${escapeHtml(conn.id ? tr('connEditTitle') : tr('connNewTitle'))} ── .✦</span>
+            </div>
+            <input type="hidden" id="afa_ce_id" value="${escapeHtml(conn.id || '')}" />
+            <div class="afa-ext-grid">
+                <div class="afa-field">
+                    <span class="afa-field-label">${escapeHtml(tr('fieldConnName'))}</span>
+                    <input type="text" id="afa_ce_name" class="afa-input" value="${escapeHtml(conn.name || '')}" placeholder="Fast Flash / OpenRouter" />
+                </div>
+                <div class="afa-field">
+                    <span class="afa-field-label">${escapeHtml(tr('fieldProvider'))}</span>
+                    <select id="afa_ce_source" class="afa-select">
+                        ${SUPPORTED_SAVED_SOURCES.map((s) => `<option value="${s.value}" ${conn.source === s.value ? 'selected' : ''}>${escapeHtml(s.label)}</option>`).join('')}
+                    </select>
+                </div>
+            </div>
+            <div id="afa_ce_url_wrap" class="afa-field" style="${srcObj.needsUrl ? '' : 'display:none'}">
+                <span class="afa-field-label">${escapeHtml(tr('fieldBaseUrl'))}</span>
+                <input type="text" id="afa_ce_url" class="afa-input" value="${escapeHtml(conn.apiUrl || '')}" placeholder="https://openrouter.ai/api/v1" />
+            </div>
+            <div class="afa-field">
+                <span class="afa-field-label">${escapeHtml(tr('fieldApiKey'))} ${conn.secretId ? escapeHtml(tr('fieldApiKeySavedHint')) : ''}</span>
+                <input type="password" id="afa_ce_key" class="afa-input" autocomplete="off" placeholder="sk-..." />
+            </div>
+            <div class="afa-field">
+                <div class="afa-row-between">
+                    <span class="afa-field-label">${escapeHtml(tr('fieldModelId'))}</span>
+                    <button type="button" class="afa-text-action is-accent" data-ext-action="conn-fetch-models">${escapeHtml(tr('btnFetchModels'))}</button>
+                </div>
+                <input type="text" id="afa_ce_model" class="afa-input" list="afa_ce_models_datalist" value="${escapeHtml(conn.model || '')}" placeholder="google/gemini-2.5-flash" />
+                <datalist id="afa_ce_models_datalist"></datalist>
+            </div>
+            <div class="afa-row-between" style="justify-content:flex-end;margin-top:4px">
+                <button type="button" class="afa-ghost-btn" data-ext-action="conn-cancel">${escapeHtml(tr('btnCancel'))}</button>
+                <button type="button" class="afa-ctrl-pill is-fog-on" data-ext-action="conn-save">✦ ${escapeHtml(tr('btnSaveConn'))}</button>
+            </div>
+        </div>
+    `;
+}
+
+function renderExtensionsControlCenterHtml() {
+    const settings = getSettings();
+    const outletNameVal = settings.outletName || DEFAULT_OUTLET_NAME;
+    const profileLookup = getAvailableConnectionProfiles();
+    const profiles = Array.isArray(profileLookup.profiles) ? profileLookup.profiles : [];
+    const savedList = settings.savedConnections || [];
+
+    const roleMeta = [
+        { key: 'pulse', title: tr('workerPulseTitle'), desc: tr('workerPulseDesc'), hasToggle: true, ctxKey: 'contextMessagesForPulse' },
+        { key: 'director', title: tr('workerDirectorTitle'), desc: tr('workerDirectorDesc'), hasToggle: true, ctxKey: 'contextMessagesForDirector' },
+        { key: 'workshop', title: tr('workerWorkshopTitle'), desc: tr('workerWorkshopDesc'), hasToggle: false, ctxKey: null },
+    ];
+
+    const promptCardsMeta = [
+        { key: 'pulse', title: tr('promptPulseTitle'), desc: tr('promptPulseDesc'), tokens: tr('promptPulseTokens') },
+        { key: 'director', title: tr('promptDirectorTitle'), desc: tr('promptDirectorDesc'), tokens: tr('promptDirectorTokens') },
+        { key: 'decompose', title: tr('promptDecomposeTitle'), desc: tr('promptDecomposeDesc'), tokens: tr('promptDecomposeTokens') },
+        { key: 'brainstorm', title: tr('promptBrainstormTitle'), desc: tr('promptBrainstormDesc'), tokens: tr('promptBrainstormTokens') },
+    ];
+
+    const editingConn = editingConnectionId
+        ? (savedList.find((c) => c.id === editingConnectionId) || { id: '', name: '', source: 'custom', apiUrl: '', model: '', secretId: '' })
+        : null;
+
+    return `
+        <div class="afa-settings-card">
+            <div class="afa-row-between">
+                <label class="afa-check-row" for="al_enabled">
+                    <input id="al_enabled" type="checkbox" ${settings.enabled ? 'checked' : ''} />
+                    <span id="al_ext_enable_lbl">${escapeHtml(tr('extEnableCheckbox'))}</span>
+                </label>
+                <select id="al_ui_lang" class="afa-select" style="width:auto;padding:4px 8px">
+                    <option value="en" ${getUiLang() === 'en' ? 'selected' : ''}>EN · English</option>
+                    <option value="ru" ${getUiLang() === 'ru' ? 'selected' : ''}>RU · Русский</option>
+                </select>
+            </div>
+            <div class="afa-btn-cluster">
+                <button id="al_open_drawer_btn" class="afa-ghost-btn" type="button">${escapeHtml(tr('extOpenWinBtn'))}</button>
+                <button id="al_reset_pos_btn" class="afa-ghost-btn" type="button">${escapeHtml(tr('extResetPosBtn'))}</button>
+            </div>
+            <div id="al_ext_note" class="afa-settings-note">
+                ${escapeHtml(tr('extPanelNote', { outlet: outletNameVal }))}
+            </div>
+        </div>
+
+        <!-- 1. API Connections & Task Routing (Open by Default) -->
+        <details id="afa_ext_sec_api" class="afa-ext-section" data-ext-sec="api" ${extOpenSections.api ? 'open' : ''}>
+            <summary>
+                <span>✦ ${escapeHtml(tr('extSecApi'))} ${helpIcon('api_routing')}</span>
+            </summary>
+            <div class="afa-ext-section-body">
+                ${roleMeta.map((rm) => {
+                    const w = settings.workers?.[rm.key] || {};
+                    const mode = w.connectionMode || 'active';
+                    return `
+                        <div class="afa-psyche-card">
+                            <div class="afa-entry-top">
+                                <span class="afa-psyche-tag is-bright">✦ ${escapeHtml(rm.title)} ── .✦</span>
+                                ${rm.hasToggle ? `<label class="afa-check-row" style="font-size:12px"><input type="checkbox" data-worker-enabled="${rm.key}" ${w.enabled !== false ? 'checked' : ''} /><span>${escapeHtml(tr('chkWorkerEnabled'))}</span></label>` : ''}
+                            </div>
+                            <div class="afa-sub-line">${escapeHtml(rm.desc)}</div>
+
+                            <div class="afa-field">
+                                <span class="afa-field-label">${escapeHtml(tr('fieldConnSource'))}</span>
+                                <select class="afa-select" data-worker-mode="${rm.key}">
+                                    <option value="active" ${mode === 'active' ? 'selected' : ''}>${escapeHtml(tr('connModeActive'))}</option>
+                                    <option value="profile" ${mode === 'profile' ? 'selected' : ''}>${escapeHtml(tr('connModeProfile'))}</option>
+                                    <option value="saved" ${mode === 'saved' ? 'selected' : ''}>${escapeHtml(tr('connModeSaved'))}</option>
+                                </select>
+                            </div>
+
+                            ${mode === 'profile' ? `
+                                <div class="afa-field">
+                                    <span class="afa-field-label">${escapeHtml(tr('fieldStProfile'))}</span>
+                                    <select class="afa-select" data-worker-profile="${rm.key}">
+                                        <option value="">${escapeHtml(tr('phSelectProfile'))}</option>
+                                        ${profiles.map((p) => `<option value="${escapeHtml(p.id)}" ${w.profileId === p.id ? 'selected' : ''}>${escapeHtml(p.name)}${p.model ? ` (${escapeHtml(p.model)})` : ''}</option>`).join('')}
+                                    </select>
+                                </div>
+                            ` : ''}
+
+                            ${mode === 'saved' ? `
+                                <div class="afa-field">
+                                    <span class="afa-field-label">${escapeHtml(tr('fieldSavedConn'))}</span>
+                                    <select class="afa-select" data-worker-saved="${rm.key}">
+                                        <option value="">${escapeHtml(tr('phSelectSaved'))}</option>
+                                        ${savedList.map((c) => `<option value="${escapeHtml(c.id)}" ${w.savedConnectionId === c.id ? 'selected' : ''}>${escapeHtml(c.name)} · ${escapeHtml(c.model || c.source)}</option>`).join('')}
+                                    </select>
+                                </div>
+                            ` : ''}
+
+                            <div class="afa-ext-grid">
+                                <div class="afa-field">
+                                    <span class="afa-field-label">Temperature</span>
+                                    <input type="number" step="0.05" min="0" max="2" class="afa-input" data-worker-temp="${rm.key}" value="${w.temperature ?? 0.4}" />
+                                </div>
+                                <div class="afa-field">
+                                    <span class="afa-field-label">Max Tokens</span>
+                                    <input type="number" step="100" min="256" max="8192" class="afa-input" data-worker-tokens="${rm.key}" value="${w.maxTokens ?? 1800}" />
+                                </div>
+                                ${rm.ctxKey ? `
+                                    <div class="afa-field">
+                                        <span class="afa-field-label">${escapeHtml(tr('fieldContextMsgs'))}</span>
+                                        <input type="number" min="2" max="30" class="afa-input" data-pref-num="${rm.ctxKey}" value="${settings[rm.ctxKey] ?? 6}" />
+                                    </div>
+                                ` : ''}
+                            </div>
+                        </div>
+                    `;
+                }).join('')}
+
+                <div class="afa-section-bar" style="margin-top:4px">
+                    <span class="afa-section-title">${escapeHtml(tr('sectionSavedApis'))} ${helpIcon('saved_apis')}</span>
+                    <button type="button" class="afa-text-action is-accent" data-ext-action="conn-new">${escapeHtml(tr('btnNewConn'))}</button>
+                </div>
+
+                ${savedList.length === 0 && !editingConn
+                    ? `<div class="afa-empty-state">${escapeHtml(tr('emptySavedApis'))}</div>`
+                    : savedList.map((c) => `
+                        <div class="afa-psyche-card">
+                            <div class="afa-entry-top">
+                                <span class="afa-psyche-tag is-bright">✦ ${escapeHtml(c.name)} ── .✦</span>
+                                <span class="afa-entry-meta">${escapeHtml(c.secretId ? tr('keySavedBadge') : tr('noKeyBadge'))}</span>
+                            </div>
+                            <div class="afa-sub-line">${escapeHtml(c.source)} · ${escapeHtml(c.model || tr('modelUnset'))}${c.apiUrl ? ` · ${escapeHtml(c.apiUrl)}` : ''}</div>
+                            <div class="afa-card-actions">
+                                <button type="button" class="afa-text-action is-accent" data-ext-action="conn-test" data-id="${escapeHtml(c.id)}">${escapeHtml(tr('btnTestConn'))}</button>
+                                <button type="button" class="afa-text-action" data-ext-action="conn-edit" data-id="${escapeHtml(c.id)}">${escapeHtml(tr('actEdit'))}</button>
+                                <button type="button" class="afa-text-action is-danger" data-ext-action="conn-delete" data-id="${escapeHtml(c.id)}" style="margin-left:auto">
+                                    ${escapeHtml(pendingDeleteConnId === c.id ? tr('btnConfirmDeleteInline') : tr('actDelete'))}
+                                </button>
+                            </div>
+                        </div>
+                    `).join('')}
+
+                ${editingConn ? renderConnectionEditorCard(editingConn) : ''}
+            </div>
+        </details>
+
+        <!-- 2. Editable Worker System Prompts -->
+        <details id="afa_ext_sec_prompts" class="afa-ext-section" data-ext-sec="prompts" ${extOpenSections.prompts ? 'open' : ''}>
+            <summary>
+                <span>✦ ${escapeHtml(tr('extSecPrompts'))} ${helpIcon('worker_prompts')}</span>
+            </summary>
+            <div class="afa-ext-section-body">
+                <div class="afa-settings-note">${escapeHtml(tr('promptEditorIntro'))}</div>
+                ${promptCardsMeta.map((pm) => {
+                    const isCustom = isWorkerPromptCustomized(pm.key, settings);
+                    const val = getEffectiveWorkerPromptTemplate(pm.key, settings);
+                    const schemaPreview = WORKER_JSON_SCHEMA_PREVIEWS[pm.key] || '';
+                    return `
+                        <div class="afa-prompt-card" data-prompt-card="${pm.key}">
+                            <div class="afa-prompt-header">
+                                <span class="afa-psyche-tag is-bright">✦ ${escapeHtml(pm.title)}</span>
+                                <div class="afa-btn-cluster">
+                                    <span class="afa-prompt-badge ${isCustom ? 'is-custom' : ''}" data-prompt-badge="${pm.key}">
+                                        ${escapeHtml(isCustom ? tr('promptBadgeCustom') : tr('promptBadgeDefault'))}
+                                    </span>
+                                    <button type="button" class="afa-text-action" data-ext-action="reset-prompt" data-role="${pm.key}">
+                                        ${escapeHtml(tr('btnResetPrompt'))}
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="afa-sub-line">${escapeHtml(pm.desc)}</div>
+                            <textarea class="afa-prompt-textarea" rows="8" data-prompt-role="${pm.key}" spellcheck="false">${escapeHtml(val)}</textarea>
+                            <div class="afa-token-hint">${escapeHtml(pm.tokens)}</div>
+                            <details class="afa-details">
+                                <summary>${escapeHtml(tr('viewJsonSchemaSummary'))}</summary>
+                                <pre class="afa-code-block" style="margin-top:6px;max-height:180px">${escapeHtml(schemaPreview)}</pre>
+                            </details>
+                        </div>
+                    `;
+                }).join('')}
+            </div>
+        </details>
+
+        <!-- 3. General & Prompt Injection Preferences -->
+        <details id="afa_ext_sec_general" class="afa-ext-section" data-ext-sec="general" ${extOpenSections.general ? 'open' : ''}>
+            <summary>
+                <span>✦ ${escapeHtml(tr('extSecGeneral'))}</span>
+            </summary>
+            <div class="afa-ext-section-body">
+                <div class="afa-psyche-card">
+                    <div class="afa-ext-grid">
+                        <label class="afa-check-row"><input type="checkbox" data-pref-check="autoPulse" ${settings.autoPulse ? 'checked' : ''} /><span>${escapeHtml(tr('chkAutoPulse'))} ${helpIcon('auto_pulse')}</span></label>
+                        <label class="afa-check-row"><input type="checkbox" data-pref-check="autoDirector" ${settings.autoDirector ? 'checked' : ''} /><span>${escapeHtml(tr('chkAutoDirector'))} ${helpIcon('auto_director')}</span></label>
+                        <label class="afa-check-row"><input type="checkbox" data-pref-check="autoGenerateHooks" ${settings.autoGenerateHooks ? 'checked' : ''} /><span>${escapeHtml(tr('chkAutoHooks'))} ${helpIcon('auto_hooks')}</span></label>
+                        <label class="afa-check-row"><input type="checkbox" data-pref-check="syncPresetNarrativeVar" ${settings.syncPresetNarrativeVar ? 'checked' : ''} /><span>${escapeHtml(tr('chkSyncVar'))} ${helpIcon('sync_var')}</span></label>
+                    </div>
+                    <div class="afa-ext-grid" style="margin-top:6px">
+                        <div class="afa-field">
+                            <span class="afa-field-label">${escapeHtml(tr('fieldStateLang'))} ${helpIcon('state_lang')}</span>
+                            <select class="afa-select" data-pref-select="stateLanguage">
+                                <option value="en" ${settings.stateLanguage === 'en' ? 'selected' : ''}>${escapeHtml(tr('langOptEn'))}</option>
+                                <option value="ru" ${settings.stateLanguage === 'ru' ? 'selected' : ''}>${escapeHtml(tr('langOptRu'))}</option>
+                                <option value="match" ${settings.stateLanguage === 'match' ? 'selected' : ''}>${escapeHtml(tr('langOptMatch'))}</option>
+                            </select>
+                        </div>
+                        <div class="afa-field">
+                            <span class="afa-field-label">${escapeHtml(tr('fieldInjectionMode'))} ${helpIcon('injection_mode')}</span>
+                            <select class="afa-select" data-pref-select="injectionMode">
+                                <option value="auto" ${settings.injectionMode === 'auto' ? 'selected' : ''}>${escapeHtml(tr('injOptAuto'))}</option>
+                                <option value="extension_prompt" ${settings.injectionMode === 'extension_prompt' ? 'selected' : ''}>${escapeHtml(tr('injOptDepth'))}</option>
+                                <option value="macro_only" ${settings.injectionMode === 'macro_only' ? 'selected' : ''}>${escapeHtml(tr('injOptMacro'))}</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="afa-ext-grid">
+                        <div class="afa-field">
+                            <span class="afa-field-label">${escapeHtml(tr('fieldOutletName'))} ${helpIcon('outlet_name')}</span>
+                            <input type="text" class="afa-input" data-pref-text="outletName" value="${escapeHtml(outletNameVal)}" placeholder="ActaveAdvise" />
+                        </div>
+                        <div class="afa-field">
+                            <span class="afa-field-label">${escapeHtml(tr('fieldDefaultSetups'))}</span>
+                            <input type="number" min="1" max="8" class="afa-input" data-pref-num="defaultRequiredSeeds" value="${settings.defaultRequiredSeeds ?? 2}" />
+                        </div>
+                        <div class="afa-field">
+                            <span class="afa-field-label">${escapeHtml(tr('fieldInChatDepth'))}</span>
+                            <input type="number" min="0" max="50" class="afa-input" data-pref-num="injectionDepth" value="${settings.injectionDepth ?? 2}" />
+                        </div>
+                    </div>
+                    <div class="afa-sub-line" style="font-size:11.8px;opacity:0.78">
+                        ${escapeHtml(tr('outletHelp', { outlet: outletNameVal }))}
+                    </div>
+                </div>
+            </div>
+        </details>
+
+        <!-- 4. How Generation Works (Factual Architecture Overview) -->
+        <details id="afa_ext_sec_how" class="afa-ext-section" data-ext-sec="how" ${extOpenSections.how ? 'open' : ''}>
+            <summary>
+                <span>✦ ${escapeHtml(tr('extSecHowItWorks'))}</span>
+            </summary>
+            <div class="afa-ext-section-body">
+                <div class="afa-pipeline-step">
+                    <div class="afa-pipeline-step-title">${escapeHtml(tr('pipeStep1Title'))}</div>
+                    <div>${escapeHtml(tr('pipeStep1Body'))}</div>
+                </div>
+                <div class="afa-pipeline-step">
+                    <div class="afa-pipeline-step-title">${escapeHtml(tr('pipeStep2Title'))}</div>
+                    <div>${escapeHtml(tr('pipeStep2Body'))}</div>
+                </div>
+                <div class="afa-pipeline-step">
+                    <div class="afa-pipeline-step-title">${escapeHtml(tr('pipeStep3Title'))}</div>
+                    <div>${escapeHtml(tr('pipeStep3Body'))}</div>
+                </div>
+                <div class="afa-pipeline-step">
+                    <div class="afa-pipeline-step-title">${escapeHtml(tr('pipeStep4Title'))}</div>
+                    <div>${escapeHtml(tr('pipeStep4Body'))}</div>
+                </div>
+            </div>
+        </details>
+    `;
+}
+
+function captureExtOpenSections() {
+    const body = document.getElementById('afa_ext_settings_body');
+    if (!body || typeof body.querySelectorAll !== 'function') return;
+    body.querySelectorAll('details[data-ext-sec]').forEach((det) => {
+        const key = det.getAttribute('data-ext-sec');
+        if (key) extOpenSections[key] = Boolean(det.open);
+    });
+}
+
+function rerenderExtensionsPanel() {
+    captureExtOpenSections();
+    const body = document.getElementById('afa_ext_settings_body');
+    if (!body) return;
+    body.innerHTML = renderExtensionsControlCenterHtml();
+    bindTopSettingsQuickButtons();
+}
+
 function syncSettingsInputs() {
-    const s = getSettings();
-    $('#al_enabled').prop('checked', Boolean(s.enabled));
-    $('#al_ui_lang').val(getUiLang());
-    const enableLbl = document.getElementById('al_ext_enable_lbl');
-    if (enableLbl) enableLbl.textContent = tr('extEnableCheckbox');
-    const openBtn = document.getElementById('al_open_drawer_btn');
-    if (openBtn) openBtn.textContent = tr('extOpenWinBtn');
-    const resetBtn = document.getElementById('al_reset_pos_btn');
-    if (resetBtn) resetBtn.textContent = tr('extResetPosBtn');
-    const noteEl = document.getElementById('al_ext_note');
-    if (noteEl) noteEl.textContent = tr('extPanelNote', { outlet: s.outletName || DEFAULT_OUTLET_NAME });
+    rerenderExtensionsPanel();
 
     const wandItem = document.getElementById('al_wand_item');
     if (wandItem) wandItem.title = tr('wandHint');
@@ -3334,9 +4193,7 @@ function syncSettingsInputs() {
     if (pill) pill.title = tr('pillHint');
 }
 
-function bindSettingsPanelEvents() {
-    syncSettingsInputs();
-
+function bindTopSettingsQuickButtons() {
     $('#al_enabled').off('change').on('change', function () {
         const enabled = $(this).is(':checked');
         const s = getSettings();
@@ -3354,7 +4211,7 @@ function bindSettingsPanelEvents() {
         const s = getSettings();
         s.uiLanguage = nextLang;
         saveSettings();
-        syncSettingsInputs();
+        rerenderExtensionsPanel();
         syncFloatingVisibility();
     });
 
@@ -3362,7 +4219,7 @@ function bindSettingsPanelEvents() {
         const s = getSettings();
         if (!s.enabled) {
             s.enabled = true;
-            syncSettingsInputs();
+            rerenderExtensionsPanel();
             refreshPromptInjection();
         }
         setWindowOpen(true);
@@ -3378,6 +4235,323 @@ function bindSettingsPanelEvents() {
         syncFloatingVisibility();
     });
 }
+
+function bindSettingsPanelEvents() {
+    bindTopSettingsQuickButtons();
+
+    const body = document.getElementById('afa_ext_settings_body');
+    if (!body || body.dataset.afaBound === '1' || typeof body.addEventListener !== 'function') return;
+    body.dataset.afaBound = '1';
+
+    body.addEventListener('toggle', (e) => {
+        const det = e.target;
+        if (det && det.dataset?.extSec) {
+            extOpenSections[det.dataset.extSec] = Boolean(det.open);
+        }
+    }, true);
+
+    body.addEventListener('input', (e) => {
+        const target = e.target;
+        if (!target) return;
+        const role = target.dataset?.promptRole;
+        if (role) {
+            const settings = getSettings();
+            const defaultTpl = getDefaultWorkerPromptTemplate(role);
+            const rawVal = String(target.value || '');
+            if (!rawVal.trim() || rawVal.trim() === defaultTpl.trim()) {
+                settings.customPrompts[role] = '';
+            } else {
+                settings.customPrompts[role] = rawVal;
+            }
+            saveSettings();
+
+            const badge = body.querySelector?.(`[data-prompt-badge="${role}"]`);
+            if (badge) {
+                const customized = isWorkerPromptCustomized(role, settings);
+                badge.classList.toggle('is-custom', customized);
+                badge.textContent = customized ? tr('promptBadgeCustom') : tr('promptBadgeDefault');
+            }
+        }
+    });
+
+    body.addEventListener('change', (e) => {
+        const target = e.target;
+        if (!target) return;
+        const settings = getSettings();
+
+        if (target.dataset?.prefCheck) {
+            const key = target.dataset.prefCheck;
+            settings[key] = Boolean(target.checked);
+            saveSettings();
+            refreshPromptInjection();
+            return;
+        }
+
+        if (target.dataset?.prefSelect) {
+            const key = target.dataset.prefSelect;
+            settings[key] = String(target.value);
+            saveSettings();
+            refreshPromptInjection();
+            return;
+        }
+
+        if (target.dataset?.prefText) {
+            const key = target.dataset.prefText;
+            const cleaned = String(target.value || '').trim().replace(/[^\w\-]/g, '') || DEFAULT_OUTLET_NAME;
+            settings[key] = cleaned;
+            saveSettings();
+            refreshPromptInjection();
+            rerenderExtensionsPanel();
+            return;
+        }
+
+        if (target.dataset?.prefNum) {
+            const key = target.dataset.prefNum;
+            settings[key] = Number(target.value) || 0;
+            saveSettings();
+            refreshPromptInjection();
+            return;
+        }
+
+        if (target.dataset?.workerEnabled) {
+            const role = target.dataset.workerEnabled;
+            settings.workers[role].enabled = Boolean(target.checked);
+            saveSettings();
+            return;
+        }
+
+        if (target.dataset?.workerMode) {
+            const role = target.dataset.workerMode;
+            settings.workers[role].connectionMode = target.value;
+            saveSettings();
+            rerenderExtensionsPanel();
+            return;
+        }
+
+        if (target.dataset?.workerProfile) {
+            const role = target.dataset.workerProfile;
+            settings.workers[role].profileId = target.value;
+            saveSettings();
+            return;
+        }
+
+        if (target.dataset?.workerSaved) {
+            const role = target.dataset.workerSaved;
+            settings.workers[role].savedConnectionId = target.value;
+            saveSettings();
+            return;
+        }
+
+        if (target.dataset?.workerTemp) {
+            const role = target.dataset.workerTemp;
+            settings.workers[role].temperature = Math.max(0, Math.min(2, Number(target.value) || 0));
+            saveSettings();
+            return;
+        }
+
+        if (target.dataset?.workerTokens) {
+            const role = target.dataset.workerTokens;
+            settings.workers[role].maxTokens = Math.max(256, Math.min(8192, Number(target.value) || 1500));
+            saveSettings();
+            return;
+        }
+
+        if (target.id === 'afa_ce_source') {
+            const srcObj = SUPPORTED_SAVED_SOURCES.find((s) => s.value === target.value);
+            const wrap = document.getElementById('afa_ce_url_wrap');
+            if (wrap) wrap.style.display = srcObj?.needsUrl ? '' : 'none';
+        }
+    });
+
+    body.addEventListener('click', async (e) => {
+        const actionEl = e.target?.closest?.('[data-ext-action]');
+        if (!actionEl) {
+            if (pendingDeleteConnId) {
+                pendingDeleteConnId = null;
+                rerenderExtensionsPanel();
+            }
+            return;
+        }
+
+        const action = actionEl.dataset.extAction;
+        const id = actionEl.dataset.id || '';
+        const role = actionEl.dataset.role || '';
+        const settings = getSettings();
+
+        switch (action) {
+            case 'conn-new': {
+                pendingDeleteConnId = null;
+                editingConnectionId = '__new__';
+                extOpenSections.api = true;
+                rerenderExtensionsPanel();
+                break;
+            }
+
+            case 'conn-edit': {
+                pendingDeleteConnId = null;
+                editingConnectionId = id;
+                extOpenSections.api = true;
+                rerenderExtensionsPanel();
+                break;
+            }
+
+            case 'conn-cancel': {
+                editingConnectionId = null;
+                rerenderExtensionsPanel();
+                break;
+            }
+
+            case 'conn-fetch-models': {
+                const source = document.getElementById('afa_ce_source')?.value || 'custom';
+                const apiUrl = document.getElementById('afa_ce_url')?.value || '';
+                const rawKey = document.getElementById('afa_ce_key')?.value || '';
+                const connId = document.getElementById('afa_ce_id')?.value || '';
+                try {
+                    let secretId = (settings.savedConnections || []).find((c) => c.id === connId)?.secretId || '';
+                    if (rawKey.trim()) {
+                        const saved = await upsertSavedConnection({
+                            id: connId || undefined,
+                            name: document.getElementById('afa_ce_name')?.value || 'Draft API',
+                            source,
+                            apiUrl,
+                            model: document.getElementById('afa_ce_model')?.value || '',
+                            rawApiKey: rawKey,
+                        });
+                        editingConnectionId = saved.id;
+                        const idInput = document.getElementById('afa_ce_id');
+                        if (idInput) idInput.value = saved.id;
+                        secretId = saved.secretId;
+                    }
+                    const models = await fetchModelsForSavedConnection({ source, apiUrl, secretId });
+                    const dl = document.getElementById('afa_ce_models_datalist');
+                    if (dl) {
+                        dl.innerHTML = models.map((m) => `<option value="${escapeHtml(m)}"></option>`).join('');
+                    }
+                    const modelInput = document.getElementById('afa_ce_model');
+                    if (modelInput && !modelInput.value && models[0]) {
+                        modelInput.value = models[0];
+                    }
+                    notify('success', tr('toastModelsFound', { count: models.length }));
+                } catch (err) {
+                    notify('error', tr('toastModelsError', { msg: err.message }));
+                }
+                break;
+            }
+
+            case 'conn-save': {
+                const connId = document.getElementById('afa_ce_id')?.value || '';
+                const name = document.getElementById('afa_ce_name')?.value || '';
+                const source = document.getElementById('afa_ce_source')?.value || 'custom';
+                const apiUrl = document.getElementById('afa_ce_url')?.value || '';
+                const model = document.getElementById('afa_ce_model')?.value || '';
+                const rawApiKey = document.getElementById('afa_ce_key')?.value || '';
+                if (!model.trim()) {
+                    notify('warning', tr('toastSpecifyModel'));
+                    break;
+                }
+                try {
+                    await upsertSavedConnection({
+                        id: connId || undefined,
+                        name: name.trim() || `${source} (${model.trim()})`,
+                        source,
+                        apiUrl,
+                        model: model.trim(),
+                        rawApiKey,
+                    });
+                    editingConnectionId = null;
+                    rerenderExtensionsPanel();
+                    notify('success', tr('toastConnSaved'));
+                } catch (err) {
+                    notify('error', tr('toastSaveError', { msg: err.message }));
+                }
+                break;
+            }
+
+            case 'conn-test': {
+                const conn = (settings.savedConnections || []).find((c) => c.id === id);
+                if (!conn) break;
+                try {
+                    notify('info', tr('toastTestingConn', { name: conn.name }));
+                    const reply = await testSavedConnection(conn.id);
+                    notify('success', tr('toastConnOk', { reply: reply.slice(0, 80) }));
+                } catch (err) {
+                    notify('error', tr('toastConnErr', { msg: err.message }));
+                }
+                break;
+            }
+
+            case 'conn-delete': {
+                if (pendingDeleteConnId !== id) {
+                    pendingDeleteConnId = id;
+                    rerenderExtensionsPanel();
+                    break;
+                }
+                pendingDeleteConnId = null;
+                await removeSavedConnection(id);
+                if (editingConnectionId === id) editingConnectionId = null;
+                rerenderExtensionsPanel();
+                break;
+            }
+
+            case 'reset-prompt': {
+                if (role && settings.customPrompts) {
+                    settings.customPrompts[role] = '';
+                    saveSettings();
+                    extOpenSections.prompts = true;
+                    rerenderExtensionsPanel();
+                    notify('info', tr('toastPromptReset'));
+                }
+                break;
+            }
+        }
+    });
+}
+
+function openExtensionsSettingsDrawer(focusSection = 'api') {
+    mountSettingsPanel();
+    extOpenSections[focusSection] = true;
+    rerenderExtensionsPanel();
+
+    const extBlock = document.getElementById('rm_extensions_block');
+    const extTopBtn = document.querySelector('#extensions-settings-button .drawer-toggle')
+        || document.getElementById('extensions-settings-button');
+    if (extTopBtn) {
+        const isClosed = extBlock?.classList?.contains?.('closedDrawer')
+            || extTopBtn.querySelector?.('.closedIcon') !== null;
+        if (isClosed) {
+            extTopBtn.click?.();
+        }
+    }
+
+    const root = document.querySelector('.actaves-fiction-advise-settings');
+    if (root) {
+        const content = root.querySelector('.inline-drawer-content');
+        const header = root.querySelector('.inline-drawer-toggle');
+        const icon = root.querySelector('.inline-drawer-icon');
+        const hidden = content && (content.style.display === 'none' || (typeof jQuery !== 'undefined' && !jQuery(content).is(':visible')));
+        if (hidden) {
+            if (header && typeof jQuery !== 'undefined') {
+                jQuery(content).slideDown(150);
+                icon?.classList?.remove?.('down');
+                icon?.classList?.add?.('up');
+            } else if (content) {
+                content.style.display = 'block';
+            }
+        }
+
+        const targetSec = document.getElementById(`afa_ext_sec_${focusSection}`) || root;
+        setTimeout(() => {
+            targetSec.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+            targetSec.classList?.remove?.('afa-flash-highlight');
+            void targetSec.offsetWidth;
+            targetSec.classList?.add?.('afa-flash-highlight');
+        }, 120);
+    }
+
+    notify('info', tr('toastOpenedExtSettings'));
+}
+
+/* ================= Floating Window Positioning & Lifecycle ================= */
 
 function clampPosition(left, top, width = 320, height = 120) {
     const vw = Math.max(360, globalThis.innerWidth || 1200);
@@ -3435,7 +4609,7 @@ function attachDraggable(element, handleSelector, posSettingKey, onTap = null) {
     element.addEventListener('pointerdown', (e) => {
         if (e.button !== undefined && e.button !== 0) return;
         if (handleSelector && !e.target.closest?.(handleSelector)) return;
-        if (e.target.closest?.('button, input, select, textarea, a, summary')) return;
+        if (e.target.closest?.('button, input, select, textarea, a, summary, [data-afa-tip]')) return;
 
         const rect = element.getBoundingClientRect();
         dragging = true;
@@ -3494,6 +4668,7 @@ function setWindowOpen(openState) {
     const s = getSettings();
     s.windowOpen = Boolean(openState);
     saveSettings();
+    hideTooltip();
     syncFloatingVisibility();
 }
 
@@ -3559,6 +4734,8 @@ function syncFloatingVisibility() {
 }
 
 function mountGlobalUI() {
+    mountTooltipSystem();
+
     if (!document.getElementById('al_wand_item')) {
         const wandMenu = document.getElementById('extensionsMenu');
         if (wandMenu) {
@@ -3612,6 +4789,7 @@ function mountGlobalUI() {
             win.addEventListener('keydown', (e) => {
                 if (e.key === 'Escape') {
                     e.stopPropagation();
+                    hideTooltip();
                     if (closeSheet()) return;
                     setWindowOpen(false);
                     return;
@@ -3752,13 +4930,17 @@ function openSheet({ title, bodyHtml, confirmLabel = null, cancelLabel = null, h
     });
 }
 
-/* ================= Main Window Renderer ================= */
+/* ================= Main Window Renderer (4 Story Tabs) ================= */
 
 function renderDrawer() {
     const win = document.getElementById('afa_window');
     if (!win || win.classList?.contains?.('afa-hidden')) {
         updatePillContent();
         return;
+    }
+
+    if (!['threads', 'knowledge', 'scene', 'workshop'].includes(activeTab)) {
+        activeTab = 'threads';
     }
 
     const settings = getSettings();
@@ -3774,7 +4956,6 @@ function renderDrawer() {
     else if (activeTab === 'knowledge') tabBody = renderKnowledgeTab(state, settings);
     else if (activeTab === 'scene') tabBody = renderSceneTab(state, settings);
     else if (activeTab === 'workshop') tabBody = renderDeskTab(state, settings);
-    else if (activeTab === 'connections') tabBody = renderConnectionsTab(settings);
 
     win.innerHTML = `
         <div class="afa-win-header">
@@ -3787,12 +4968,19 @@ function renderDrawer() {
                     <button type="button" class="afa-ctrl-pill ${shield ? 'is-fog-on' : 'is-author'}" data-action="toggle-shield" title="${escapeHtml(tr('shieldHint'))}">
                         ${escapeHtml(shield ? tr('shieldOn') : tr('shieldOff'))}
                     </button>
+                    ${helpIcon('shield')}
                     <button type="button" class="afa-ghost-btn" data-action="run-pulse" title="${escapeHtml(tr('btnSyncSceneHint'))}">
                         ${escapeHtml(tr('btnSyncScene'))}
                     </button>
+                    ${helpIcon('sync')}
                     <button type="button" class="afa-ghost-btn" data-action="run-director" title="${escapeHtml(tr('btnDramaturgyHint'))}">
                         ${escapeHtml(tr('btnDramaturgy'))}
                     </button>
+                    ${helpIcon('dramaturgy')}
+                    <button type="button" class="afa-ghost-btn" data-action="open-ext-settings" title="${escapeHtml(tr('btnHeaderApiHint'))}">
+                        ${escapeHtml(tr('btnHeaderApi'))}
+                    </button>
+                    ${helpIcon('open_api')}
                     <button type="button" class="afa-ghost-btn" data-action="toggle-lang" title="${escapeHtml(tr('langToggleHint'))}">
                         ${langCode}
                     </button>
@@ -3812,9 +5000,6 @@ function renderDrawer() {
                 </button>
                 <button type="button" class="afa-tab ${activeTab === 'workshop' ? 'active' : ''}" data-tab="workshop">
                     ${escapeHtml(tr('tabDesk'))}
-                </button>
-                <button type="button" class="afa-tab ${activeTab === 'connections' ? 'active' : ''}" data-tab="connections">
-                    ${escapeHtml(tr('tabSettings'))}
                 </button>
             </div>
         </div>
@@ -3846,11 +5031,12 @@ function renderArcsTab(state, settings) {
     const briefHtml = `
         <div class="afa-psyche-card is-brief">
             <div class="afa-entry-top">
-                <span class="afa-psyche-tag is-bright">✦ ${escapeHtml(tr('briefHeader', { mode: modeLabel }))} ── .✦</span>
+                <span class="afa-psyche-tag is-bright">✦ ${escapeHtml(tr('briefHeader', { mode: modeLabel }))} ── .✦ ${helpIcon('stage_direction')}</span>
                 <div class="afa-entry-meta">
                     <button type="button" class="afa-text-action is-accent" data-action="cycle-pacing" title="${escapeHtml(tr('cyclePacingHint'))}">
                         ${isPinnedPacing ? '✦ ' : ''}${escapeHtml(PACING_LABELS[effectivePacing] || effectivePacing)}
                     </button>
+                    ${helpIcon('pacing_cycle')}
                     ${brief.mode !== 'breathe' ? `<button type="button" class="afa-text-action" data-action="force-breathe" title="${escapeHtml(tr('forceBreatheHint'))}">${escapeHtml(tr('forceBreatheBtn'))}</button>` : ''}
                 </div>
             </div>
@@ -3931,7 +5117,8 @@ function renderArcsTab(state, settings) {
                     ${t.status !== 'resolved' ? `
                         <button type="button" class="afa-text-action" data-action="toggle-thread-pause" data-id="${escapeHtml(t.id)}">${escapeHtml(t.status === 'paused' ? tr('actResume') : tr('actPause'))}</button>
                         <button type="button" class="afa-text-action" data-action="manual-plant-seed" data-id="${escapeHtml(t.id)}" title="${escapeHtml(tr('actMarkSetupHint'))}">${escapeHtml(tr('actMarkSetup'))}</button>
-                        ${t.phase !== 'ready' ? `<button type="button" class="afa-text-action is-accent" data-action="ignite-thread" data-id="${escapeHtml(t.id)}" title="${escapeHtml(tr('actUnlockPayoffHint'))}">${escapeHtml(tr('actUnlockPayoff'))}</button>` : ''}
+                        ${helpIcon('mark_setup')}
+                        ${t.phase !== 'ready' ? `<button type="button" class="afa-text-action is-accent" data-action="ignite-thread" data-id="${escapeHtml(t.id)}" title="${escapeHtml(tr('actUnlockPayoffHint'))}">${escapeHtml(tr('actUnlockPayoff'))}</button>${helpIcon('unlock_payoff')}` : ''}
                         <button type="button" class="afa-text-action" data-action="resolve-thread" data-id="${escapeHtml(t.id)}">${escapeHtml(tr('actResolve'))}</button>
                     ` : `
                         <button type="button" class="afa-text-action" data-action="reopen-thread" data-id="${escapeHtml(t.id)}">${escapeHtml(tr('actReopen'))}</button>
@@ -3946,10 +5133,12 @@ function renderArcsTab(state, settings) {
         ${briefHtml}
 
         <div class="afa-section-bar">
-            <span class="afa-section-title">${escapeHtml(tr('sectionArcsTitle'))}</span>
+            <span class="afa-section-title">${escapeHtml(tr('sectionArcsTitle'))} ${helpIcon('plot_arcs')}</span>
             <div class="afa-btn-cluster">
                 <button type="button" class="afa-text-action is-accent" data-action="new-thread">${escapeHtml(tr('btnNewArc'))}</button>
+                ${helpIcon('new_arc')}
                 <button type="button" class="afa-text-action" data-action="blind-hook" title="${escapeHtml(tr('btnHiddenAiArcHint'))}">${escapeHtml(tr('btnHiddenAiArc'))}</button>
+                ${helpIcon('blind_arc')}
             </div>
         </div>
 
@@ -3981,7 +5170,7 @@ function renderKnowledgeTab(state, settings) {
 
     return `
         <div class="afa-section-bar">
-            <span class="afa-section-title">${escapeHtml(tr('sectionFirewallTitle'))}</span>
+            <span class="afa-section-title">${escapeHtml(tr('sectionFirewallTitle'))} ${helpIcon('firewall')}</span>
             <button type="button" class="afa-text-action is-accent" data-action="add-knowledge-char">${escapeHtml(tr('btnAddCharacter'))}</button>
         </div>
 
@@ -4034,7 +5223,7 @@ function renderKnowledgeTab(state, settings) {
             }).join('')}
 
         <div class="afa-section-bar" style="margin-top:6px">
-            <span class="afa-section-title">${escapeHtml(tr('sectionWebTitle'))}</span>
+            <span class="afa-section-title">${escapeHtml(tr('sectionWebTitle'))} ${helpIcon('web')}</span>
             <button type="button" class="afa-text-action is-accent" data-action="add-web-edge">${escapeHtml(tr('btnAddRelation'))}</button>
         </div>
 
@@ -4075,7 +5264,7 @@ function renderSceneTab(state, settings) {
     return `
         <div class="afa-psyche-card">
             <div class="afa-entry-top">
-                <span class="afa-psyche-tag is-bright">${escapeHtml(tr('sceneCardTitle', { roman: toRoman(sc.sceneNumber || 1) }))}</span>
+                <span class="afa-psyche-tag is-bright">${escapeHtml(tr('sceneCardTitle', { roman: toRoman(sc.sceneNumber || 1) }))} ${helpIcon('scene_protocol')}</span>
                 <button type="button" class="afa-text-action is-accent" data-action="advance-scene-manual" title="${escapeHtml(tr('btnNextSceneHint'))}">${escapeHtml(tr('btnNextScene'))}</button>
             </div>
 
@@ -4117,7 +5306,7 @@ function renderSceneTab(state, settings) {
         </div>
 
         <div class="afa-section-bar">
-            <span class="afa-section-title">${escapeHtml(tr('sectionOffStage'))}</span>
+            <span class="afa-section-title">${escapeHtml(tr('sectionOffStage'))} ${helpIcon('offstage')}</span>
         </div>
         ${offScreen.length === 0
             ? `<div class="afa-empty-state">${escapeHtml(tr('emptyOffStage'))}</div>`
@@ -4138,7 +5327,7 @@ function renderSceneTab(state, settings) {
             `).join('')}
 
         <div class="afa-section-bar">
-            <span class="afa-section-title">${escapeHtml(tr('sectionEvidence'))}</span>
+            <span class="afa-section-title">${escapeHtml(tr('sectionEvidence'))} ${helpIcon('evidence')}</span>
             <div class="afa-btn-cluster">
                 <button type="button" class="afa-text-action is-accent" data-action="add-intel">${escapeHtml(tr('btnAddFact'))}</button>
                 <button type="button" class="afa-text-action is-accent" data-action="add-unresolved">${escapeHtml(tr('btnAddQuestion'))}</button>
@@ -4166,7 +5355,7 @@ function renderSceneTab(state, settings) {
 
         <div class="afa-psyche-card" style="margin-top:4px">
             <div class="afa-entry-top">
-                <span class="afa-psyche-tag">${escapeHtml(tr('sectionLedgerTools'))}</span>
+                <span class="afa-psyche-tag">${escapeHtml(tr('sectionLedgerTools'))} ${helpIcon('ledger_tools')}</span>
             </div>
             <div class="afa-card-actions" style="border-top:none;padding-top:0">
                 <button type="button" class="afa-text-action is-accent" data-action="import-legacy">${escapeHtml(tr('btnImportLegacy'))}</button>
@@ -4185,7 +5374,7 @@ function renderDeskTab(_state, settings) {
     return `
         <div class="afa-psyche-card">
             <div class="afa-entry-top">
-                <span class="afa-psyche-tag is-bright">${escapeHtml(tr('deskCardTitle'))}</span>
+                <span class="afa-psyche-tag is-bright">${escapeHtml(tr('deskCardTitle'))} ${helpIcon('desk_overview')}</span>
             </div>
             <div class="afa-sub-line">
                 ${escapeHtml(tr('deskIntro'))}
@@ -4233,258 +5422,13 @@ function renderDeskTab(_state, settings) {
     `;
 }
 
-/* ================= Tab 5: API & Settings ================= */
-
-function renderConnectionsTab(settings) {
-    const profileLookup = getAvailableConnectionProfiles();
-    const profiles = Array.isArray(profileLookup.profiles) ? profileLookup.profiles : [];
-    const savedList = settings.savedConnections || [];
-    const outletNameVal = settings.outletName || DEFAULT_OUTLET_NAME;
-
-    const roleMeta = [
-        { key: 'pulse', title: tr('workerPulseTitle'), desc: tr('workerPulseDesc'), hasToggle: true },
-        { key: 'director', title: tr('workerDirectorTitle'), desc: tr('workerDirectorDesc'), hasToggle: true },
-        { key: 'workshop', title: tr('workerWorkshopTitle'), desc: tr('workerWorkshopDesc'), hasToggle: false },
-    ];
-
-    const editingConn = editingConnectionId
-        ? (savedList.find((c) => c.id === editingConnectionId) || { id: '', name: '', source: 'custom', apiUrl: '', model: '', secretId: '' })
-        : null;
-
-    return `
-        <div class="afa-psyche-card">
-            <div class="afa-entry-top">
-                <span class="afa-psyche-tag is-bright">${escapeHtml(tr('prefsCardTitle'))}</span>
-            </div>
-            <div class="afa-grid-2">
-                <label class="afa-check-row"><input type="checkbox" data-pref-check="autoPulse" ${settings.autoPulse ? 'checked' : ''} /><span>${escapeHtml(tr('chkAutoPulse'))}</span></label>
-                <label class="afa-check-row"><input type="checkbox" data-pref-check="autoDirector" ${settings.autoDirector ? 'checked' : ''} /><span>${escapeHtml(tr('chkAutoDirector'))}</span></label>
-                <label class="afa-check-row"><input type="checkbox" data-pref-check="autoGenerateHooks" ${settings.autoGenerateHooks ? 'checked' : ''} /><span>${escapeHtml(tr('chkAutoHooks'))}</span></label>
-                <label class="afa-check-row"><input type="checkbox" data-pref-check="syncPresetNarrativeVar" ${settings.syncPresetNarrativeVar ? 'checked' : ''} /><span>${escapeHtml(tr('chkSyncVar'))}</span></label>
-            </div>
-            <div class="afa-grid-2" style="margin-top:4px">
-                <div class="afa-field">
-                    <span class="afa-field-label">${escapeHtml(tr('fieldUiLang'))}</span>
-                    <select class="afa-select" data-pref-select="uiLanguage">
-                        <option value="en" ${getUiLang() === 'en' ? 'selected' : ''}>${escapeHtml(tr('langOptEn'))}</option>
-                        <option value="ru" ${getUiLang() === 'ru' ? 'selected' : ''}>${escapeHtml(tr('langOptRu'))}</option>
-                    </select>
-                </div>
-                <div class="afa-field">
-                    <span class="afa-field-label">${escapeHtml(tr('fieldStateLang'))}</span>
-                    <select class="afa-select" data-pref-select="stateLanguage">
-                        <option value="en" ${settings.stateLanguage === 'en' ? 'selected' : ''}>${escapeHtml(tr('langOptEn'))}</option>
-                        <option value="ru" ${settings.stateLanguage === 'ru' ? 'selected' : ''}>${escapeHtml(tr('langOptRu'))}</option>
-                        <option value="match" ${settings.stateLanguage === 'match' ? 'selected' : ''}>${escapeHtml(tr('langOptMatch'))}</option>
-                    </select>
-                </div>
-            </div>
-            <div class="afa-grid-2">
-                <div class="afa-field">
-                    <span class="afa-field-label">${escapeHtml(tr('fieldInjectionMode'))}</span>
-                    <select class="afa-select" data-pref-select="injectionMode">
-                        <option value="auto" ${settings.injectionMode === 'auto' ? 'selected' : ''}>${escapeHtml(tr('injOptAuto'))}</option>
-                        <option value="extension_prompt" ${settings.injectionMode === 'extension_prompt' ? 'selected' : ''}>${escapeHtml(tr('injOptDepth'))}</option>
-                        <option value="macro_only" ${settings.injectionMode === 'macro_only' ? 'selected' : ''}>${escapeHtml(tr('injOptMacro'))}</option>
-                    </select>
-                </div>
-                <div class="afa-field">
-                    <span class="afa-field-label">${escapeHtml(tr('fieldOutletName'))}</span>
-                    <input type="text" class="afa-input" data-pref-text="outletName" value="${escapeHtml(outletNameVal)}" placeholder="ActaveAdvise" />
-                </div>
-            </div>
-            <div class="afa-sub-line" style="font-size:11.8px;opacity:0.78">
-                ${escapeHtml(tr('outletHelp', { outlet: outletNameVal }))}
-            </div>
-            <div class="afa-grid-2">
-                <div class="afa-field">
-                    <span class="afa-field-label">${escapeHtml(tr('fieldDefaultSetups'))}</span>
-                    <input type="number" min="1" max="8" class="afa-input" data-pref-num="defaultRequiredSeeds" value="${settings.defaultRequiredSeeds ?? 2}" />
-                </div>
-                <div class="afa-field">
-                    <span class="afa-field-label">${escapeHtml(tr('fieldInChatDepth'))}</span>
-                    <input type="number" min="0" max="50" class="afa-input" data-pref-num="injectionDepth" value="${settings.injectionDepth ?? 2}" />
-                </div>
-            </div>
-        </div>
-
-        <div class="afa-section-bar">
-            <span class="afa-section-title">${escapeHtml(tr('sectionApiRouting'))}</span>
-        </div>
-
-        ${roleMeta.map((rm) => {
-            const w = settings.workers?.[rm.key] || {};
-            const mode = w.connectionMode || 'active';
-            return `
-                <div class="afa-psyche-card">
-                    <div class="afa-entry-top">
-                        <span class="afa-psyche-tag is-bright">✦ ${escapeHtml(rm.title)} ── .✦</span>
-                        ${rm.hasToggle ? `<label class="afa-check-row" style="font-size:12px"><input type="checkbox" data-worker-enabled="${rm.key}" ${w.enabled !== false ? 'checked' : ''} /><span>${escapeHtml(tr('chkWorkerEnabled'))}</span></label>` : ''}
-                    </div>
-                    <div class="afa-sub-line">${escapeHtml(rm.desc)}</div>
-
-                    <div class="afa-field">
-                        <span class="afa-field-label">${escapeHtml(tr('fieldConnSource'))}</span>
-                        <select class="afa-select" data-worker-mode="${rm.key}">
-                            <option value="active" ${mode === 'active' ? 'selected' : ''}>${escapeHtml(tr('connModeActive'))}</option>
-                            <option value="profile" ${mode === 'profile' ? 'selected' : ''}>${escapeHtml(tr('connModeProfile'))}</option>
-                            <option value="saved" ${mode === 'saved' ? 'selected' : ''}>${escapeHtml(tr('connModeSaved'))}</option>
-                        </select>
-                    </div>
-
-                    ${mode === 'profile' ? `
-                        <div class="afa-field">
-                            <span class="afa-field-label">${escapeHtml(tr('fieldStProfile'))}</span>
-                            <select class="afa-select" data-worker-profile="${rm.key}">
-                                <option value="">${escapeHtml(tr('phSelectProfile'))}</option>
-                                ${profiles.map((p) => `<option value="${escapeHtml(p.id)}" ${w.profileId === p.id ? 'selected' : ''}>${escapeHtml(p.name)}${p.model ? ` (${escapeHtml(p.model)})` : ''}</option>`).join('')}
-                            </select>
-                        </div>
-                    ` : ''}
-
-                    ${mode === 'saved' ? `
-                        <div class="afa-field">
-                            <span class="afa-field-label">${escapeHtml(tr('fieldSavedConn'))}</span>
-                            <select class="afa-select" data-worker-saved="${rm.key}">
-                                <option value="">${escapeHtml(tr('phSelectSaved'))}</option>
-                                ${savedList.map((c) => `<option value="${escapeHtml(c.id)}" ${w.savedConnectionId === c.id ? 'selected' : ''}>${escapeHtml(c.name)} · ${escapeHtml(c.model || c.source)}</option>`).join('')}
-                            </select>
-                        </div>
-                    ` : ''}
-
-                    <div class="afa-grid-2">
-                        <div class="afa-field">
-                            <span class="afa-field-label">Temperature</span>
-                            <input type="number" step="0.05" min="0" max="2" class="afa-input" data-worker-temp="${rm.key}" value="${w.temperature ?? 0.4}" />
-                        </div>
-                        <div class="afa-field">
-                            <span class="afa-field-label">Max Tokens</span>
-                            <input type="number" step="100" min="256" max="8192" class="afa-input" data-worker-tokens="${rm.key}" value="${w.maxTokens ?? 1800}" />
-                        </div>
-                    </div>
-                </div>
-            `;
-        }).join('')}
-
-        <div class="afa-section-bar">
-            <span class="afa-section-title">${escapeHtml(tr('sectionSavedApis'))}</span>
-            <button type="button" class="afa-text-action is-accent" data-action="conn-new">${escapeHtml(tr('btnNewConn'))}</button>
-        </div>
-
-        ${savedList.length === 0 && !editingConn
-            ? `<div class="afa-empty-state">${escapeHtml(tr('emptySavedApis'))}</div>`
-            : savedList.map((c) => `
-                <div class="afa-psyche-card">
-                    <div class="afa-entry-top">
-                        <span class="afa-psyche-tag is-bright">✦ ${escapeHtml(c.name)} ── .✦</span>
-                        <span class="afa-entry-meta">${escapeHtml(c.secretId ? tr('keySavedBadge') : tr('noKeyBadge'))}</span>
-                    </div>
-                    <div class="afa-sub-line">${escapeHtml(c.source)} · ${escapeHtml(c.model || tr('modelUnset'))}${c.apiUrl ? ` · ${escapeHtml(c.apiUrl)}` : ''}</div>
-                    <div class="afa-card-actions">
-                        <button type="button" class="afa-text-action is-accent" data-action="conn-test" data-id="${escapeHtml(c.id)}">${escapeHtml(tr('btnTestConn'))}</button>
-                        <button type="button" class="afa-text-action" data-action="conn-edit" data-id="${escapeHtml(c.id)}">${escapeHtml(tr('actEdit'))}</button>
-                        <button type="button" class="afa-text-action is-danger" data-action="conn-delete" data-id="${escapeHtml(c.id)}" style="margin-left:auto">${escapeHtml(tr('actDelete'))}</button>
-                    </div>
-                </div>
-            `).join('')}
-
-        ${editingConn ? renderConnectionEditorCard(editingConn) : ''}
-    `;
-}
-
-function renderConnectionEditorCard(conn) {
-    const srcObj = SUPPORTED_SAVED_SOURCES.find((s) => s.value === (conn.source || 'custom')) || SUPPORTED_SAVED_SOURCES[0];
-    return `
-        <div class="afa-psyche-card is-brief">
-            <div class="afa-entry-top">
-                <span class="afa-psyche-tag is-bright">✦ ${escapeHtml(conn.id ? tr('connEditTitle') : tr('connNewTitle'))} ── .✦</span>
-            </div>
-            <input type="hidden" id="afa_ce_id" value="${escapeHtml(conn.id || '')}" />
-            <div class="afa-grid-2">
-                <div class="afa-field">
-                    <span class="afa-field-label">${escapeHtml(tr('fieldConnName'))}</span>
-                    <input type="text" id="afa_ce_name" class="afa-input" value="${escapeHtml(conn.name || '')}" placeholder="Fast Flash / OpenRouter" />
-                </div>
-                <div class="afa-field">
-                    <span class="afa-field-label">${escapeHtml(tr('fieldProvider'))}</span>
-                    <select id="afa_ce_source" class="afa-select">
-                        ${SUPPORTED_SAVED_SOURCES.map((s) => `<option value="${s.value}" ${conn.source === s.value ? 'selected' : ''}>${escapeHtml(s.label)}</option>`).join('')}
-                    </select>
-                </div>
-            </div>
-            <div id="afa_ce_url_wrap" class="afa-field" style="${srcObj.needsUrl ? '' : 'display:none'}">
-                <span class="afa-field-label">${escapeHtml(tr('fieldBaseUrl'))}</span>
-                <input type="text" id="afa_ce_url" class="afa-input" value="${escapeHtml(conn.apiUrl || '')}" placeholder="https://openrouter.ai/api/v1" />
-            </div>
-            <div class="afa-field">
-                <span class="afa-field-label">${escapeHtml(tr('fieldApiKey'))} ${conn.secretId ? escapeHtml(tr('fieldApiKeySavedHint')) : ''}</span>
-                <input type="password" id="afa_ce_key" class="afa-input" autocomplete="off" placeholder="sk-..." />
-            </div>
-            <div class="afa-field">
-                <div class="afa-row-between">
-                    <span class="afa-field-label">${escapeHtml(tr('fieldModelId'))}</span>
-                    <button type="button" class="afa-text-action is-accent" data-action="conn-fetch-models">${escapeHtml(tr('btnFetchModels'))}</button>
-                </div>
-                <input type="text" id="afa_ce_model" class="afa-input" list="afa_ce_models_datalist" value="${escapeHtml(conn.model || '')}" placeholder="google/gemini-2.5-flash" />
-                <datalist id="afa_ce_models_datalist"></datalist>
-            </div>
-            <div class="afa-row-between" style="justify-content:flex-end;margin-top:4px">
-                <button type="button" class="afa-ghost-btn" data-action="conn-cancel">${escapeHtml(tr('btnCancel'))}</button>
-                <button type="button" class="afa-ctrl-pill is-fog-on" data-action="conn-save">✦ ${escapeHtml(tr('btnSaveConn'))}</button>
-            </div>
-        </div>
-    `;
-}
-
 /* ================= Event Delegation & In-Window Actions ================= */
 
 async function handleWindowChange(e) {
     const target = e.target;
     if (!target) return;
 
-    const settings = getSettings();
-
-    if (target.dataset.prefCheck) {
-        const key = target.dataset.prefCheck;
-        settings[key] = Boolean(target.checked);
-        saveSettings();
-        refreshPromptInjection();
-        return;
-    }
-
-    if (target.dataset.prefSelect) {
-        const key = target.dataset.prefSelect;
-        settings[key] = String(target.value);
-        saveSettings();
-        refreshPromptInjection();
-        if (key === 'uiLanguage') {
-            syncSettingsInputs();
-            renderDrawer();
-            updatePillContent();
-        }
-        return;
-    }
-
-    if (target.dataset.prefText) {
-        const key = target.dataset.prefText;
-        const cleaned = String(target.value || '').trim().replace(/[^\w\-]/g, '') || DEFAULT_OUTLET_NAME;
-        settings[key] = cleaned;
-        saveSettings();
-        syncSettingsInputs();
-        refreshPromptInjection();
-        renderDrawer();
-        return;
-    }
-
-    if (target.dataset.prefNum) {
-        const key = target.dataset.prefNum;
-        settings[key] = Number(target.value) || 0;
-        saveSettings();
-        refreshPromptInjection();
-        return;
-    }
-
-    if (target.dataset.sceneField) {
+    if (target.dataset?.sceneField) {
         const state = getStoryState();
         state.scene[target.dataset.sceneField] = target.value;
         await saveStoryState(state);
@@ -4493,68 +5437,25 @@ async function handleWindowChange(e) {
         return;
     }
 
-    if (target.dataset.chronicleField) {
+    if (target.dataset?.chronicleField) {
         const state = getStoryState();
         state.chronicle[target.dataset.chronicleField] = target.value;
         await saveStoryState(state);
         refreshPromptInjection();
-        return;
-    }
-
-    if (target.dataset.workerEnabled) {
-        const role = target.dataset.workerEnabled;
-        settings.workers[role].enabled = Boolean(target.checked);
-        saveSettings();
-        return;
-    }
-    if (target.dataset.workerMode) {
-        const role = target.dataset.workerMode;
-        settings.workers[role].connectionMode = target.value;
-        saveSettings();
-        renderDrawer();
-        return;
-    }
-    if (target.dataset.workerProfile) {
-        const role = target.dataset.workerProfile;
-        settings.workers[role].profileId = target.value;
-        saveSettings();
-        return;
-    }
-    if (target.dataset.workerSaved) {
-        const role = target.dataset.workerSaved;
-        settings.workers[role].savedConnectionId = target.value;
-        saveSettings();
-        return;
-    }
-    if (target.dataset.workerTemp) {
-        const role = target.dataset.workerTemp;
-        settings.workers[role].temperature = Math.max(0, Math.min(2, Number(target.value) || 0));
-        saveSettings();
-        return;
-    }
-    if (target.dataset.workerTokens) {
-        const role = target.dataset.workerTokens;
-        settings.workers[role].maxTokens = Math.max(256, Math.min(8192, Number(target.value) || 1500));
-        saveSettings();
-        return;
-    }
-
-    if (target.id === 'afa_ce_source') {
-        const srcObj = SUPPORTED_SAVED_SOURCES.find((s) => s.value === target.value);
-        const wrap = document.getElementById('afa_ce_url_wrap');
-        if (wrap) wrap.style.display = srcObj?.needsUrl ? '' : 'none';
     }
 }
 
 async function handleWindowClick(e) {
-    const tabBtn = e.target.closest?.('[data-tab]');
+    if (e.target?.closest?.('[data-afa-tip]')) return;
+
+    const tabBtn = e.target?.closest?.('[data-tab]');
     if (tabBtn) {
         activeTab = tabBtn.dataset.tab;
         renderDrawer();
         return;
     }
 
-    const actionEl = e.target.closest?.('[data-action]');
+    const actionEl = e.target?.closest?.('[data-action]');
     if (!actionEl) return;
 
     const action = actionEl.dataset.action;
@@ -4567,6 +5468,11 @@ async function handleWindowClick(e) {
     switch (action) {
         case 'close-window': {
             setWindowOpen(false);
+            break;
+        }
+
+        case 'open-ext-settings': {
+            openExtensionsSettingsDrawer('api');
             break;
         }
 
@@ -5183,116 +6089,6 @@ async function handleWindowClick(e) {
             }
             break;
         }
-
-        case 'conn-new': {
-            editingConnectionId = '__new__';
-            renderDrawer();
-            break;
-        }
-
-        case 'conn-edit': {
-            editingConnectionId = id;
-            renderDrawer();
-            break;
-        }
-
-        case 'conn-cancel': {
-            editingConnectionId = null;
-            renderDrawer();
-            break;
-        }
-
-        case 'conn-fetch-models': {
-            const source = document.getElementById('afa_ce_source')?.value || 'custom';
-            const apiUrl = document.getElementById('afa_ce_url')?.value || '';
-            const rawKey = document.getElementById('afa_ce_key')?.value || '';
-            const connId = document.getElementById('afa_ce_id')?.value || '';
-            try {
-                let secretId = (settings.savedConnections || []).find((c) => c.id === connId)?.secretId || '';
-                if (rawKey.trim()) {
-                    const saved = await upsertSavedConnection({
-                        id: connId || undefined,
-                        name: document.getElementById('afa_ce_name')?.value || 'Draft API',
-                        source,
-                        apiUrl,
-                        model: document.getElementById('afa_ce_model')?.value || '',
-                        rawApiKey: rawKey,
-                    });
-                    editingConnectionId = saved.id;
-                    const idInput = document.getElementById('afa_ce_id');
-                    if (idInput) idInput.value = saved.id;
-                    secretId = saved.secretId;
-                }
-                const models = await fetchModelsForSavedConnection({ source, apiUrl, secretId });
-                const dl = document.getElementById('afa_ce_models_datalist');
-                if (dl) {
-                    dl.innerHTML = models.map((m) => `<option value="${escapeHtml(m)}"></option>`).join('');
-                }
-                const modelInput = document.getElementById('afa_ce_model');
-                if (modelInput && !modelInput.value && models[0]) {
-                    modelInput.value = models[0];
-                }
-                notify('success', tr('toastModelsFound', { count: models.length }));
-            } catch (err) {
-                notify('error', tr('toastModelsError', { msg: err.message }));
-            }
-            break;
-        }
-
-        case 'conn-save': {
-            const connId = document.getElementById('afa_ce_id')?.value || '';
-            const name = document.getElementById('afa_ce_name')?.value || '';
-            const source = document.getElementById('afa_ce_source')?.value || 'custom';
-            const apiUrl = document.getElementById('afa_ce_url')?.value || '';
-            const model = document.getElementById('afa_ce_model')?.value || '';
-            const rawApiKey = document.getElementById('afa_ce_key')?.value || '';
-            if (!model.trim()) {
-                notify('warning', tr('toastSpecifyModel'));
-                break;
-            }
-            try {
-                await upsertSavedConnection({
-                    id: connId || undefined,
-                    name: name.trim() || `${source} (${model.trim()})`,
-                    source,
-                    apiUrl,
-                    model: model.trim(),
-                    rawApiKey,
-                });
-                editingConnectionId = null;
-                renderDrawer();
-                notify('success', tr('toastConnSaved'));
-            } catch (err) {
-                notify('error', tr('toastSaveError', { msg: err.message }));
-            }
-            break;
-        }
-
-        case 'conn-test': {
-            const conn = (settings.savedConnections || []).find((c) => c.id === id);
-            if (!conn) break;
-            try {
-                notify('info', tr('toastTestingConn', { name: conn.name }));
-                const reply = await testSavedConnection(conn.id);
-                notify('success', tr('toastConnOk', { reply: reply.slice(0, 80) }));
-            } catch (err) {
-                notify('error', tr('toastConnErr', { msg: err.message }));
-            }
-            break;
-        }
-
-        case 'conn-delete': {
-            const ok = await openSheet({
-                title: tr('modalDeleteConnTitle'),
-                bodyHtml: `<div class="afa-psyche-prose">${escapeHtml(tr('modalDeleteConnBody'))}</div>`,
-                confirmLabel: tr('btnDelete'),
-            });
-            if (!ok) break;
-            await removeSavedConnection(id);
-            if (editingConnectionId === id) editingConnectionId = null;
-            renderDrawer();
-            break;
-        }
     }
 }
 
@@ -5350,7 +6146,6 @@ function registerAdviseMacros() {
         }
     }
 
-    // Legacy MacrosParser registration (plus pre-registration in MacroRegistry if user switches engines live)
     if (typeof context.registerMacro === 'function') {
         for (const name of [MACRO_NAME, 'actave_advice']) {
             try {
@@ -5547,6 +6342,7 @@ function wireEvents() {
     for (const evt of refreshUiOnlyEvents) {
         eventSource.on(evt, () => {
             ensureAllUiMounted();
+            rerenderExtensionsPanel();
             refreshPromptInjection();
             syncFloatingVisibility();
         });
@@ -5591,7 +6387,7 @@ async function initActaveFictionAdvise() {
         console.error("[Actave's Fiction Advise] Initial prompt sync error:", err);
     }
 
-    console.log("[Actave's Fiction Advise] Ready — floating window, epistemic firewall, and native {{actave_advise}} / {{outlet::ActaveAdvise}} bridge active.");
+    console.log("[Actave's Fiction Advise] v1.5.0 Ready — floating window, Extensions Control Center, editable prompts, and native {{actave_advise}} / {{outlet::ActaveAdvise}} bridge active.");
 }
 
 if (typeof jQuery !== 'undefined') {
@@ -5603,4 +6399,3 @@ if (typeof jQuery !== 'undefined') {
 } else {
     initActaveFictionAdvise();
 }
-
