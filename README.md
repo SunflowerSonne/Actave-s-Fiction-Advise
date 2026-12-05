@@ -1,10 +1,16 @@
-# ✦ Actave's Fiction Advise `v1.5.1` ── .✦
+# ✦ Actave's Fiction Advise `v1.7.0` ── .✦
 
-Backstage dramaturgy, epistemic firewall, and scene-paced Chekhov's mechanisms for **SillyTavern** — styled after the `Character Psyche` aesthetic.
+Backstage dramaturgy, epistemic firewall, concrete chronology, and scene-paced Chekhov's mechanisms for **SillyTavern** — styled after the `Character Psyche` aesthetic.
 
-* **Default Language:** English (`EN`), with instant toggle to Russian (`RU`) in the window header or Extensions drawer.
-* **Interactive `?` Help Popovers:** Hover or click `?` next to any feature, mode, or setting for concrete, factual explanations of what happens under the hood.
-* **Decluttered Floating Window + Extensions Control Center:** The floating window houses only your 4 live story tabs (`Plot Arcs`, `Cast & Knowledge`, `Scene & Ledger`, `Playwright's Desk`), while **API Connections & Routing**, **Editable Worker System Prompts** (with `↺ Reset to Default`), and **General Settings** live cleanly inside SillyTavern's **Extensions** panel (accessible anytime via **`⚙ API`** in the floating window header).
+* **Default Language:** English (`EN`), with instant toggle to crisp, grounded Russian (`RU`) in the window header or Extensions drawer.
+* **Live Token Counters & Token Economy (`v1.7.0`):**
+  * Live **Outlet Token Counter** (`⚡ N tok`) in the window header (and collapsed bookmark) powered by SillyTavern's native `getTokenCountAsync` + zero-latency multilingual BPE fallback.
+  * **Per-Field Token Counters** right beneath every `textarea` and text `input` across Scene state, Playwright's Desk, modals, and Worker System Prompts, plus **Per-Section Outlet Badges** (`⚡ N tok in outlet` vs `0 tok in chat · backstage only`).
+  * **Lean / Compact Outlet Mode** (enabled by default, cuts outgoing `<actave_fiction_advise>` tokens by ~40%), configurable **Max Outlet Token Cap** (default `650 tok`, prevents prompt bloat in long chats), per-section toggles, and **Auto-Sync Cadence** (`every 1 / 2 / 3 / 5 replies`).
+* **Incremental Delta Sync & Targeted Scope (`v1.6.0+`):** `Sync Scene` preserves unchanged fields verbatim, merges NPC `Knows` / `Blind Spots` additively, never auto-triggers arc regeneration on manual sync, and provides targeted buttons (`↻ sync cast only` / `↻ sync time & scene`), field pin locks (`🔒`), and 12-step **`↶` Undo** alongside automatic `mesId:swipeId` snapshot rollback on swipes/regenerations.
+* **Concrete Chronology & MemoryBooks Integration (`v1.6.0`):** Tracks exact calendar dates, weekdays, 24h clock time, and specific locations (`[TIMELINE ANCHOR]`), parses inline `﹝ Date · Time · Location ﹞` headers directly from AI replies at zero token cost, and exports spoiler-free scene digests (`📋 MemoryBook digest`). Companion preset **`Sunflower's Jumble_1.8_FictionAdvise.json`** includes a toggleable **`› Timeline Stamp (MemoryBooks)`** header so SillyTavern's **MemoryBooks** extension captures exact dates and locations automatically.
+* **Interactive `?` Help Popovers & Resizable Window:** Hover or click `?` next to any feature for concrete explanations; drag the bottom-right corner handle to resize the window freely.
+* **Decluttered Floating Window + Extensions Control Center:** The floating window houses your 4 live story tabs (`Plot Arcs`, `Cast & Knowledge`, `Scene & Ledger`, `Playwright's Desk`), while **API Connections & Routing**, **Editable Worker System Prompts** (with `↺ Reset to Default`), and **General Settings** live inside SillyTavern's **Extensions** panel (accessible anytime via **`⚙ API`**).
 * **Flat GitHub-Ready Layout:** `manifest.json`, `index.js`, and `style.css` sit directly at repository root (zero subfolders).
 
 ---

@@ -108,7 +108,18 @@ const DEFAULT_SETTINGS = Object.freeze({
     injectionDepth: 2,
     injectionRole: 0, // 0 = SYSTEM
     syncPresetNarrativeVar: false,
-    contextMessagesForPulse: 4,
+    compactInjection: true, // Lean format (~40% fewer tokens in outlet)
+    maxOutletTokens: 650, // 0 = unlimited; caps <actave_fiction_advise> token footprint
+    maxKnowsPerChar: 6, // Max recent 'Knows' items per NPC injected into chat outlet
+    autoPulseInterval: 1, // Run auto Scene Sync every N assistant replies (1, 2, 3, 5)
+    outletSections: {
+        scene: true,
+        knowledge: true,
+        web: true,
+        intel: true,
+        brief: true,
+    },
+    contextMessagesForPulse: 2,
     contextMessagesForDirector: 8,
     workers: DEFAULT_WORKER_SETTINGS,
     savedConnections: [],
@@ -137,8 +148,20 @@ const I18N = Object.freeze({
         shieldOn: '✦ Spoiler Shield',
         shieldOff: '✧ Co-Author',
         shieldHint: 'Toggle Spoiler Shield (seal unripened twists behind the curtain) vs Co-Author view (inspect the entire mechanism openly)',
+        tokUnit: 'tok',
+        headerTokPill: '⚡ {prefix}{count} tok',
+        headerTokHint: 'Tokens currently injected into {{actave_advise}} / {{outlet}} per reply. Click to inspect breakdown & configure token-saving limits.',
+        secTokOutlet: '⚡ {count} tok in outlet',
+        secTokOff: 'muted in outlet (0 tok)',
+        secTokBackstage: '0 tok in chat · backstage only',
+        btnUndo: '↶',
+        btnUndoHint: 'Undo the last ledger change or sync step',
         btnSyncScene: 'Sync Scene',
-        btnSyncSceneHint: 'Have Actave audit the latest exchange: update scene state, character blind spots, dynamics, and verify setup cues',
+        btnSyncSceneHint: 'Incremental delta sync of the latest exchange (time, location, NPC knowledge, and setup check — never wipes plot arcs)',
+        btnSyncCastOnly: '↻ sync cast only',
+        btnSyncCastOnlyHint: 'Update ONLY NPC knowledge, blind spots, and relationship shifts without touching scene chronology or arcs',
+        btnSyncSceneOnly: '↻ sync time & scene',
+        btnSyncSceneOnlyHint: 'Update ONLY concrete date/time, location, cast on stage, and evidence without touching NPC knowledge or arcs',
         btnDramaturgy: 'Stage Direction',
         btnDramaturgyHint: 'Have Actave recalibrate pacing, off-stage motion, plot arcs, and the next scene cue',
 
@@ -152,15 +175,21 @@ const I18N = Object.freeze({
         // Statuses & Phases
         statusReady: 'Idle',
         statusErrorPrefix: 'Fault',
-        statusBusyPulse: '✦ Auditing the scene ledger…',
+        statusBusyPulse: '✦ Auditing scene delta…',
+        statusBusyPulseCast: '✦ Updating cast knowledge & relations…',
+        statusBusyPulseScene: '✦ Updating chronology & scene state…',
         statusBusyDirector: '✦ Calibrating dramaturgy: {reason}…',
         statusBusyDirectorManual: '✦ Reviewing dramatic structure…',
         statusBusyDecompose: '✦ Structuring the premise into stages…',
         statusBusyBlind: '✦ Sealing a hidden plot arc behind the curtain…',
         statusBusyBrainstorm: '✦ Drafting three dramatic proposals…',
         statusUpdateFailed: 'Update failed',
-        statusBusyToast: "Actave is already mid-inspection. Wait a moment.",
+        statusBusyToast: 'Actave is already mid-inspection. Wait a moment.',
         sceneWord: 'Scene',
+
+        pacing_drift: 'Steady Pace',
+        pacing_arc: 'Plot Momentum',
+        pacing_aftermath: 'Aftermath',
 
         phase_dormant: 'Dormant',
         phase_seed: 'Setup',
@@ -181,32 +210,32 @@ const I18N = Object.freeze({
         reasonBootstrap: 'Initial dramatic assessment of the story',
 
         // Tab 1: Plot Arcs & Active Cue
-        briefHeader: "Actave's Cue · {mode}",
-        briefMode_breathe: 'Room to Breathe',
-        briefMode_seed: 'Subtle Setup',
-        briefMode_pressure: 'Rising Pressure',
+        briefHeader: 'Stage Cue · {mode}',
+        briefMode_breathe: 'Steady Pace',
+        briefMode_seed: 'Setup Detail',
+        briefMode_pressure: 'Rising Tension',
         briefMode_payoff: 'Payoff Unlocked',
-        briefMode_nudge: 'Measured Impulse',
-        cyclePacingHint: 'Click to cycle or pin Pacing Mode (Auto / Drift / Arc / Aftermath)',
-        forceBreatheBtn: 'hold cue',
-        forceBreatheHint: 'Clear the active plot cue and let the current scene breathe uninterrupted',
-        briefMaskedText: 'A backstage cue is in place. Only an innocent surface detail is passed to the prose — the payoff stays sealed until earned.',
-        briefDefaultBreathe: 'No external complications are forced this beat. Let the scene inhabit its own silence and weight; not every pause requires an explosion.',
-        labelOpportunityWindow: 'Opportunity Window',
+        briefMode_nudge: 'Light Nudge',
+        cyclePacingHint: 'Click to cycle or pin Pacing Mode (Auto / Steady Pace / Plot Momentum / Aftermath)',
+        forceBreatheBtn: 'clear cue',
+        forceBreatheHint: 'Clear the active plot cue and keep the current scene unforced',
+        briefMaskedText: 'A backstage cue is active. Only an understated surface detail is passed to the prose — the payoff remains sealed until earned.',
+        briefDefaultBreathe: 'Quiet beat with no forced plot turns. Play out the immediate conversation and situation naturally without injecting new hooks or external interruptions.',
+        labelOpportunityWindow: 'Scene Condition',
         labelSubtleCue: 'Active Setup Cue',
         labelPayoffTrigger: 'Payoff Condition',
         confirmedSetupsSummary: 'Confirmed setups across scenes ({count})',
         starsTitle: 'Confirmed setups across scenes: {done} of {req}',
 
-        sectionArcsTitle: "✦ Plot Arcs & Chekhov's Mechanisms",
+        sectionArcsTitle: '✦ Plot Arcs',
         btnNewArc: '+ new arc',
         btnHiddenAiArc: '+ hidden AI arc',
         btnHiddenAiArcHint: 'Let Actave engineer one spoiler-shielded plot arc behind the curtain',
-        emptyArcs: "No active plot arcs on the ledger. Draft one yourself, step over to the Playwright's Desk, or run Stage Direction — a story left entirely to chance tends to settle into lukewarm habits.",
+        emptyArcs: "No active plot arcs yet. Create one manually, generate pitches at the Playwright's Desk, or click Stage Direction.",
         resolvedArcsSummary: '✦ Concluded Arcs ({count}) ── .✦',
         unnamedArc: 'Untitled Arc',
-        maskedArcFallback: 'Sealed Mechanism {roman}',
-        maskedArcBody: 'Payoff withheld behind the Spoiler Shield while groundwork accumulates across scenes. Premature spectacle is for amateurs.',
+        maskedArcFallback: 'Hidden Arc {roman}',
+        maskedArcBody: 'Payoff details are hidden behind Spoiler Shield while setups accumulate across scenes.',
 
         actEdit: 'edit',
         actPause: 'pause',
@@ -241,29 +270,36 @@ const I18N = Object.freeze({
         sceneCardTitle: '✦ Current Scene State · {roman} ── .✦',
         btnNextScene: '+ next scene',
         btnNextSceneHint: 'Manually mark a transition to a new scene',
-        fieldDateTime: 'Date / Time',
-        phDateTime: 'Late autumn evening, steady rain…',
-        fieldLocation: 'Location',
-        phLocation: 'Upstairs study, behind closed shutters…',
+        fieldDateTime: 'Calendar Date & Time',
+        phDateTime: 'Nov 14, 1894, Wednesday · 21:40 (evening)…',
+        fieldLocation: 'Exact Location',
+        phLocation: 'Sable Manor, 2nd-floor study…',
+        lockFieldHint: 'Pin field so automatic/delta sync will not overwrite your manual value',
+        lockedBadge: 'pinned',
         fieldAtmosphere: 'Atmosphere',
         phAtmosphere: 'Low lamplight, guarded courtesy…',
         fieldGenreFocus: 'Dramatic Frame',
         fieldPresentCast: 'Present on Stage',
 
-        sectionOffStage: '✦ Off-Stage Motion (Max 2)',
+        sectionOffStage: '✦ Off-Stage Events (Max 2)',
         emptyOffStage: 'No off-stage movement recorded at the moment.',
         offStageMaskedTag: 'Off-Stage',
-        offStageMaskedBody: 'Factions and absent figures continue moving out of sight (sealed behind Spoiler Shield).',
+        offStageMaskedBody: 'Absent characters and factions act out of sight (hidden by Spoiler Shield).',
 
-        sectionEvidence: '✦ Established Evidence & Open Questions',
-        btnAddFact: '+ evidence',
+        sectionEvidence: '✦ Established Facts & Open Questions',
+        btnAddFact: '+ fact',
         btnAddQuestion: '+ question',
-        emptyEvidence: 'Material evidence and unanswered dramatic questions will accumulate here.',
-        labelFact: 'Evidence',
+        emptyEvidence: 'Material facts, clues, and open questions accumulate here.',
+        labelFact: 'Fact',
         labelQuestion: 'Open Question',
 
-        sectionLedgerTools: '✦ Ledger Utilities & Migration ── .✦',
-        btnImportLegacy: 'import legacy chat trackers',
+        sectionLedgerTools: '✦ Ledger Utilities & MemoryBook Export ── .✦',
+        btnMemoryBook: '📋 MemoryBook digest',
+        modalMemoryBookTitle: 'Clean Chronology Digest (MemoryBook Ready)',
+        btnCopyMemoryBook: 'Copy to Clipboard',
+        toastMemoryCopied: 'Chronology digest copied to clipboard.',
+        toastUndone: 'Reverted to previous ledger snapshot.',
+        btnImportLegacy: 'import legacy trackers',
         btnPreviewPrompt: 'inspect outgoing prompt',
         btnExportJson: 'export json',
         btnImportJson: 'import json',
@@ -410,8 +446,28 @@ const I18N = Object.freeze({
 
         toastNoLegacyFound: 'No legacy SCENE STATE / CHRONICLE comment blocks found in this chat.',
         toastLegacyImported: 'Legacy trackers migrated into the ledger.',
-        modalPreviewTitle: 'Outgoing Prompt Injection (<actave_fiction_advise>)',
-        previewEmpty: '(Currently empty — no scene or arc state recorded yet.)',
+        modalPreviewTitle: 'Outlet Token Budget & Prompt Inspector',
+        previewEmpty: '(0 tokens — ledger is currently empty, nothing is injected into chat.)',
+        tokSummaryTitle: 'Outgoing Outlet Footprint (<actave_fiction_advise>)',
+        tokSummaryExact: 'exact ST tokenizer',
+        tokSummaryEst: 'estimated BPE',
+        tokSummaryUnlimited: 'no cap',
+        tokTrimmedNote: '✦ Auto-trimmed older secondary items to stay within your {max} tok cap.',
+        tokBackstageReassurance: 'Sealed plot arcs, brainstorm pitches, swipe snapshots, and off-stage events stay in metadata (0 tokens in chat).',
+        tokSecScene: 'Scene & Timeline Anchor',
+        tokSecKnowledge: 'NPC Knowledge & Blind Spots',
+        tokSecWeb: 'Character Relations',
+        tokSecIntel: 'Facts & Open Questions',
+        tokSecBrief: 'Active Stage Cue',
+        tokControlsTitle: '✦ Token Economy Controls',
+        chkCompactMode: 'Compact / Lean Outlet Format (~40% fewer tokens)',
+        fieldOutletCap: 'Max Outlet Token Cap (0 = unlimited)',
+        fieldMaxKnows: 'Max recent "Knows" per NPC in outlet',
+        fieldPulseEvery: 'Background Auto-Sync Cadence',
+        pulseEvery1: 'Every AI reply (1)',
+        pulseEvery2: 'Every 2 AI replies (saves 50% worker calls)',
+        pulseEvery3: 'Every 3 AI replies (saves 67% worker calls)',
+        pulseEvery5: 'Every 5 AI replies (inline date stamp still 0-tok live)',
         modalImportJsonTitle: 'Import Story Ledger JSON',
         toastStateImported: 'Story ledger imported.',
         toastInvalidJson: 'Invalid JSON: {msg}',
@@ -489,11 +545,23 @@ const I18N = Object.freeze({
         // Header controls
         shieldOn: '✦ Защита от спойлеров',
         shieldOff: '✧ Соавтор',
-        shieldHint: 'Переключить защиту от спойлеров (скрыть несозревшие развязки за кулисами) или режим Соавтора (полный обзор всего механизма)',
+        shieldHint: 'Переключить защиту от спойлеров (скрыть нераскрытые развязки) или режим Соавтора (полный доступ ко всем полям)',
+        tokUnit: 'ток.',
+        headerTokPill: '⚡ {prefix}{count} ток.',
+        headerTokHint: 'Сколько токенов сейчас уходит в аутлет {{actave_advise}} / {{outlet}} с каждым ответом. Нажми для разбивки и настройки экономии.',
+        secTokOutlet: '⚡ {count} ток. в аутлет',
+        secTokOff: 'откл. в аутлете (0 ток.)',
+        secTokBackstage: '0 ток. в чат · за кулисами',
+        btnUndo: '↶',
+        btnUndoHint: 'Откатить последнее изменение хроники или шаг сверки',
         btnSyncScene: 'Сверить сцену',
-        btnSyncSceneHint: 'Поручить Актаве сверить последние реплики: обновить сцену, слепые зоны персонажей, отношения и проверить предпосылки',
+        btnSyncSceneHint: 'Инкрементальная (дельта) сверка последних реплик: дописывает изменения времени, места и знаний NPC, не стирая старые данные и не перегенерируя сюжетные арки',
+        btnSyncCastOnly: '↻ сверить только знания',
+        btnSyncCastOnlyHint: 'Обновить ТОЛЬКО знания, слепые зоны и отношения персонажей — без изменения даты, локации и сюжетных арок',
+        btnSyncSceneOnly: '↻ сверить время и сцену',
+        btnSyncSceneOnlyHint: 'Обновить ТОЛЬКО дату/время, локацию, участников сцены и факты — без изменения знаний NPC и сюжетных арок',
         btnDramaturgy: 'Драматургия',
-        btnDramaturgyHint: 'Поручить Актаве пересмотреть темп, закулисные сдвиги, сюжетные арки и ремарку для следующей сцены',
+        btnDramaturgyHint: 'Пересчитать темп повествования, события за кадром, фазы сюжетных арок и задачу на следующую сцену',
 
         // Tabs
         tabArcs: 'Сюжетные арки',
@@ -505,77 +573,83 @@ const I18N = Object.freeze({
         // Statuses & Phases
         statusReady: 'Готово',
         statusErrorPrefix: 'Сбой',
-        statusBusyPulse: '✦ Актаве сверяет протокол сцены…',
-        statusBusyDirector: '✦ Выверка драматургии: {reason}…',
-        statusBusyDirectorManual: '✦ Пересмотр драматургической конструкции…',
-        statusBusyDecompose: '✦ Разбор замысла по фазам механизма…',
-        statusBusyBlind: '✦ Закладка скрытой сюжетной арки за кулисами…',
-        statusBusyBrainstorm: '✦ Подготовка трёх драматургических замыслов…',
+        statusBusyPulse: '✦ Сверка изменений в сцене…',
+        statusBusyPulseCast: '✦ Обновление знаний и отношений NPC…',
+        statusBusyPulseScene: '✦ Обновление хронологии и локации…',
+        statusBusyDirector: '✦ Расчёт драматургии: {reason}…',
+        statusBusyDirectorManual: '✦ Обновление драматургии и арок…',
+        statusBusyDecompose: '✦ Разбор идеи по этапам арки…',
+        statusBusyBlind: '✦ Создание скрытой сюжетной арки…',
+        statusBusyBrainstorm: '✦ Подготовка трёх вариантов арок…',
         statusUpdateFailed: 'Ошибка обновления',
-        statusBusyToast: 'Актаве уже занята разбором. Подожди секунду.',
+        statusBusyToast: 'Уже выполняется фоновый запрос. Подожди пару секунд.',
         sceneWord: 'Сцена',
 
-        phase_dormant: 'В ожидании',
-        phase_seed: 'Предпосылка',
-        phase_pressure: 'Нагнетание',
-        phase_ready: 'Готова к развязке',
+        pacing_drift: 'Ровный темп',
+        pacing_arc: 'Развитие сюжета',
+        pacing_aftermath: 'Передышка',
+
+        phase_dormant: 'В запасе',
+        phase_seed: 'Закладка',
+        phase_pressure: 'Напряжение',
+        phase_ready: 'К развязке',
         phase_resolved: 'Завершена',
 
-        momentum_continuous: 'Сцена длится',
+        momentum_continuous: 'Сцена продолжается',
         momentum_scene_shift: 'Смена сцены',
-        momentum_timeskip: 'Скачок времени',
+        momentum_timeskip: 'Таймскип',
         momentum_climax: 'Кульминация',
-        momentum_stagnation: 'Пробуксовка',
+        momentum_stagnation: 'Застой',
 
-        reasonManualDirector: 'Ручной запрос режиссуры',
-        reasonSceneShift: 'Смена декораций (переход к Сцене #{num})',
+        reasonManualDirector: 'Ручной запуск драматургии',
+        reasonSceneShift: 'Переход к Сцене #{num}',
         reasonTimeskip: 'Ход времени в мире (Сцена #{num})',
-        reasonStagnation: 'Сцена начала буксовать — требуется точный импульс',
-        reasonBootstrap: 'Первичная постановка драматургии истории',
+        reasonStagnation: 'Сцена буксует — подбор сдвига',
+        reasonBootstrap: 'Первичная настройка темпа истории',
 
         // Tab 1: Plot Arcs & Active Cue
-        briefHeader: 'Ремарка Актаве · {mode}',
-        briefMode_breathe: 'Воздух и пауза',
-        briefMode_seed: 'Тонкая предпосылка',
-        briefMode_pressure: 'Сгущение нажима',
-        briefMode_payoff: 'Развязка открыта',
-        briefMode_nudge: 'Выверенный импульс',
-        cyclePacingHint: 'Нажми, чтобы переключить или закрепить темп (Авто / Drift / Arc / Aftermath)',
-        forceBreatheBtn: 'снять ремарку',
-        forceBreatheHint: 'Убрать активную подводку и дать текущей сцене спокойно дозвучать',
-        briefMaskedText: 'Закулисная ремарка подготовлена. В промпт передана лишь невинная внешняя деталь — сама развязка останется под замком, пока история её не заслужит.',
-        briefDefaultBreathe: 'Никаких искусственных вторжений на этом шаге. Дай сцене прожить собственную тишину и вес — не каждой паузе нужен взрыв.',
-        labelOpportunityWindow: 'Окно уместности',
-        labelSubtleCue: 'Текущая предпосылка',
+        briefHeader: 'Задача на сцену · {mode}',
+        briefMode_breathe: 'Спокойный темп',
+        briefMode_seed: 'Закладка детали',
+        briefMode_pressure: 'Нарастание напряжения',
+        briefMode_payoff: 'Развязка',
+        briefMode_nudge: 'Лёгкий сдвиг',
+        cyclePacingHint: 'Нажми, чтобы переключить или закрепить темп (Авто / Ровный темп / Развитие сюжета / Передышка)',
+        forceBreatheBtn: 'сбросить задачу',
+        forceBreatheHint: 'Убрать активную подводку и оставить спокойный ход сцены',
+        briefMaskedText: 'Подводка активна. В промпт передана только нейтральная фоновая деталь без спойлеров — сама развязка скрыта до готовности арки.',
+        briefDefaultBreathe: 'Спокойный эпизод без форсирования сюжета. Сцена идёт своим чередом: живой диалог и текущая ситуация без искусственных вторжений и новых крючков.',
+        labelOpportunityWindow: 'Условие в сцене',
+        labelSubtleCue: 'Текущая деталь-намёк',
         labelPayoffTrigger: 'Условие развязки',
-        confirmedSetupsSummary: 'Закреплённые предпосылки по сценам ({count})',
-        starsTitle: 'Закреплённые предпосылки по сценам: {done} из {req}',
+        confirmedSetupsSummary: 'Подтверждённые предпосылки по сценам ({count})',
+        starsTitle: 'Подтверждённые предпосылки по сценам: {done} из {req}',
 
-        sectionArcsTitle: '✦ Сюжетные арки и чеховские механизмы',
+        sectionArcsTitle: '✦ Сюжетные арки',
         btnNewArc: '+ новая арка',
-        btnHiddenAiArc: '+ тайная арка ИИ',
-        btnHiddenAiArcHint: 'Поручить Актаве заложить одну скрытую от тебя сюжетную арку за кулисами',
-        emptyArcs: 'В хронике пока ни одной активной арки. Задай замысел вручную, открой «Стол драматурга» или нажми «Драматургия» — предоставленная самой себе история слишком охотно впадает в пресную рутину.',
+        btnHiddenAiArc: '+ скрытая арка ИИ',
+        btnHiddenAiArcHint: 'Поручить ИИ создать одну скрытую сюжетную арку под защитой от спойлеров',
+        emptyArcs: 'Активных сюжетных арок пока нет. Создай арку вручную, сгенерируй варианты во вкладке «Стол драматурга» или нажми «Драматургия».',
         resolvedArcsSummary: '✦ Завершённые арки ({count}) ── .✦',
         unnamedArc: 'Арка без названия',
-        maskedArcFallback: 'Скрытый механизм {roman}',
-        maskedArcBody: 'Развязка убрана под защиту от спойлеров, пока по сценам копятся предпосылки. Преждевременный эффект — удел дилетантов.',
+        maskedArcFallback: 'Скрытая арка {roman}',
+        maskedArcBody: 'Детали развязки скрыты защитой от спойлеров, пока по сценам набираются предпосылки.',
 
         actEdit: 'править',
         actPause: 'пауза',
         actResume: 'возобновить',
         actMarkSetup: '+ предпосылка',
         actMarkSetupHint: 'Вручную засчитать сработавшую предпосылку в текущей сцене',
-        actUnlockPayoff: 'открыть развязку',
-        actUnlockPayoffHint: 'Немедленно перевести арку в готовность и передать развязку в промпт',
+        actUnlockPayoff: 'к развязке',
+        actUnlockPayoffHint: 'Сразу перевести арку в готовность и передать развязку в промпт',
         actResolve: 'завершить',
         actReopen: 'вернуть в работу',
         actDelete: 'удалить',
 
         // Tab 2: Cast & Knowledge
-        sectionFirewallTitle: '✦ Фаервол знаний (защита от всеведения NPC)',
+        sectionFirewallTitle: '✦ Знания и слепые зоны NPC',
         btnAddCharacter: '+ персонаж',
-        emptyKnowledge: 'Реестр знаний пока пуст. Нажми «Сверить сцену» в шапке или продолжи диалог — персонажи не должны угадывать то, чему не были свидетелями.',
+        emptyKnowledge: 'Список знаний пока пуст. Нажми «Сверить сцену» или «↻ сверить только знания», чтобы зафиксировать, кто из NPC что знает и чего не видел.',
         badgeInScene: 'в сцене',
         badgeOffScene: 'за кадром',
         labelKnows: 'Знает',
@@ -585,58 +659,65 @@ const I18N = Object.freeze({
         maskedCount: 'скрыто защитой от спойлеров ({count})',
         maskedSingle: 'скрыто защитой от спойлеров',
 
-        sectionWebTitle: '✦ Расстановка сил и отношений (Character Web)',
-        btnAddRelation: '+ отношение',
+        sectionWebTitle: '✦ Отношения персонажей',
+        btnAddRelation: '+ связь',
         recentShiftsPrefix: 'Недавние сдвиги:',
-        emptyWeb: 'Карта отношений заполнится после первой сверки сцены.',
+        emptyWeb: 'Связи и отношения заполнятся после первой сверки.',
 
         // Tab 3: Scene & Ledger
-        sceneCardTitle: '✦ Протокол текущей сцены · {roman} ── .✦',
-        btnNextScene: '+ новая сцена',
-        btnNextSceneHint: 'Вручную отметить переход к следующей сцене',
-        fieldDateTime: 'Дата / Время',
-        phDateTime: 'Поздний осенний вечер, монотонный дождь…',
-        fieldLocation: 'Локация',
-        phLocation: 'Кабинет на втором этаже, ставни закрыты…',
-        fieldAtmosphere: 'Атмосфера',
-        phAtmosphere: 'Тусклый свет лампы, настороженная вежливость…',
-        fieldGenreFocus: 'Драматический фокус',
-        fieldPresentCast: 'Действующие лица в кадре',
+        sceneCardTitle: '✦ Состояние сцены · {roman} ── .✦',
+        btnNextScene: '+ след. сцена',
+        btnNextSceneHint: 'Вручную переключить номер следующей сцены',
+        fieldDateTime: 'Календарная дата и время',
+        phDateTime: '14 ноября 1894, среда · 21:40 (вечер)…',
+        fieldLocation: 'Точная локация',
+        phLocation: 'Особняк Сейблов, кабинет на 2-м этаже…',
+        lockFieldHint: 'Закрепить поле, чтобы авто-сверка не перезаписывала введённое значение',
+        lockedBadge: 'закреплено',
+        fieldAtmosphere: 'Обстановка',
+        phAtmosphere: 'Приглушённый свет лампы, сдержанный разговор…',
+        fieldGenreFocus: 'Жанровый фокус',
+        fieldPresentCast: 'Участники в сцене',
 
-        sectionOffStage: '✦ Движение за кулисами (макс. 2)',
-        emptyOffStage: 'Закулисных перемещений пока не отмечено.',
-        offStageMaskedTag: 'За кулисами',
-        offStageMaskedBody: 'Фракции и отсутствующие фигуры продолжают действовать вне поля зрения (скрыто защитой от спойлеров).',
+        sectionOffStage: '✦ События за кадром (макс. 2)',
+        emptyOffStage: 'Активных действий за кадром сейчас нет.',
+        offStageMaskedTag: 'За кадром',
+        offStageMaskedBody: 'Отсутствующие персонажи действуют вне сцены (скрыто защитой от спойлеров).',
 
-        sectionEvidence: '✦ Установленные детали и открытые вопросы',
-        btnAddFact: '+ деталь',
+        sectionEvidence: '✦ Установленные факты и открытые вопросы',
+        btnAddFact: '+ факт',
         btnAddQuestion: '+ вопрос',
-        emptyEvidence: 'Значимые улики, факты и неразрешённые вопросы будут собираться здесь по ходу пьесы.',
-        labelFact: 'Деталь',
+        emptyEvidence: 'Значимые факты, улики и открытые вопросы истории собираются здесь.',
+        labelFact: 'Факт',
         labelQuestion: 'Вопрос',
 
-        sectionLedgerTools: '✦ Инструменты хроники и перенос ── .✦',
-        btnImportLegacy: 'импорт старых трекеров из чата',
+        sectionLedgerTools: '✦ Утилиты хроники и MemoryBook ── .✦',
+        btnMemoryBook: '📋 сводка для MemoryBook',
+        modalMemoryBookTitle: 'Хронологическая сводка сцены (для MemoryBook)',
+        btnCopyMemoryBook: 'Скопировать',
+        toastMemoryCopied: 'Хронологическая сводка скопирована в буфер обмена.',
+        toastUndone: 'Возвращено предыдущее состояние хроники.',
+        btnImportLegacy: 'импорт старых трекеров',
         btnPreviewPrompt: 'проверить промпт',
         btnExportJson: 'экспорт json',
         btnImportJson: 'импорт json',
         btnResetChat: 'очистить хронику чата',
 
         // Tab 4: Playwright's Desk
-        deskCardTitle: '✦ Стол драматурга · Конструирование арок ── .✦',
-        deskIntro: 'Изложи сырую идею — сколь угодно мрачную, странную или неудобную. Актаве не морщится от материала и не спускает курок раньше времени: она отделит финальную развязку (скрытую от текста до срока) от первой сдержанной предпосылки.',
-        phDeskIdea: 'Например: в шкатулке на каминной полке двойное дно, и Адриан давно подозревает, что письмо внутри предназначалось не ему (или оставь ориентир для 3 замыслов)…',
+        deskCardTitle: '✦ Стол драматурга · Конструктор арок ── .✦',
+        deskIntro: 'Опиши идею сюжетной линии в свободной форме. Воркер разложит её на скрытую финальную развязку (она не попадёт в промпт раньше времени) и первую нейтральную деталь-предпосылку для ближайшей сцены.',
+        phDeskIdea: 'Например: в шкатулке на каминной полке двойное дно, и Адриан подозревает, что письмо внутри предназначалось не ему (или укажи пожелания для генерации 3 вариантов)…',
         fieldSetupScenes: 'Сцен подготовки до развязки',
         btnDraftArc: '✦ Собрать арку',
-        btnSurpriseArc: '✦ Додумать вслепую',
-        btnSurpriseArcHint: 'Актаве сама достроит скрытый поворот по твоему намёку и спрячет его под защиту от спойлеров',
-        btnThreePitches: '3 замысла на выбор',
-        btnBlindTwist: 'Заложить тайный поворот',
-        proposalsTitle: '✦ Предложенные замыслы на столе',
-        btnClearProposals: 'убрать',
+        btnSurpriseArc: '✦ Собрать со скрытым финалом',
+        btnSurpriseArcHint: 'Достроить неожиданный поворот по твоей идее и сразу скрыть его под защитой от спойлеров',
+        btnThreePitches: '3 варианта арок',
+        btnBlindTwist: 'Тайный поворот по чату',
+        proposalsTitle: '✦ Предложенные варианты арок',
+        btnClearProposals: 'очистить',
         scenesCountSuffix: '{count} сцен',
-        labelFirstSetup: 'Первая предпосылка',
-        btnAcceptProposal: '✦ внести в хронику',
+        labelFirstSetup: 'Первая деталь',
+        btnAcceptProposal: '✦ добавить в арки',
 
         // Tab 5: API & Settings
         prefsCardTitle: '✦ Автоматика, язык и подача в промпт ── .✦',
@@ -763,8 +844,28 @@ const I18N = Object.freeze({
 
         toastNoLegacyFound: 'В текущем чате не найдено старых комментариев SCENE STATE / CHRONICLE.',
         toastLegacyImported: 'Старые трекеры перенесены в хронику.',
-        modalPreviewTitle: 'Исходящий блок промпта (<actave_fiction_advise>)',
-        previewEmpty: '(Пока пусто — протокол сцены и арки ещё не заполнены.)',
+        modalPreviewTitle: 'Бюджет токенов и инспектор аутлета',
+        previewEmpty: '(0 токенов — хроника пока пуста, в промпт чата ничего не передаётся.)',
+        tokSummaryTitle: 'Уходит в аутлет с ответом (<actave_fiction_advise>)',
+        tokSummaryExact: 'точный токенизатор ST',
+        tokSummaryEst: 'оценка BPE',
+        tokSummaryUnlimited: 'без лимита',
+        tokTrimmedNote: '✦ Второстепенные старые записи автоматически поджаты под лимит {max} ток.',
+        tokBackstageReassurance: 'Сюжетные арки, черновики со Стола, история свайпов и события за кадром хранятся только в метаданных (0 токенов в чате).',
+        tokSecScene: 'Сцена и хронология',
+        tokSecKnowledge: 'Знания и слепые зоны NPC',
+        tokSecWeb: 'Отношения персонажей',
+        tokSecIntel: 'Факты и открытые вопросы',
+        tokSecBrief: 'Задача темпа на сцену',
+        tokControlsTitle: '✦ Настройки экономии токенов',
+        chkCompactMode: 'Компактный формат аутлета (Lean Mode — экономит ~40% токенов)',
+        fieldOutletCap: 'Лимит токенов аутлета (0 = без потолка)',
+        fieldMaxKnows: 'Макс. свежих пунктов «Знает» на NPC в аутлете',
+        fieldPulseEvery: 'Частота фоновой авто-сверки',
+        pulseEvery1: 'После каждого ответа (1)',
+        pulseEvery2: 'Каждые 2 ответа (−50% фоновых запросов)',
+        pulseEvery3: 'Каждые 3 ответа (−67% фоновых запросов)',
+        pulseEvery5: 'Каждые 5 ответов (штамп даты ловится за 0 ток. всегда)',
         modalImportJsonTitle: 'Импорт JSON хроники истории',
         toastStateImported: 'Хроника истории импортирована.',
         toastInvalidJson: 'Некорректный JSON: {msg}',
@@ -837,8 +938,32 @@ const HELP_TIPS = Object.freeze({
             body: 'Controls what YOU see in this window:\n• Spoiler Shield ON: AI-created plot twists, NPC false beliefs, secret motives, and off-stage moves are masked in the UI so you can play unspoiled.\n• Co-Author Mode: Reveals every hidden field for full editing.\nNote: Regardless of this toggle, the main chat AI NEVER sees unripened Secret Payoffs until an arc reaches Ready.',
         },
         sync: {
-            title: 'Scene Sync (Worker #1)',
-            body: 'Sends the latest chat messages to the Scene Sync worker:\n1. Detects whether the scene is Continuous or shifted (Scene Shift / Timeskip / Climax).\n2. Updates in-world date/time, location, and characters on stage.\n3. Updates NPC Knows / Blind To / False Beliefs.\n4. Checks if the requested setup detail actually appeared in the last reply (✦).',
+            title: 'Incremental Scene Sync & Swipes',
+            body: 'Applies incremental DELTA updates from the latest exchange:\n• Preserves existing NPC knowledge & blind spots (adds newly learned facts and removes revealed secrets instead of overwriting arrays).\n• Leaves plot arcs & off-stage motion untouched.\n• Regeneration / Swipe safety: Every message+swipe stores its own snapshot (mesId:swipeId). Swiping or regenerating automatically rolls back to the state BEFORE that reply before syncing the new swipe.',
+        },
+        sync_cast: {
+            title: 'Targeted Cast & Knowledge Sync',
+            body: 'Updates ONLY NPC knowledge, blind spots, and relationship shifts from the latest exchange — leaves calendar date/time, location, evidence, and plot arcs completely untouched.',
+        },
+        sync_scene: {
+            title: 'Targeted Time & Scene Sync',
+            body: 'Updates ONLY concrete calendar date/time, location, present characters, and established facts — leaves NPC knowledge, relationships, and plot arcs completely untouched.',
+        },
+        undo: {
+            title: 'Undo Last Change (↶)',
+            body: 'Instantly restores the previous ledger state (up to 12 steps per chat) if an AI sync or manual edit changed something you want back.',
+        },
+        token_budget: {
+            title: 'Outlet Token Footprint & Economy',
+            body: 'Shows the exact number of tokens injected into your main chat prompt via {{actave_advise}} / {{outlet}}:\n• Plot arcs, swipe snapshots, and off-stage events NEVER enter chat context (0 tokens).\n• Compact Mode trims boilerplate headers by ~40%.\n• Max Outlet Token Cap guarantees the extension block can never bloat to thousands of tokens even in 500-message chats.\n• Lowering Auto-Sync Cadence (every 2–3 replies) cuts background worker API tokens by 50–67% while inline [Date · Time · Location] stamps still update every turn at 0 token cost.',
+        },
+        lock_field: {
+            title: 'Pin Field (🔒)',
+            body: 'Locks Calendar Date/Time or Location so automatic or manual Scene Sync will keep your pinned text unchanged until you unpin it.',
+        },
+        memorybook: {
+            title: 'Chronology & MemoryBooks Integration',
+            body: 'MemoryBooks summarizes chat message ranges directly from chat text. Companion preset v1.8 places a clean 1-line [Date · Time · Location] stamp at the top of replies so MemoryBooks records exact chronology automatically — and this button exports a clean spoiler-free summary anytime.',
         },
         dramaturgy: {
             title: 'Dramaturgy / Stage Director (Worker #2)',
@@ -951,24 +1076,48 @@ const HELP_TIPS = Object.freeze({
             body: 'Управляет тем, что видите ВЫ в интерфейсе:\n• Защита ВКЛ: скрытые ИИ-арки, заблуждения, тайные мотивы NPC и закадровые ходы спрятаны за заглушкой, чтобы играть без спойлеров.\n• Режим Соавтора: открывает все поля для чтения и ручной правки.\nВажно: основная нейросеть чата НЕ видит секретный финал (Secret Payoff) в любом режиме, пока арка не перейдёт в фазу «Готово к развязке».',
         },
         sync: {
-            title: 'Сверить сцену (Воркер №1 — Scene Sync)',
-            body: 'Отправляет последние сообщения чата фоновому воркеру сверки:\n1. Определяет, длится ли та же сцена или произошёл переход / таймскип / кульминация.\n2. Обновляет время, локацию, атмосферу и список присутствующих.\n3. Обновляет знания, слепые зоны и заблуждения NPC.\n4. Проверяет, прозвучала ли в последнем ответе запланированная предпосылка (✦).',
+            title: 'Инкрементальная сверка и защита при свайпах',
+            body: 'Работает в режиме ДЕЛЬТА-обновления (не переписывает всё с нуля):\n• Дописывает только новые факты в знания NPC и убирает раскрытые тайны, сохраняя старый список.\n• НЕ трогает сюжетные арки и события за кадром (для них есть отдельная кнопка «Драматургия»).\n• Как работают перегенерации (свайпы): для каждого ответа хранится слепок по ключу [сообщение:свайп]. При свайпе или удалении поста состояние само откатывается к моменту ДО этого ответа и сверяет уже новый вариант текста.',
+        },
+        sync_cast: {
+            title: 'Точечная сверка знаний и отношений',
+            body: 'Обновляет ТОЛЬКО знания NPC, слепые зоны и сдвиги отношений по последним репликам — вообще не трогает дату/время, локацию, факты и сюжетные арки.',
+        },
+        sync_scene: {
+            title: 'Точечная сверка времени и сцены',
+            body: 'Обновляет ТОЛЬКО календарную дату/время, локацию, участников в кадре и факты — вообще не трогает знания персонажей, отношения и сюжетные арки.',
+        },
+        undo: {
+            title: 'Откатить шаг назад (↶)',
+            body: 'Мгновенно возвращает предыдущее состояние хроники (хранится до 12 шагов в рамках чата), если результат сверки или правки не понравился.',
+        },
+        token_budget: {
+            title: 'Расход токенов аутлета и экономия',
+            body: 'Показывает реальный объём блока <actave_fiction_advise>, который подгружается в чат с каждым ответом:\n• Сюжетные арки, история свайпов и события за кадром хранятся только за кулисами (0 токенов в чате).\n• Компактный режим (Lean Mode) убирает словесную воду и дубли правил (−40% токенов).\n• Лимит токенов аутлета страхует от раздувания промпта в длинных чатах (обычно уходит всего 140–380 ток.).\n• Интервал авто-сверки (раз в 2–3 ответа) режет расход фонового воркера на 50–67%, а штамп [Дата · Время · Локация] всё равно считывается на каждом ходу за 0 токенов.',
+        },
+        lock_field: {
+            title: 'Закрепление поля (🔒)',
+            body: 'Защищает дату/время или локацию от перезаписи при авто-сверке, пока замок включён.',
+        },
+        memorybook: {
+            title: 'Связка с расширением MemoryBooks',
+            body: 'MemoryBooks создаёт воспоминания, читая видимый текст выбранных сообщений чата. В обновлённом пресете v1.8 модель ставит компактную строку [Дата · Время · Локация] в начале ответа — благодаря этому и MemoryBooks, и наше расширение фиксируют точную календарную хронологию без мусора из крючков и сеток отношений.',
         },
         dramaturgy: {
             title: 'Драматургия / Режиссёр (Воркер №2)',
-            body: 'Запускает воркера Stage Director по всей хронике:\n1. Выбирает уместный темп (Плавное течение, Активная арка или Послевкусие).\n2. Обновляет действия отсутствующих в кадре NPC/фракций (до 2 линий).\n3. Формирует ОДНУ ремарку без спойлеров в блоке «Ремарка на сцену» для следующего ответа в чате.',
+            body: 'Запускает воркера Stage Director по всей хронике:\n1. Выбирает уместный темп (Ровный темп, Развитие сюжета или Передышка).\n2. Обновляет действия отсутствующих в кадре персонажей (до 2 линий).\n3. Формирует ОДНУ задачу на сцену без спойлеров для следующего ответа в чате.',
         },
         open_api: {
             title: 'Настройки API и промптов генерации',
             body: 'Открывает карточку Actave\'s Fiction Advise в списке расширений SillyTavern — там настраиваются API-подключения для каждого воркера и редактируются системные промпты генерации.',
         },
         stage_direction: {
-            title: 'Ремарка на сцену (Active Stage Direction)',
-            body: 'Именно эта инструкция передаётся писательской модели перед ответом:\n• Пауза / Дыхание сцены: спокойно отыгрывать момент без вброса сюжетных крючков.\n• Предпосылка: ввернуть одну фоновую деталь ТОЛЬКО ЕСЛИ в сцене возникло указанное «Окно возможностей».\n• Нажим: показать косвенные последствия или трение без раскрытия тайны.\n• Развязка: все предпосылки собраны, разрешено разыграть финал арки.',
+            title: 'Задача на сцену',
+            body: 'Именно эта инструкция передаётся писательской модели перед ответом:\n• Спокойный темп: отыгрывать текущую ситуацию без вброса сюжетных крючков.\n• Закладка детали: упомянуть одну фоновую деталь ТОЛЬКО ЕСЛИ в сцене возникло указанное «Условие в сцене».\n• Нарастание напряжения: показать косвенные последствия без раскрытия тайны.\n• Развязка: все предпосылки собраны, разрешено разыграть финал арки.',
         },
         pacing_cycle: {
             title: 'Ручная фиксация темпа',
-            body: 'Клик переключает режим темпа по кругу (Авто → Плавное течение → Активная арка → Послевкусие). В режимах «Плавное течение» и «Послевкусие» любые резкие сюжетные повороты принудительно блокируются.',
+            body: 'Клик переключает режим темпа по кругу (Авто → Ровный темп → Развитие сюжета → Передышка). В режимах «Ровный темп» и «Передышка» резкие сюжетные вбросы блокируются.',
         },
         plot_arcs: {
             title: 'Сюжетные арки и блокировка сцены (Scene Lock)',
@@ -1095,6 +1244,10 @@ function getMomentumLabel(momentum) {
     return tr(`momentum_${momentum}`) || momentum;
 }
 
+function getPacingLabel(pacing) {
+    return tr(`pacing_${pacing}`) || PACING_LABELS[pacing] || pacing;
+}
+
 /* ================= State & Swipe-Safe Timeline Snapshots ================= */
 
 function createEmptyStoryState() {
@@ -1105,8 +1258,11 @@ function createEmptyStoryState() {
         lastProcessedSwipeId: 0,
         scene: {
             sceneNumber: 1,
+            lastSceneShiftMesId: -1,
             dateTime: '',
             location: '',
+            lockDateTime: false,
+            lockLocation: false,
             atmosphere: '',
             momentum: 'continuous', // 'continuous' | 'scene_shift' | 'timeskip' | 'climax' | 'stagnation'
             pacingMode: 'drift', // 'drift' | 'arc' | 'aftermath'
@@ -1191,6 +1347,15 @@ function getSettings() {
             }
         }
     }
+    if (!s.outletSections || typeof s.outletSections !== 'object') {
+        s.outletSections = deepClone(DEFAULT_SETTINGS.outletSections);
+    } else {
+        for (const k of ['scene', 'knowledge', 'web', 'intel', 'brief']) {
+            if (typeof s.outletSections[k] !== 'boolean') {
+                s.outletSections[k] = true;
+            }
+        }
+    }
     if (!s.outletName || !String(s.outletName).trim()) {
         s.outletName = DEFAULT_OUTLET_NAME;
     }
@@ -1251,6 +1416,9 @@ function ensureChatContainer() {
     }
     if (!Array.isArray(store.snapshots)) {
         store.snapshots = [];
+    }
+    if (!Array.isArray(store.undoStack)) {
+        store.undoStack = [];
     }
 
     const empty = createEmptyStoryState();
@@ -1389,6 +1557,112 @@ function cleanMessageText(rawText) {
         .replace(/<details>\s*<summary>\s*(?:Scene State|Character Web|Chronicle|Knowledge State)\s*<\/summary>[\s\S]*?<\/details>/gi, '')
         .replace(/\n*OOC:\s*[^\n]+$/gim, '')
         .trim();
+}
+
+const MAX_UNDO_STEPS = 12;
+
+function pushUndoSnapshot(stateToBackup = null) {
+    const store = ensureChatContainer();
+    if (!store) return;
+    const snap = deepClone(stateToBackup || store.current);
+    store.undoStack.push(snap);
+    if (store.undoStack.length > MAX_UNDO_STEPS) {
+        store.undoStack = store.undoStack.slice(-MAX_UNDO_STEPS);
+    }
+}
+
+function canUndoState() {
+    const store = ensureChatContainer();
+    return Boolean(store && Array.isArray(store.undoStack) && store.undoStack.length > 0);
+}
+
+async function undoStoryState() {
+    const store = ensureChatContainer();
+    if (!store || !Array.isArray(store.undoStack) || store.undoStack.length === 0) {
+        return null;
+    }
+    const prev = store.undoStack.pop();
+    const context = SillyTavern.getContext();
+    const chat = context.chat || [];
+    const lastIdx = chat.length - 1;
+    const swipeId = chat[lastIdx]?.swipe_id ?? 0;
+    await saveStoryState(prev, {
+        recordSnapshot: lastIdx >= 0,
+        mesId: lastIdx >= 0 ? lastIdx : prev.lastProcessedMesId,
+        swipeId,
+    });
+    return prev;
+}
+
+/**
+ * Extracts concrete Date/Time and Location directly from an inline scene header stamp in AI replies, e.g.:
+ *   ﹝ 14 ноября 1894, среда · 21:40 · Особняк Вейлов, кабинет ﹞
+ *   〔 Nov 14, Wednesday · 21:40 · Upstairs Study 〕
+ *   ⟦ 14 ноября, среда | 21:40 | Кабинет ⟧
+ */
+function extractInlineTimelineStamp(rawText) {
+    if (!rawText || typeof rawText !== 'string') return null;
+    const stripped = rawText.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+
+    const bracketMatch = stripped.match(/(?:^|\n)\s*[﹝〔⟦]\s*([^﹞〕⟧\n]{6,180}?)\s*[﹞〕⟧]/);
+    if (bracketMatch) {
+        const inner = bracketMatch[1].trim();
+        const parts = inner.split(/\s*(?:·|\||—)\s*/).map((p) => p.trim()).filter(Boolean);
+        if (parts.length >= 3) {
+            const location = parts[parts.length - 1];
+            const dateTime = parts.slice(0, -1).join(' · ');
+            return { dateTime, location };
+        }
+        if (parts.length === 2) {
+            return { dateTime: parts[0], location: parts[1] };
+        }
+    }
+
+    const explicitMatch = stripped.match(/\[\s*(?:Timeline|Хронология|Дата\/время)\s*:\s*([^|\]]+?)\s*\|\s*(?:Location|Локация|Место)\s*:\s*([^\]]+?)\s*\]/i);
+    if (explicitMatch) {
+        return {
+            dateTime: explicitMatch[1].trim(),
+            location: explicitMatch[2].trim(),
+        };
+    }
+
+    return null;
+}
+
+function formatMemoryBookDigest(state) {
+    const sc = state?.scene || {};
+    const intel = state?.chronicle?.keyIntel || [];
+    const isRu = getUiLang() === 'ru';
+    const lines = [];
+
+    if (isRu) {
+        lines.push(`[Сцена ${toRoman(sc.sceneNumber || 1)}]`);
+        lines.push(`Дата и время: ${sc.dateTime || 'не указано'}`);
+        lines.push(`Локация: ${sc.location || 'не указана'}`);
+        if (sc.presentCharacters?.length) {
+            lines.push(`Участники: ${sc.presentCharacters.map((c) => `${c.name}${c.status ? ` (${c.status})` : ''}`).join(', ')}`);
+        }
+        if (intel.length > 0) {
+            lines.push('Ключевые установленные факты:');
+            for (const it of intel) {
+                lines.push(`- ${it.item}${it.meaning ? ` (${it.meaning})` : ''}`);
+            }
+        }
+    } else {
+        lines.push(`[Scene ${toRoman(sc.sceneNumber || 1)}]`);
+        lines.push(`Date & Time: ${sc.dateTime || 'unspecified'}`);
+        lines.push(`Location: ${sc.location || 'unspecified'}`);
+        if (sc.presentCharacters?.length) {
+            lines.push(`Present: ${sc.presentCharacters.map((c) => `${c.name}${c.status ? ` (${c.status})` : ''}`).join(', ')}`);
+        }
+        if (intel.length > 0) {
+            lines.push('Established Facts:');
+            for (const it of intel) {
+                lines.push(`- ${it.item}${it.meaning ? ` (${it.meaning})` : ''}`);
+            }
+        }
+    }
+    return lines.join('\n');
 }
 
 function importLegacyTrackersFromChat(chatArray) {
@@ -2106,26 +2380,115 @@ function getRelevantCharacterNames(state, recentText = '', userName = '', charNa
     return names;
 }
 
+/* ================= Token Estimation & Native ST Tokenizer Bridge ================= */
+
+const exactTokenCache = new Map();
+let pendingExactTimer = null;
+
 /**
- * Builds the spoiler-blind continuity, epistemic firewall, and pacing brief injected into the prose prompt.
+ * Fast, zero-latency multilingual BPE token estimator (Cyrillic + Latin + CJK + punctuation)
+ * with automatic delegation to SillyTavern's synchronous getTokenCount when available.
+ */
+function estimateTokensSync(text) {
+    if (!text) return 0;
+    const str = String(text);
+    if (!str.trim()) return 0;
+
+    try {
+        const ctx = typeof SillyTavern !== 'undefined' ? SillyTavern.getContext?.() : null;
+        if (typeof ctx?.getTokenCount === 'function') {
+            const syncVal = ctx.getTokenCount(str);
+            if (typeof syncVal === 'number' && Number.isFinite(syncVal) && syncVal >= 0) {
+                return Math.ceil(syncVal);
+            }
+        }
+    } catch {
+        // Fallback to multilingual BPE heuristic
+    }
+
+    let cyr = 0;
+    let lat = 0;
+    let cjk = 0;
+    let digits = 0;
+    let punct = 0;
+
+    for (let i = 0; i < str.length; i++) {
+        const code = str.charCodeAt(i);
+        if (code >= 0x0400 && code <= 0x052F) cyr++;
+        else if ((code >= 65 && code <= 90) || (code >= 97 && code <= 122) || (code >= 0x00C0 && code <= 0x024F)) lat++;
+        else if (code >= 0x4E00 && code <= 0x9FFF) cjk++;
+        else if (code >= 48 && code <= 57) digits++;
+        else if (code !== 32) punct++;
+    }
+
+    // Modern BPE averages: ~2.75 Cyrillic chars/tok, ~3.95 Latin chars/tok, ~2.6 digits/tok, ~2.2 punct+newlines/tok
+    const raw = (cyr / 2.75) + (lat / 3.95) + (cjk * 0.9) + (digits / 2.6) + (punct / 2.2);
+    return Math.max(1, Math.round(raw));
+}
+
+function getTokenInfo(text) {
+    if (!text || !String(text).trim()) {
+        return { count: 0, exact: true };
+    }
+    const str = String(text);
+    if (exactTokenCache.has(str)) {
+        return { count: exactTokenCache.get(str), exact: true };
+    }
+    return { count: estimateTokensSync(str), exact: false };
+}
+
+function scheduleExactTokenRefresh(text, onResolved = null) {
+    if (!text || !String(text).trim()) return;
+    const str = String(text);
+    if (exactTokenCache.has(str)) return;
+
+    const ctx = typeof SillyTavern !== 'undefined' ? SillyTavern.getContext?.() : null;
+    if (typeof ctx?.getTokenCountAsync !== 'function') return;
+
+    if (pendingExactTimer) clearTimeout(pendingExactTimer);
+    pendingExactTimer = setTimeout(async () => {
+        try {
+            const count = await ctx.getTokenCountAsync(str);
+            if (typeof count === 'number' && Number.isFinite(count) && count >= 0) {
+                if (exactTokenCache.size > 120) {
+                    const firstKey = exactTokenCache.keys().next().value;
+                    exactTokenCache.delete(firstKey);
+                }
+                exactTokenCache.set(str, Math.ceil(count));
+                if (typeof onResolved === 'function') onResolved(Math.ceil(count));
+            }
+        } catch {
+            // Non-fatal
+        }
+    }, 180);
+}
+
+/**
+ * Builds the spoiler-blind continuity, epistemic firewall, and pacing brief injected into the prose prompt
+ * along with per-section token breakdown and automatic token-budget enforcement.
  * NEVER exposes `secretPayoff` of dormant/seed/pressure plot arcs!
  */
-function buildWriterInjection(state, { recentText = '', userName = '{{user}}', charName = '{{char}}' } = {}) {
-    if (!state) return '';
+function buildWriterInjectionDetailed(state, { recentText = '', userName = '{{user}}', charName = '{{char}}', settingsOverride = null } = {}) {
+    const emptyResult = {
+        text: '',
+        totalTokens: 0,
+        exact: true,
+        trimmed: false,
+        sections: {
+            scene: { text: '', tokens: 0, enabled: true },
+            knowledge: { text: '', tokens: 0, enabled: true },
+            web: { text: '', tokens: 0, enabled: true },
+            intel: { text: '', tokens: 0, enabled: true },
+            brief: { text: '', tokens: 0, enabled: true },
+        },
+    };
+    if (!state) return emptyResult;
 
-    const hasScene = Boolean(
-        state.scene?.location ||
-        state.scene?.dateTime ||
-        (state.scene?.presentCharacters && state.scene.presentCharacters.length > 0),
-    );
-    const hasKnowledge = Array.isArray(state.knowledgeState?.characters) && state.knowledgeState.characters.length > 0;
-    const hasWeb = Array.isArray(state.characterWeb?.edges) && state.characterWeb.edges.length > 0;
-    const hasIntel = (state.chronicle?.keyIntel?.length || 0) > 0 || (state.chronicle?.unresolved?.length || 0) > 0;
-    const hasBrief = Boolean(state.activeBrief?.writerInstruction || state.activeBrief?.mode);
-
-    if (!hasScene && !hasKnowledge && !hasWeb && !hasIntel && !hasBrief) {
-        return '';
-    }
+    const settings = settingsOverride || getSettings();
+    const compact = settings.compactInjection !== false;
+    const secFlags = settings.outletSections || { scene: true, knowledge: true, web: true, intel: true, brief: true };
+    const maxCap = Math.max(0, Number(settings.maxOutletTokens) || 0);
+    const baseMaxKnows = Math.max(1, Math.min(24, Number(settings.maxKnowsPerChar) || 6));
 
     const relevantNames = getRelevantCharacterNames(state, recentText, userName, charName);
     const isRelevant = (name) => {
@@ -2138,172 +2501,275 @@ function buildWriterInjection(state, { recentText = '', userName = '{{user}}', c
         return false;
     };
 
-    const sections = [];
-    sections.push('<actave_fiction_advise>');
+    const renderWithLimits = ({ maxChars = 3, maxKnows = baseMaxKnows, maxBlind = 8, maxEdges = 5, maxFacts = 4, maxQuestions = 3 }) => {
+        const built = {
+            scene: '',
+            knowledge: '',
+            web: '',
+            intel: '',
+            brief: '',
+        };
 
-    // 1. Scene State
-    if (hasScene) {
-        const sceneLines = ['[SCENE STATE]'];
-        if (state.scene.dateTime) sceneLines.push(`Date/Time: ${state.scene.dateTime}`);
-        if (state.scene.location) sceneLines.push(`Location: ${state.scene.location}`);
-        if (state.scene.atmosphere) sceneLines.push(`Atmosphere: ${state.scene.atmosphere}`);
-        if (state.scene.presentCharacters?.length) {
-            sceneLines.push('On Stage:');
-            for (const c of state.scene.presentCharacters) {
-                const details = [c.status, c.condition, c.notes].filter(Boolean).join(' | ');
-                sceneLines.push(`- ${c.name}${details ? `: ${details}` : ''}`);
+        // 1. Scene & Timeline
+        const hasScene = Boolean(
+            state.scene?.location ||
+            state.scene?.dateTime ||
+            state.scene?.atmosphere ||
+            (state.scene?.presentCharacters && state.scene.presentCharacters.length > 0),
+        );
+        if (secFlags.scene !== false && hasScene) {
+            if (compact) {
+                const headerParts = [state.scene.dateTime, state.scene.location, state.scene.atmosphere].filter(Boolean);
+                const sLines = ['[SCENE & TIMELINE]'];
+                if (headerParts.length) sLines.push(headerParts.join(' | '));
+                if (state.scene.presentCharacters?.length) {
+                    const castCompact = state.scene.presentCharacters.slice(0, 5).map((c) => {
+                        const det = [c.status, c.condition].filter(Boolean).join(', ');
+                        return `${c.name}${det ? ` (${det})` : ''}`;
+                    }).join('; ');
+                    sLines.push(`On Stage: ${castCompact}`);
+                }
+                built.scene = replaceBasicEntityMacros(sLines.join('\n'), userName, charName);
+            } else {
+                const sceneLines = ['[SCENE STATE & TIMELINE ANCHOR]'];
+                if (state.scene.dateTime || state.scene.location) {
+                    sceneLines.push(
+                        `Timeline Anchor: ${state.scene.dateTime || 'Establish concrete date & time'} | ${state.scene.location || 'Current location'}`,
+                        'Chronology Rule: Maintain concrete calendar date, day of week, and plausible elapsed clock time (advance minutes in conversation, hours/dates across travel or sleep; never reset to vague time-of-day phrases).',
+                    );
+                }
+                if (state.scene.atmosphere) sceneLines.push(`Atmosphere: ${state.scene.atmosphere}`);
+                if (state.scene.presentCharacters?.length) {
+                    sceneLines.push('On Stage:');
+                    for (const c of state.scene.presentCharacters) {
+                        const details = [c.status, c.condition, c.notes].filter(Boolean).join(' | ');
+                        sceneLines.push(`- ${c.name}${details ? `: ${details}` : ''}`);
+                    }
+                }
+                built.scene = replaceBasicEntityMacros(sceneLines.join('\n'), userName, charName);
             }
         }
-        sections.push(sceneLines.join('\n'));
-    }
 
-    // 2. Epistemic Firewall (Knowledge State)
-    if (hasKnowledge) {
-        const filteredChars = state.knowledgeState.characters.filter((c) => isRelevant(c.name));
-        const listToUse = filteredChars.length > 0 ? filteredChars : state.knowledgeState.characters.slice(0, 4);
-        if (listToUse.length > 0) {
-            const kLines = [
-                '[EPISTEMIC FIREWALL — KNOWLEDGE STATE]',
-                'Rule: Characters ONLY act on what they Know. They CANNOT intuit or guess "BLIND TO" items. Let them act honestly on their misbeliefs.',
-            ];
-            for (const c of listToUse) {
-                const parts = [];
-                if (c.knows?.length) parts.push(`Knows: ${c.knows.join('; ')}`);
-                if (c.doesNotKnow?.length) parts.push(`BLIND TO (cannot know/intuit): ${c.doesNotKnow.join('; ')}`);
-                if (c.believesIncorrectly?.length) parts.push(`Misbelief: ${c.believesIncorrectly.join('; ')}`);
-                if (parts.length > 0) {
-                    kLines.push(`- ${c.name} -> ${parts.join(' | ')}`);
+        // 2. Epistemic Firewall (Knowledge State)
+        const hasKnowledge = Array.isArray(state.knowledgeState?.characters) && state.knowledgeState.characters.length > 0;
+        if (secFlags.knowledge !== false && hasKnowledge && maxChars > 0) {
+            const filteredChars = state.knowledgeState.characters.filter((c) => isRelevant(c.name));
+            const listToUse = (filteredChars.length > 0 ? filteredChars : state.knowledgeState.characters).slice(0, maxChars);
+            if (listToUse.length > 0) {
+                const kLines = compact
+                    ? ['[KNOWLEDGE FIREWALL — act only on Knows/Misbelief; NEVER leak Blind]']
+                    : [
+                        '[EPISTEMIC FIREWALL — KNOWLEDGE STATE]',
+                        'Rule: Characters ONLY act on what they Know. They CANNOT intuit or guess "BLIND TO" items. Let them act honestly on their misbeliefs.',
+                    ];
+                let addedAny = false;
+                for (const c of listToUse) {
+                    const parts = [];
+                    if (c.knows?.length && maxKnows > 0) parts.push(`Knows: ${c.knows.slice(-maxKnows).join('; ')}`);
+                    if (c.doesNotKnow?.length && maxBlind > 0) parts.push(`${compact ? 'Blind' : 'BLIND TO (cannot know/intuit)'}: ${c.doesNotKnow.slice(-maxBlind).join('; ')}`);
+                    if (c.believesIncorrectly?.length) parts.push(`Misbelief: ${c.believesIncorrectly.slice(-4).join('; ')}`);
+                    if (parts.length > 0) {
+                        kLines.push(`- ${c.name}: ${parts.join(' | ')}`);
+                        addedAny = true;
+                    }
+                }
+                if (addedAny) {
+                    built.knowledge = replaceBasicEntityMacros(kLines.join('\n'), userName, charName);
                 }
             }
-            sections.push(kLines.join('\n'));
         }
-    }
 
-    // 3. Character Web
-    if (hasWeb) {
-        const filteredEdges = state.characterWeb.edges.filter((e) => isRelevant(e.from) || isRelevant(e.to));
-        const edgesToUse = filteredEdges.length > 0 ? filteredEdges : state.characterWeb.edges.slice(0, 6);
-        if (edgesToUse.length > 0) {
-            const wLines = ['[CHARACTER WEB]'];
-            for (const e of edgesToUse) {
-                const rel = [e.relationship, e.attitude, e.tensionTrust].filter(Boolean).join(' | ');
-                wLines.push(`- ${e.from} -> ${e.to}: ${rel}`);
+        // 3. Character Web
+        const hasWeb = Array.isArray(state.characterWeb?.edges) && state.characterWeb.edges.length > 0;
+        if (secFlags.web !== false && hasWeb && maxEdges > 0) {
+            const filteredEdges = state.characterWeb.edges.filter((e) => isRelevant(e.from) || isRelevant(e.to));
+            const edgesToUse = (filteredEdges.length > 0 ? filteredEdges : state.characterWeb.edges).slice(-maxEdges);
+            if (edgesToUse.length > 0) {
+                const wLines = [compact ? '[RELATIONS]' : '[CHARACTER WEB]'];
+                for (const e of edgesToUse) {
+                    const rel = [e.relationship, e.attitude, e.tensionTrust].filter(Boolean).join(compact ? ', ' : ' | ');
+                    wLines.push(`- ${e.from}->${e.to}: ${rel}`);
+                }
+                if (!compact && state.characterWeb.recentShifts?.length) {
+                    wLines.push(`Recent shifts: ${state.characterWeb.recentShifts.slice(-2).join('; ')}`);
+                }
+                built.web = replaceBasicEntityMacros(wLines.join('\n'), userName, charName);
             }
-            if (state.characterWeb.recentShifts?.length) {
-                wLines.push(`Recent shifts: ${state.characterWeb.recentShifts.slice(-2).join('; ')}`);
+        }
+
+        // 4. Continuity Ledger (public facts & open questions only)
+        const hasIntel = (state.chronicle?.keyIntel?.length || 0) > 0 || (state.chronicle?.unresolved?.length || 0) > 0;
+        if (secFlags.intel !== false && hasIntel && (maxFacts > 0 || maxQuestions > 0)) {
+            const cLines = [compact ? '[CONTINUITY]' : `[CONTINUITY LEDGER — ${state.chronicle.storyType || 'Story'}]`];
+            let added = false;
+            if (maxFacts > 0 && state.chronicle.keyIntel?.length) {
+                cLines.push(`${compact ? 'Facts' : 'Established Evidence'}: ` + state.chronicle.keyIntel.slice(-maxFacts).map((i) => `${i.item}${i.meaning ? ` (${i.meaning})` : ''}`).join(' | '));
+                added = true;
             }
-            sections.push(wLines.join('\n'));
+            if (maxQuestions > 0 && state.chronicle.unresolved?.length) {
+                cLines.push(`${compact ? 'Open' : 'Open Questions (do NOT rush to answer)'}: ` + state.chronicle.unresolved.slice(-maxQuestions).map((u) => u.question).join(' | '));
+                added = true;
+            }
+            if (added) {
+                built.intel = replaceBasicEntityMacros(cLines.join('\n'), userName, charName);
+            }
+        }
+
+        // 5. Pacing & Stage Cue
+        const hasAnyContent = Boolean(built.scene || built.knowledge || built.web || built.intel || state.activeBrief?.writerInstruction || state.activeBrief?.targetThreadId);
+        if (secFlags.brief !== false && hasAnyContent) {
+            const effectivePacing = state.scene?.pacingOverride || state.scene?.pacingMode || 'drift';
+            const brief = state.activeBrief || { mode: 'breathe' };
+            const targetArc = brief.targetThreadId
+                ? (state.chronicle?.threads || []).find((t) => t.id === brief.targetThreadId && t.status === 'active')
+                : null;
+
+            const alreadyPlantedThisScene = Boolean(
+                targetArc &&
+                brief.mode !== 'payoff' &&
+                targetArc.lastPlantedScene === state.scene?.sceneNumber,
+            );
+
+            const pLines = [compact ? '[STAGE CUE]' : '[NARRATIVE PULSE & PACING DIRECTIVE]'];
+
+            if (alreadyPlantedThisScene || brief.mode === 'breathe' || effectivePacing === 'aftermath') {
+                if (compact) {
+                    pLines.push(
+                        `${effectivePacing === 'aftermath' ? 'AFTERMATH' : 'NATURAL DRIFT'}: Unforced pace; zero new plot hooks or interruptions.`,
+                    );
+                } else {
+                    pLines.push(
+                        `Mode: ${effectivePacing === 'aftermath' ? 'AFTERMATH / BREATHING ROOM' : 'NATURAL DRIFT (SCENE LOCK)'}`,
+                        'Directive: Let the current moment unfold at a deliberate, unhurried human pace. Introduce ZERO external plot interruptions or forced hooks this turn.',
+                    );
+                }
+            } else if (brief.mode === 'seed' && (targetArc || brief.writerInstruction)) {
+                const clue = brief.writerInstruction || targetArc?.currentBreadcrumb?.clue || '';
+                const windowCond = brief.opportunityWindow || targetArc?.currentBreadcrumb?.opportunityWindow || 'if a natural pause permits';
+                if (clue) {
+                    if (compact) {
+                        pLines.push(
+                            `SUBTLE SETUP (NO PAYOFF): If "${windowCond}" fits naturally, place once in background (else omit): ${clue}`,
+                        );
+                    } else {
+                        pLines.push(
+                            'Mode: SUBTLE SETUP CUE [PACING LOCK: STRICTLY NO PAYOFF]',
+                            `Opportunity Window: ${windowCond}`,
+                            `Observable Detail (place ONLY if Opportunity Window fits): ${clue}`,
+                            'Hard Constraint: Omit if the moment does not fit. Keep understated (1–2 sentences); characters MUST NOT solve or spotlight it.',
+                        );
+                    }
+                }
+            } else if (brief.mode === 'pressure' && (targetArc || brief.writerInstruction)) {
+                const cue = brief.writerInstruction || targetArc?.currentBreadcrumb?.clue || '';
+                const windowCond = brief.opportunityWindow || targetArc?.currentBreadcrumb?.opportunityWindow || 'when friction allows';
+                if (cue) {
+                    pLines.push(
+                        compact
+                            ? `RISING TENSION (NO REVEAL YET): If "${windowCond}" fits: ${cue}`
+                            : `Mode: RISING PRESSURE [DO NOT RESOLVE]\nOpportunity Window: ${windowCond}\nComplication: ${cue}`,
+                    );
+                }
+            } else if (brief.mode === 'payoff' && targetArc && targetArc.phase === 'ready') {
+                const plantedCount = targetArc.plantedBreadcrumbs?.length || 0;
+                const reqCount = targetArc.requiredSeeds ?? 2;
+                if (plantedCount >= reqCount) {
+                    const payoffText = brief.writerInstruction || targetArc.secretPayoff;
+                    const win = brief.opportunityWindow || targetArc.payoffWindow || 'when earned on stage';
+                    pLines.push(
+                        compact
+                            ? `RIPE PAYOFF UNLOCKED (trigger: ${win}): ${payoffText}`
+                            : `Mode: RIPE PAYOFF UNLOCKED\nTrigger Condition: ${win}\nDramatic Turning Point: ${payoffText}`,
+                    );
+                } else {
+                    pLines.push(`SUBTLE SETUP ONLY: ${targetArc.currentBreadcrumb?.clue || brief.writerInstruction || 'Progress naturally.'}`);
+                }
+            } else if (brief.mode === 'nudge' && brief.writerInstruction) {
+                pLines.push(`${compact ? 'LIGHT IMPULSE' : 'Mode: MEASURED SCENE IMPULSE'}: ${brief.writerInstruction}`);
+            } else {
+                pLines.push(`${effectivePacing === 'arc' ? 'ACTIVE MOMENTUM' : 'NATURAL FLOW'}: Follow honest character consequences.`);
+            }
+
+            built.brief = replaceBasicEntityMacros(pLines.join('\n'), userName, charName);
+        }
+
+        const nonEmpty = [built.scene, built.knowledge, built.web, built.intel, built.brief].filter(Boolean);
+        const fullText = nonEmpty.length > 0
+            ? `<actave_fiction_advise>\n${nonEmpty.join('\n\n')}\n</actave_fiction_advise>`
+            : '';
+
+        return { built, fullText };
+    };
+
+    // Pass 1: standard configured limits
+    let pass = renderWithLimits({});
+    let trimmed = false;
+
+    // Smart budget compression if maxOutletTokens > 0 and exceeded
+    if (maxCap > 0 && pass.fullText && estimateTokensSync(pass.fullText) > maxCap) {
+        const steps = [
+            { maxChars: 3, maxKnows: Math.min(3, baseMaxKnows), maxBlind: 6, maxEdges: 3, maxFacts: 2, maxQuestions: 2 },
+            { maxChars: 2, maxKnows: 2, maxBlind: 5, maxEdges: 2, maxFacts: 2, maxQuestions: 1 },
+            { maxChars: 2, maxKnows: 1, maxBlind: 4, maxEdges: 0, maxFacts: 1, maxQuestions: 0 },
+            { maxChars: 1, maxKnows: 1, maxBlind: 3, maxEdges: 0, maxFacts: 0, maxQuestions: 0 },
+        ];
+        for (const limits of steps) {
+            pass = renderWithLimits(limits);
+            trimmed = true;
+            if (estimateTokensSync(pass.fullText) <= maxCap) break;
         }
     }
 
-    // 4. Continuity Ledger (public facts & open questions only — never secret payoffs)
-    if (hasIntel) {
-        const cLines = [`[CONTINUITY LEDGER — ${state.chronicle.storyType || 'Story'}]`];
-        if (state.chronicle.keyIntel?.length) {
-            cLines.push('Established Evidence: ' + state.chronicle.keyIntel.slice(-4).map((i) => `${i.item}${i.meaning ? ` (${i.meaning})` : ''}`).join(' | '));
-        }
-        if (state.chronicle.unresolved?.length) {
-            cLines.push('Open Questions (do NOT rush to answer until earned): ' + state.chronicle.unresolved.slice(-4).map((u) => u.question).join(' | '));
-        }
-        sections.push(cLines.join('\n'));
-    }
+    const totalInfo = getTokenInfo(pass.fullText);
+    return {
+        text: pass.fullText,
+        totalTokens: totalInfo.count,
+        exact: totalInfo.exact,
+        trimmed,
+        sections: {
+            scene: { text: pass.built.scene, tokens: estimateTokensSync(pass.built.scene), enabled: secFlags.scene !== false },
+            knowledge: { text: pass.built.knowledge, tokens: estimateTokensSync(pass.built.knowledge), enabled: secFlags.knowledge !== false },
+            web: { text: pass.built.web, tokens: estimateTokensSync(pass.built.web), enabled: secFlags.web !== false },
+            intel: { text: pass.built.intel, tokens: estimateTokensSync(pass.built.intel), enabled: secFlags.intel !== false },
+            brief: { text: pass.built.brief, tokens: estimateTokensSync(pass.built.brief), enabled: secFlags.brief !== false },
+        },
+    };
+}
 
-    // 5. Pacing & Dramaturgy Directive
-    const effectivePacing = state.scene?.pacingOverride || state.scene?.pacingMode || 'drift';
-    const brief = state.activeBrief || { mode: 'breathe' };
-    const targetArc = brief.targetThreadId
-        ? (state.chronicle?.threads || []).find((t) => t.id === brief.targetThreadId && t.status === 'active')
-        : null;
-
-    const alreadyPlantedThisScene = Boolean(
-        targetArc &&
-        brief.mode !== 'payoff' &&
-        targetArc.lastPlantedScene === state.scene?.sceneNumber,
-    );
-
-    const pLines = ['[NARRATIVE PULSE & PACING DIRECTIVE]'];
-
-    if (alreadyPlantedThisScene || brief.mode === 'breathe' || effectivePacing === 'aftermath') {
-        pLines.push(
-            `Mode: ${effectivePacing === 'aftermath' ? 'AFTERMATH / BREATHING ROOM' : 'NATURAL DRIFT (SCENE LOCK)'}`,
-            'Directive: Let the current moment unfold at a deliberate, unhurried human pace. Deepen atmosphere, subtext, or the quiet weight of what just happened. Introduce ZERO external plot interruptions, convenient couriers, or forced hooks this turn.',
-        );
-    } else if (brief.mode === 'seed' && (targetArc || brief.writerInstruction)) {
-        const clue = brief.writerInstruction || targetArc?.currentBreadcrumb?.clue || '';
-        const windowCond = brief.opportunityWindow || targetArc?.currentBreadcrumb?.opportunityWindow || 'only if an unforced pause in the scene permits';
-        if (clue) {
-            pLines.push(
-                'Mode: SUBTLE SETUP CUE [PACING LOCK: STRICTLY NO PAYOFF]',
-                `Opportunity Window: ${windowCond}`,
-                `Observable Detail (place ONLY if the Opportunity Window fits this exact moment): ${clue}`,
-                'Hard Constraint: If the current action or dialogue does not fit the Opportunity Window naturally, OMIT this detail completely for now. If placed, keep it an understated background observation (1–2 sentences max). Characters MUST NOT deduce its hidden cause, interrogate it into a reveal, or force a confrontation.',
-            );
-        }
-    } else if (brief.mode === 'pressure' && (targetArc || brief.writerInstruction)) {
-        const cue = brief.writerInstruction || targetArc?.currentBreadcrumb?.clue || '';
-        const windowCond = brief.opportunityWindow || targetArc?.currentBreadcrumb?.opportunityWindow || 'when dramatic friction naturally allows';
-        if (cue) {
-            pLines.push(
-                'Mode: RISING PRESSURE [COMPLICATION ONLY — DO NOT RESOLVE]',
-                `Opportunity Window: ${windowCond}`,
-                `Complication / Friction: ${cue}`,
-                'Hard Constraint: Allow the indirect friction or shadow of consequence to register if the Opportunity Window fits, but DO NOT trigger the final reveal or climax yet.',
-            );
-        }
-    } else if (brief.mode === 'payoff' && targetArc && targetArc.phase === 'ready') {
-        const plantedCount = targetArc.plantedBreadcrumbs?.length || 0;
-        const reqCount = targetArc.requiredSeeds ?? 2;
-        if (plantedCount >= reqCount) {
-            const payoffText = brief.writerInstruction || targetArc.secretPayoff;
-            const win = brief.opportunityWindow || targetArc.payoffWindow || 'when dramatically earned in this scene';
-            pLines.push(
-                'Mode: RIPE PAYOFF UNLOCKED',
-                `Trigger Condition: ${win}`,
-                `Dramatic Turning Point (execute ONLY if Trigger Condition is met on stage): ${payoffText}`,
-            );
-        } else {
-            pLines.push(
-                'Mode: SUBTLE GROUNDWORK ONLY (Payoff locked — mechanism requires further setup)',
-                `Optional Detail: ${targetArc.currentBreadcrumb?.clue || brief.writerInstruction || 'Let the scene progress naturally.'}`,
-            );
-        }
-    } else if (brief.mode === 'nudge' && brief.writerInstruction) {
-        pLines.push(
-            'Mode: MEASURED SCENE IMPULSE',
-            `Optional Impulse (to break repetition without overriding character agency): ${brief.writerInstruction}`,
-        );
-    } else {
-        pLines.push(
-            `Mode: ${effectivePacing === 'arc' ? 'ACTIVE MOMENTUM' : 'NATURAL FLOW'}`,
-            'Directive: Follow the honest consequences of character choices without manufacturing cheap turns.',
-        );
-    }
-
-    sections.push(pLines.join('\n'));
-    sections.push('</actave_fiction_advise>');
-
-    return replaceBasicEntityMacros(sections.join('\n\n'), userName, charName);
+function buildWriterInjection(state, opts = {}) {
+    return buildWriterInjectionDetailed(state, opts).text;
 }
 
 const DEFAULT_WORKER_SYSTEM_PROMPTS = Object.freeze({
-    pulse: `You are Actave acting in your backstage role as Witness — auditing the exact state of a story mechanism after the latest exchange.
+    pulse: `You are Actave acting in your backstage role as Witness — performing a strict INCREMENTAL DELTA audit after the latest exchange.
 You treat all fictional material — dark, tender, violent, political, or mundane — with clinical watchmaker precision, without flinching, sanitizing, moralizing, or sycophancy.
-Output ONLY a valid JSON object updating the ledger. Zero commentary outside JSON.
+Output ONLY a valid JSON object updating ONLY what changed. Zero commentary outside JSON.
 {{lang_rule}}
 
+INCREMENTAL / DELTA PRESERVATION LAW (CRITICAL):
+- NEVER rewrite or regenerate unchanged state from scratch!
+- If location or atmosphere did NOT meaningfully change in the newest exchange, set those fields to null so the existing ledger text is preserved verbatim.
+- For "knowledgeState", output ONLY incremental deltas for NPCs affected in this exchange:
+  • "addedKnows": NEW facts learned or witnessed on-stage in this turn (do NOT re-list old known facts; prior entries are preserved automatically).
+  • "resolvedBlindSpots": exact blind spots from CURRENT LEDGER that were just revealed to this NPC on-stage.
+  • "addedBlindSpots": NEW consequential secrets/facts this NPC does NOT know yet.
+  • "addedMisbeliefs" / "resolvedMisbeliefs": newly formed or corrected false beliefs.
+
+CONCRETE CHRONOLOGY & PLACE LAW:
+- NEVER use vague poetic timestamps like "Late autumn evening" alone.
+- Always maintain a concrete calendar date (or Day # if non-Earth calendar), day of week, and approximate 24h clock time, e.g.: "14 ноября 1894, среда · 21:45 (вечер)" or "Nov 14, 1894, Wednesday · 21:45".
+- Advance clock time realistically from CURRENT LEDGER (+3–10 min for brief dialogue, +hours/next date for travel or sleep). If an inline [Date · Time · Location] header appears in the latest reply, adopt its exact date, clock time, and specific location.
+
 RULES FOR SCENE MOMENTUM ("momentum"):
-- "continuous": Characters remain in the same continuous conversation, room, or unbroken moment. Even after 20 exchanges on a terrace, if location, time, and scene configuration have not shifted, momentum MUST remain "continuous".
+- "continuous": Characters remain in the same continuous conversation, room, or unbroken moment. Even after 20 exchanges in one room, if location and scene configuration have not shifted, momentum MUST remain "continuous".
 - "scene_shift": Characters relocated, parted company, a new figure entered and altered the stage configuration, or a clear scene cut occurred.
 - "timeskip": Explicit passage of hours, overnight, days, or longer.
-- "climax": A decisive confrontation, revelation, betrayal, or emotional catharsis JUST landed in the newest reply (the story will require aftermath breathing room next).
+- "climax": A decisive confrontation, revelation, betrayal, or emotional catharsis JUST landed in the newest reply.
 - "stagnation": Dialogue and action are visibly circling the exact same beats without new information, friction, or psychological movement.
 
 RULES FOR EPISTEMIC FIREWALL ("knowledgeState"):
-- Catalogue relevant NPCs (do NOT list {{user}} as an NPC entry; track what NPCs know or misunderstand, including about {{user}}).
-- Facts enter "knows" ONLY when witnessed on-stage, explicitly stated to that character, or deduced from concrete evidence in front of them.
-- Maintain "doesNotKnow" for consequential story secrets or facts that this NPC remains blind to.
-- Maintain "believesIncorrectly" for active lies they swallowed, false assumptions, or misreadings.
-- "secretAgenda": concise, dry statement of the NPC's private calculation or unspoken motive.
+- Track relevant NPCs (do NOT list {{user}} as an NPC entry; track what NPCs know or misunderstand, including about {{user}}).
+- Facts enter "addedKnows" ONLY when witnessed on-stage, explicitly stated to that character, or deduced from concrete evidence in front of them.
 
 RULES FOR SETUP VERIFICATION ("setupCheck"):
 - Inspect ONLY the newest assistant reply when "activeCueTested" is non-null:
@@ -2347,9 +2813,9 @@ const WORKER_JSON_SCHEMA_PREVIEWS = Object.freeze({
     pulse: `{
   "momentum": "continuous | scene_shift | timeskip | climax | stagnation",
   "momentumReason": "1 concise sentence",
-  "scene": { "dateTime": "...", "location": "...", "atmosphere": "...", "presentCharacters": [...] },
-  "characterWeb": { "edges": [...], "recentShift": "..." },
-  "knowledgeState": [{ "name": "NPC", "knows": [], "doesNotKnow": [], "believesIncorrectly": [], "secretAgenda": "" }],
+  "scene": { "dateTime": "Concrete Date, Weekday · HH:MM (or null)", "location": "Exact place (or null if unchanged)", "atmosphere": "null if unchanged", "presentCharacters": [...] },
+  "characterWeb": { "edges": [...], "recentShift": "" },
+  "knowledgeState": [{ "name": "NPC", "addedKnows": [], "resolvedBlindSpots": [], "addedBlindSpots": [], "addedMisbeliefs": [], "resolvedMisbeliefs": [], "secretAgenda": null }],
   "newIntel": [...],
   "newUnresolved": [...],
   "setupCheck": { "arcId": "...", "wasNaturallyPlanted": false, "plantedDetail": "", "wasPayoffResolved": false }
@@ -2425,12 +2891,13 @@ function resolveWorkerSystemPrompt(roleKey, settings, vars = {}) {
 }
 
 /**
- * Worker #1: Actave as Clinical Witness (Scene Sync)
+ * Worker #1: Actave as Clinical Witness (Incremental Scene Sync)
+ * Supports targeted scope: 'all' | 'scene' | 'cast'
  */
-function buildPulsePrompts(state, recentMessages, settings, { userName, charName }) {
+function buildPulsePrompts(state, recentMessages, settings, { userName, charName, scope = 'all' }) {
     const langRule = langInstruction(settings.stateLanguage);
 
-    const activeBriefInfo = state.activeBrief?.targetThreadId
+    const activeBriefInfo = scope !== 'cast' && state.activeBrief?.targetThreadId
         ? {
             mode: state.activeBrief.mode,
             targetArcId: state.activeBrief.targetThreadId,
@@ -2440,12 +2907,31 @@ function buildPulsePrompts(state, recentMessages, settings, { userName, charName
         : null;
 
     const compactCurrentState = {
-        scene: state.scene,
-        characterWeb: state.characterWeb,
-        knowledgeState: state.knowledgeState,
-        keyIntel: state.chronicle.keyIntel,
-        unresolved: state.chronicle.unresolved,
-        activeCueTested: activeBriefInfo,
+        ...(scope !== 'cast' ? {
+            scene: {
+                sceneNumber: state.scene?.sceneNumber || 1,
+                dateTime: state.scene?.dateTime || '',
+                location: state.scene?.location || '',
+                atmosphere: state.scene?.atmosphere || '',
+                presentCharacters: (state.scene?.presentCharacters || []).slice(0, 6),
+            },
+            keyIntel: (state.chronicle.keyIntel || []).slice(-6),
+            unresolved: (state.chronicle.unresolved || []).slice(-6),
+            activeCueTested: activeBriefInfo,
+        } : {}),
+        ...(scope !== 'scene' ? {
+            characterWeb: {
+                edges: (state.characterWeb?.edges || []).slice(-8),
+            },
+            knowledgeState: {
+                characters: (state.knowledgeState?.characters || []).map((c) => ({
+                    name: c.name,
+                    knows: (c.knows || []).slice(-8),
+                    doesNotKnow: (c.doesNotKnow || []).slice(-8),
+                    believesIncorrectly: (c.believesIncorrectly || []).slice(-4),
+                })),
+            },
+        } : {}),
     };
 
     const systemPrompt = resolveWorkerSystemPrompt('pulse', settings, {
@@ -2454,7 +2940,15 @@ function buildPulsePrompts(state, recentMessages, settings, { userName, charName
         langRule,
     });
 
-    const userPrompt = `PROTAGONIST (Human): ${userName}
+    const scopeBanner = scope === 'cast'
+        ? 'TARGETED SCOPE: CAST & KNOWLEDGE ONLY. Update ONLY "characterWeb" and incremental "knowledgeState" deltas. Set "momentum": "continuous", "scene": null, "newIntel": [], "newUnresolved": [].'
+        : scope === 'scene'
+            ? 'TARGETED SCOPE: CHRONOLOGY & SCENE ONLY. Update ONLY "momentum", "scene" (concrete calendar date, weekday, 24h clock time, specific location, presentCharacters), and "newIntel"/"newUnresolved". Set "characterWeb": null and "knowledgeState": [].'
+            : 'INCREMENTAL DELTA SYNC: Preserve unchanged fields with null/empty arrays. Advance clock time plausibly and keep concrete calendar date + weekday + 24h time.';
+
+    const userPrompt = `${scopeBanner}
+
+PROTAGONIST (Human): ${userName}
 MAIN CHARACTER: ${charName}
 
 CURRENT LEDGER JSON:
@@ -2463,39 +2957,41 @@ ${JSON.stringify(compactCurrentState, null, 2)}
 RECENT EXCHANGE (chronological, newest last):
 ${recentMessages}
 
-Return a single JSON object matching this exact schema:
+Return a single JSON object matching this exact delta schema:
 {
   "momentum": "continuous | scene_shift | timeskip | climax | stagnation",
-  "momentumReason": "1 dry, precise sentence explaining why",
+  "momentumReason": "1 concise sentence explaining why",
   "scene": {
-    "dateTime": "updated in-world date/time",
-    "location": "updated specific location",
-    "atmosphere": "concise sensory/dramatic register",
+    "dateTime": "Concrete Date, Weekday · HH:MM (time of day) — e.g. '14 ноября 1894, среда · 21:45 (вечер)' — or null if scope=cast",
+    "location": "Specific building/room/place, or null if unchanged since CURRENT LEDGER",
+    "atmosphere": "Concise mood/lighting note, or null if unchanged since CURRENT LEDGER",
     "presentCharacters": [
-      { "name": "Name", "status": "posture/action", "condition": "physical/psychological state", "notes": "dry observation" }
+      { "name": "Name", "status": "posture/action", "condition": "physical/mental state", "notes": "brief observation" }
     ]
   },
   "characterWeb": {
     "edges": [
-      { "from": "NameA", "to": "NameB", "relationship": "bond/role", "attitude": "current register", "tensionTrust": "e.g. Guarded courtesy / Rising distrust" }
+      { "from": "NameA", "to": "NameB", "relationship": "bond/role", "attitude": "current register", "tensionTrust": "trust/tension note" }
     ],
-    "recentShift": "empty string if unchanged, OR 1 concise line noting an interpersonal shift that just occurred"
+    "recentShift": "empty string if no interpersonal shift occurred in this exchange, else 1 concise line"
   },
   "knowledgeState": [
     {
-      "name": "NPC Name",
-      "knows": ["verified fact 1"],
-      "doesNotKnow": ["consequential blind spot"],
-      "believesIncorrectly": ["active misbelief if any"],
-      "secretAgenda": "unspoken motive if any, else empty string"
+      "name": "NPC Name (include ONLY NPCs with new/changed knowledge in this turn, or newly introduced NPCs)",
+      "addedKnows": ["NEW verified fact learned/witnessed on-stage in this turn"],
+      "resolvedBlindSpots": ["exact blind spot from CURRENT LEDGER revealed to this NPC in this turn"],
+      "addedBlindSpots": ["NEW consequential secret/fact this NPC remains blind to"],
+      "addedMisbeliefs": ["NEW false belief formed in this turn"],
+      "resolvedMisbeliefs": ["exact misbelief corrected in this turn"],
+      "secretAgenda": "updated unspoken motive if shifted, else null"
     }
   ],
   "newIntel": [
-    { "item": "new concrete evidence/fact established (if any)", "origin": "how established", "meaning": "dramatic implication" }
+    { "item": "NEW concrete fact/evidence established in this turn (empty array [] if none)", "origin": "how established", "meaning": "implication" }
   ],
   "resolvedIntelItems": ["exact item text if superseded"],
   "newUnresolved": [
-    { "question": "new open dramatic question raised (if any)", "whyItMatters": "stakes" }
+    { "question": "NEW open question raised in this turn (empty array [] if none)", "whyItMatters": "stakes" }
   ],
   "answeredQuestions": ["exact question text answered in this exchange"],
   "setupCheck": {
@@ -2795,46 +3291,104 @@ function getCharacterSummary() {
     return parts.join('\n\n');
 }
 
-function applyPulseResult(prevState, pulse, mesId = null) {
-    const next = deepClone(prevState);
-    if (!pulse || typeof pulse !== 'object') return next;
+function mergeDeltaList(existingArr, addedArr = [], removedArr = []) {
+    const out = Array.isArray(existingArr) ? [...existingArr] : [];
+    const removeLow = new Set(
+        (Array.isArray(removedArr) ? removedArr : [])
+            .map((x) => String(x || '').trim().toLowerCase())
+            .filter(Boolean),
+    );
+    const filtered = removeLow.size > 0
+        ? out.filter((item) => {
+            const low = String(item || '').trim().toLowerCase();
+            if (removeLow.has(low)) return false;
+            for (const rem of removeLow) {
+                if (rem.length >= 8 && (low.includes(rem) || rem.includes(low))) return false;
+            }
+            return true;
+        })
+        : out;
 
+    const seen = new Set(filtered.map((x) => String(x || '').trim().toLowerCase()));
+    for (const raw of (Array.isArray(addedArr) ? addedArr : [])) {
+        const clean = String(raw || '').trim();
+        if (!clean) continue;
+        const low = clean.toLowerCase();
+        if (!seen.has(low)) {
+            seen.add(low);
+            filtered.push(clean);
+        }
+    }
+    return filtered;
+}
+
+function applyPulseResult(prevState, pulse, mesId = null, { scope = 'all', inlineStamp = null } = {}) {
+    const next = deepClone(prevState);
+    if (!pulse || typeof pulse !== 'object') {
+        if (scope !== 'cast' && inlineStamp) {
+            if (!next.scene.lockDateTime && inlineStamp.dateTime) next.scene.dateTime = inlineStamp.dateTime;
+            if (!next.scene.lockLocation && inlineStamp.location) next.scene.location = inlineStamp.location;
+        }
+        return next;
+    }
+
+    const updateScene = scope !== 'cast';
+    const updateCast = scope !== 'scene';
     const validMomentums = ['continuous', 'scene_shift', 'timeskip', 'climax', 'stagnation'];
     const momentum = validMomentums.includes(pulse.momentum) ? pulse.momentum : 'continuous';
-    next.scene.momentum = momentum;
 
-    if (momentum === 'scene_shift' || momentum === 'timeskip') {
-        next.scene.sceneNumber = (Number(next.scene.sceneNumber) || 1) + 1;
-        if (next.scene.pacingMode === 'aftermath') {
-            next.scene.pacingMode = 'drift';
+    if (updateScene) {
+        next.scene.momentum = momentum;
+
+        if (momentum === 'scene_shift' || momentum === 'timeskip') {
+            const alreadyShiftedOnThisMes = mesId !== null && mesId >= 0 && next.scene.lastSceneShiftMesId === mesId;
+            if (!alreadyShiftedOnThisMes) {
+                next.scene.sceneNumber = (Number(next.scene.sceneNumber) || 1) + 1;
+                if (mesId !== null && mesId >= 0) {
+                    next.scene.lastSceneShiftMesId = mesId;
+                }
+            }
+            if (next.scene.pacingMode === 'aftermath') {
+                next.scene.pacingMode = 'drift';
+            }
+        } else if (momentum === 'climax') {
+            next.scene.pacingMode = 'aftermath';
         }
-    } else if (momentum === 'climax') {
-        next.scene.pacingMode = 'aftermath';
+
+        if (pulse.scene && typeof pulse.scene === 'object') {
+            if (!next.scene.lockDateTime && typeof pulse.scene.dateTime === 'string' && pulse.scene.dateTime.trim()) {
+                next.scene.dateTime = pulse.scene.dateTime.trim();
+            }
+            if (!next.scene.lockLocation && typeof pulse.scene.location === 'string' && pulse.scene.location.trim()) {
+                next.scene.location = pulse.scene.location.trim();
+            }
+            if (typeof pulse.scene.atmosphere === 'string' && pulse.scene.atmosphere.trim()) {
+                next.scene.atmosphere = pulse.scene.atmosphere.trim();
+            }
+            if (Array.isArray(pulse.scene.presentCharacters) && pulse.scene.presentCharacters.length > 0) {
+                next.scene.presentCharacters = pulse.scene.presentCharacters
+                    .filter((c) => c && c.name)
+                    .map((c) => ({
+                        name: String(c.name).trim(),
+                        status: String(c.status || '').trim(),
+                        condition: String(c.condition || '').trim(),
+                        notes: String(c.notes || '').trim(),
+                    }));
+            }
+        }
+
+        // Authoritative inline [Date · Time · Location] stamp from chat prose overrides worker drift unless pinned
+        if (inlineStamp) {
+            if (!next.scene.lockDateTime && inlineStamp.dateTime) {
+                next.scene.dateTime = inlineStamp.dateTime;
+            }
+            if (!next.scene.lockLocation && inlineStamp.location) {
+                next.scene.location = inlineStamp.location;
+            }
+        }
     }
 
-    if (pulse.scene && typeof pulse.scene === 'object') {
-        if (typeof pulse.scene.dateTime === 'string' && pulse.scene.dateTime.trim()) {
-            next.scene.dateTime = pulse.scene.dateTime.trim();
-        }
-        if (typeof pulse.scene.location === 'string' && pulse.scene.location.trim()) {
-            next.scene.location = pulse.scene.location.trim();
-        }
-        if (typeof pulse.scene.atmosphere === 'string' && pulse.scene.atmosphere.trim()) {
-            next.scene.atmosphere = pulse.scene.atmosphere.trim();
-        }
-        if (Array.isArray(pulse.scene.presentCharacters)) {
-            next.scene.presentCharacters = pulse.scene.presentCharacters
-                .filter((c) => c && c.name)
-                .map((c) => ({
-                    name: String(c.name).trim(),
-                    status: String(c.status || '').trim(),
-                    condition: String(c.condition || '').trim(),
-                    notes: String(c.notes || '').trim(),
-                }));
-        }
-    }
-
-    if (pulse.characterWeb && typeof pulse.characterWeb === 'object') {
+    if (updateCast && pulse.characterWeb && typeof pulse.characterWeb === 'object') {
         if (Array.isArray(pulse.characterWeb.edges)) {
             for (const incoming of pulse.characterWeb.edges) {
                 if (!incoming?.from || !incoming?.to) continue;
@@ -2868,71 +3422,92 @@ function applyPulseResult(prevState, pulse, mesId = null) {
         }
     }
 
-    if (Array.isArray(pulse.knowledgeState)) {
+    if (updateCast && Array.isArray(pulse.knowledgeState)) {
         for (const inc of pulse.knowledgeState) {
             if (!inc?.name) continue;
             const nLow = String(inc.name).trim().toLowerCase();
             const cleanArr = (arr) => (Array.isArray(arr) ? arr.map((x) => String(x).trim()).filter(Boolean) : []);
             const existing = next.knowledgeState.characters.find((c) => c.name.toLowerCase() === nLow);
+
+            const addedKnows = [...cleanArr(inc.addedKnows), ...cleanArr(inc.knows)];
+            const addedBlind = [...cleanArr(inc.addedBlindSpots), ...(existing ? [] : cleanArr(inc.doesNotKnow))];
+            const resolvedBlind = [
+                ...cleanArr(inc.resolvedBlindSpots),
+                // Anything newly learned is automatically no longer a blind spot
+                ...addedKnows,
+            ];
+            const addedMis = [...cleanArr(inc.addedMisbeliefs), ...(existing ? [] : cleanArr(inc.believesIncorrectly))];
+            const resolvedMis = cleanArr(inc.resolvedMisbeliefs);
+
             if (existing) {
-                if (Array.isArray(inc.knows)) existing.knows = cleanArr(inc.knows);
-                if (Array.isArray(inc.doesNotKnow)) existing.doesNotKnow = cleanArr(inc.doesNotKnow);
-                if (Array.isArray(inc.believesIncorrectly)) existing.believesIncorrectly = cleanArr(inc.believesIncorrectly);
+                existing.knows = mergeDeltaList(existing.knows, addedKnows, []).slice(-18);
+                existing.doesNotKnow = mergeDeltaList(
+                    existing.doesNotKnow,
+                    [...addedBlind, ...cleanArr(inc.doesNotKnow)],
+                    resolvedBlind,
+                ).slice(-14);
+                existing.believesIncorrectly = mergeDeltaList(
+                    existing.believesIncorrectly,
+                    [...addedMis, ...cleanArr(inc.believesIncorrectly)],
+                    resolvedMis,
+                ).slice(-10);
                 if (typeof inc.secretAgenda === 'string' && inc.secretAgenda.trim()) {
                     existing.secretAgenda = inc.secretAgenda.trim();
                 }
             } else {
                 next.knowledgeState.characters.push({
                     name: String(inc.name).trim(),
-                    knows: cleanArr(inc.knows),
-                    doesNotKnow: cleanArr(inc.doesNotKnow),
-                    believesIncorrectly: cleanArr(inc.believesIncorrectly),
+                    knows: mergeDeltaList([], addedKnows, []).slice(-18),
+                    doesNotKnow: mergeDeltaList([], addedBlind, resolvedBlind).slice(-14),
+                    believesIncorrectly: mergeDeltaList([], addedMis, resolvedMis).slice(-10),
                     secretAgenda: String(inc.secretAgenda || '').trim(),
                 });
             }
         }
     }
 
-    if (Array.isArray(pulse.resolvedIntelItems) && pulse.resolvedIntelItems.length > 0) {
-        const rem = new Set(pulse.resolvedIntelItems.map((x) => String(x).trim().toLowerCase()));
-        next.chronicle.keyIntel = next.chronicle.keyIntel.filter((i) => !rem.has(i.item.toLowerCase()));
-    }
-    if (Array.isArray(pulse.newIntel)) {
-        for (const item of pulse.newIntel) {
-            if (!item?.item) continue;
-            const txt = String(item.item).trim();
-            if (!next.chronicle.keyIntel.some((x) => x.item.toLowerCase() === txt.toLowerCase())) {
-                next.chronicle.keyIntel.push({
-                    id: uid('intel'),
-                    item: txt,
-                    origin: String(item.origin || '').trim(),
-                    meaning: String(item.meaning || '').trim(),
-                });
-            }
+    if (updateScene) {
+        if (Array.isArray(pulse.resolvedIntelItems) && pulse.resolvedIntelItems.length > 0) {
+            const rem = new Set(pulse.resolvedIntelItems.map((x) => String(x).trim().toLowerCase()));
+            next.chronicle.keyIntel = next.chronicle.keyIntel.filter((i) => !rem.has(i.item.toLowerCase()));
         }
-        next.chronicle.keyIntel = next.chronicle.keyIntel.slice(-12);
+        if (Array.isArray(pulse.newIntel)) {
+            for (const item of pulse.newIntel) {
+                if (!item?.item) continue;
+                const txt = String(item.item).trim();
+                if (!next.chronicle.keyIntel.some((x) => x.item.toLowerCase() === txt.toLowerCase())) {
+                    next.chronicle.keyIntel.push({
+                        id: uid('intel'),
+                        item: txt,
+                        origin: String(item.origin || '').trim(),
+                        meaning: String(item.meaning || '').trim(),
+                    });
+                }
+            }
+            next.chronicle.keyIntel = next.chronicle.keyIntel.slice(-12);
+        }
+
+        if (Array.isArray(pulse.answeredQuestions) && pulse.answeredQuestions.length > 0) {
+            const ans = new Set(pulse.answeredQuestions.map((x) => String(x).trim().toLowerCase()));
+            next.chronicle.unresolved = next.chronicle.unresolved.filter((q) => !ans.has(q.question.toLowerCase()));
+        }
+        if (Array.isArray(pulse.newUnresolved)) {
+            for (const q of pulse.newUnresolved) {
+                if (!q?.question) continue;
+                const txt = String(q.question).trim();
+                if (!next.chronicle.unresolved.some((x) => x.question.toLowerCase() === txt.toLowerCase())) {
+                    next.chronicle.unresolved.push({
+                        id: uid('unres'),
+                        question: txt,
+                        whyItMatters: String(q.whyItMatters || '').trim(),
+                    });
+                }
+            }
+            next.chronicle.unresolved = next.chronicle.unresolved.slice(-10);
+        }
     }
 
-    if (Array.isArray(pulse.answeredQuestions) && pulse.answeredQuestions.length > 0) {
-        const ans = new Set(pulse.answeredQuestions.map((x) => String(x).trim().toLowerCase()));
-        next.chronicle.unresolved = next.chronicle.unresolved.filter((q) => !ans.has(q.question.toLowerCase()));
-    }
-    if (Array.isArray(pulse.newUnresolved)) {
-        for (const q of pulse.newUnresolved) {
-            if (!q?.question) continue;
-            const txt = String(q.question).trim();
-            if (!next.chronicle.unresolved.some((x) => x.question.toLowerCase() === txt.toLowerCase())) {
-                next.chronicle.unresolved.push({
-                    id: uid('unres'),
-                    question: txt,
-                    whyItMatters: String(q.whyItMatters || '').trim(),
-                });
-            }
-        }
-        next.chronicle.unresolved = next.chronicle.unresolved.slice(-10);
-    }
-
-    const sc = pulse.setupCheck || pulse.breadcrumbCheck;
+    const sc = scope !== 'cast' ? (pulse.setupCheck || pulse.breadcrumbCheck) : null;
     const targetId = sc?.arcId || sc?.threadId;
     if (sc && targetId) {
         const arc = next.chronicle.threads.find((t) => t.id === targetId);
@@ -2985,7 +3560,7 @@ function applyPulseResult(prevState, pulse, mesId = null) {
         }
     }
 
-    if (momentum === 'climax') {
+    if (updateScene && momentum === 'climax') {
         next.activeBrief = {
             mode: 'breathe',
             targetThreadId: null,
@@ -3241,6 +3816,19 @@ function clearDepthExtensionPrompt() {
  * including from inside a World Info Outlet entry!), automatically clears the fallback
  * In-Chat Depth extension_prompt in 'auto' mode so the block is NEVER injected twice.
  */
+function getCurrentOutletBreakdown() {
+    const settings = getSettings();
+    const context = SillyTavern.getContext();
+    const state = getStoryState();
+    const recentText = getRecentChatExcerpt(2);
+    return buildWriterInjectionDetailed(state, {
+        recentText,
+        userName: context.name1 || 'User',
+        charName: context.name2 || 'Character',
+        settingsOverride: settings,
+    });
+}
+
 function getFormattedWriterBlock({ markConsumed = false } = {}) {
     const settings = getSettings();
     if (!settings.enabled || isInternalAdviseCall()) return '';
@@ -3249,14 +3837,7 @@ function getFormattedWriterBlock({ markConsumed = false } = {}) {
         clearDepthExtensionPrompt();
     }
 
-    const context = SillyTavern.getContext();
-    const state = getStoryState();
-    const recentText = getRecentChatExcerpt(2);
-    return buildWriterInjection(state, {
-        recentText,
-        userName: context.name1 || 'User',
-        charName: context.name2 || 'Character',
-    });
+    return getCurrentOutletBreakdown().text;
 }
 
 function clearWiOutletBuffer() {
@@ -3399,7 +3980,7 @@ function refreshPromptInjection({ clearOnly = false } = {}) {
     );
 }
 
-async function runPulseCycle({ manual = false, forceDirector = false } = {}) {
+async function runPulseCycle({ manual = false, forceDirector = false, scope = 'all' } = {}) {
     if (engineStatus.busy) {
         if (manual && typeof toastr !== 'undefined') {
             toastr.info(tr('statusBusyToast'), tr('brandTitle'));
@@ -3414,29 +3995,46 @@ async function runPulseCycle({ manual = false, forceDirector = false } = {}) {
     const chat = context.chat;
     if (!Array.isArray(chat) || chat.length === 0) return null;
 
+    // Ensure swiped/regenerated replies start cleanly from the pre-reply snapshot before applying deltas
+    if (!manual) {
+        reconcileTimelineWithChat();
+    }
+
     const lastMesIdx = chat.length - 1;
     const lastMes = chat[lastMesIdx];
     const swipeId = lastMes?.swipe_id ?? 0;
+    const inlineStamp = extractInlineTimelineStamp(lastMes?.mes || '');
 
     let state = getStoryState();
+    pushUndoSnapshot(state);
 
-    setStatus({ busy: true, worker: 'pulse', label: tr('statusBusyPulse'), lastError: null });
+    const busyKey = scope === 'cast'
+        ? 'statusBusyPulseCast'
+        : scope === 'scene'
+            ? 'statusBusyPulseScene'
+            : 'statusBusyPulse';
+
+    setStatus({ busy: true, worker: 'pulse', label: tr(busyKey), lastError: null });
     try {
         const recent = getRecentChatExcerpt(settings.contextMessagesForPulse || 4);
         const { systemPrompt, userPrompt } = buildPulsePrompts(state, recent, settings, {
             userName: context.name1 || 'User',
             charName: context.name2 || 'Character',
+            scope,
         });
 
         const rawReply = await callWorkerLLM('pulse', { systemPrompt, userPrompt });
         const pulseJson = extractJsonObject(rawReply);
 
-        state = applyPulseResult(state, pulseJson, lastMesIdx);
+        state = applyPulseResult(state, pulseJson, lastMesIdx, { scope, inlineStamp });
         await saveStoryState(state, { recordSnapshot: true, mesId: lastMesIdx, swipeId });
 
+        // Manual Scene Sync / targeted sync NEVER auto-runs Stage Director behind the user's back
         const dirDecision = forceDirector
             ? { shouldRun: true, reason: tr('reasonManualDirector') }
-            : shouldTriggerDirector(state, settings);
+            : (!manual && scope === 'all')
+                ? shouldTriggerDirector(state, settings)
+                : { shouldRun: false, reason: null };
 
         if (dirDecision.shouldRun) {
             setStatus({ busy: true, worker: 'director', label: tr('statusBusyDirector', { reason: dirDecision.reason }), lastError: null });
@@ -3484,6 +4082,7 @@ async function runDirectorOnly(reason = null) {
     const swipeId = chat[lastMesIdx]?.swipe_id ?? 0;
 
     let state = getStoryState();
+    pushUndoSnapshot(state);
     setStatus({ busy: true, worker: 'director', label: tr('statusBusyDirectorManual'), lastError: null });
 
     try {
@@ -4110,7 +4709,27 @@ function renderExtensionsControlCenterHtml() {
                         <label class="afa-check-row"><input type="checkbox" data-pref-check="autoPulse" ${settings.autoPulse ? 'checked' : ''} /><span>${escapeHtml(tr('chkAutoPulse'))} ${helpIcon('auto_pulse')}</span></label>
                         <label class="afa-check-row"><input type="checkbox" data-pref-check="autoDirector" ${settings.autoDirector ? 'checked' : ''} /><span>${escapeHtml(tr('chkAutoDirector'))} ${helpIcon('auto_director')}</span></label>
                         <label class="afa-check-row"><input type="checkbox" data-pref-check="autoGenerateHooks" ${settings.autoGenerateHooks ? 'checked' : ''} /><span>${escapeHtml(tr('chkAutoHooks'))} ${helpIcon('auto_hooks')}</span></label>
+                        <label class="afa-check-row"><input type="checkbox" data-pref-check="compactInjection" ${settings.compactInjection !== false ? 'checked' : ''} /><span>${escapeHtml(tr('chkCompactMode'))} ${helpIcon('token_budget')}</span></label>
                         <label class="afa-check-row"><input type="checkbox" data-pref-check="syncPresetNarrativeVar" ${settings.syncPresetNarrativeVar ? 'checked' : ''} /><span>${escapeHtml(tr('chkSyncVar'))} ${helpIcon('sync_var')}</span></label>
+                    </div>
+                    <div class="afa-ext-grid" style="margin-top:6px">
+                        <div class="afa-field">
+                            <span class="afa-field-label">${escapeHtml(tr('fieldOutletCap'))}</span>
+                            <input type="number" min="0" max="4000" step="50" class="afa-input" data-pref-num="maxOutletTokens" value="${settings.maxOutletTokens ?? 650}" />
+                        </div>
+                        <div class="afa-field">
+                            <span class="afa-field-label">${escapeHtml(tr('fieldMaxKnows'))}</span>
+                            <input type="number" min="1" max="20" class="afa-input" data-pref-num="maxKnowsPerChar" value="${settings.maxKnowsPerChar ?? 6}" />
+                        </div>
+                        <div class="afa-field">
+                            <span class="afa-field-label">${escapeHtml(tr('fieldPulseEvery'))}</span>
+                            <select class="afa-select" data-pref-num="autoPulseInterval">
+                                <option value="1" ${(Number(settings.autoPulseInterval) || 1) === 1 ? 'selected' : ''}>${escapeHtml(tr('pulseEvery1'))}</option>
+                                <option value="2" ${Number(settings.autoPulseInterval) === 2 ? 'selected' : ''}>${escapeHtml(tr('pulseEvery2'))}</option>
+                                <option value="3" ${Number(settings.autoPulseInterval) === 3 ? 'selected' : ''}>${escapeHtml(tr('pulseEvery3'))}</option>
+                                <option value="5" ${Number(settings.autoPulseInterval) === 5 ? 'selected' : ''}>${escapeHtml(tr('pulseEvery5'))}</option>
+                            </select>
+                        </div>
                     </div>
                     <div class="afa-ext-grid" style="margin-top:6px">
                         <div class="afa-field">
@@ -4192,6 +4811,7 @@ function rerenderExtensionsPanel() {
     const body = document.getElementById('afa_ext_settings_body');
     if (!body) return;
     body.innerHTML = renderExtensionsControlCenterHtml();
+    mountFieldTokenCounters(body);
     bindTopSettingsQuickButtons();
 }
 
@@ -4267,6 +4887,7 @@ function bindSettingsPanelEvents() {
     body.addEventListener('input', (e) => {
         const target = e.target;
         if (!target) return;
+        updateSingleFieldTokenCounter(target);
         const role = target.dataset?.promptRole;
         if (role) {
             const settings = getSettings();
@@ -4726,6 +5347,83 @@ function autoFitCompactTextareas(root) {
     });
 }
 
+function shouldAttachTokenCounter(el) {
+    if (!el || !el.tagName) return false;
+    const tag = String(el.tagName).toUpperCase();
+    if (tag === 'TEXTAREA') return true;
+    if (tag === 'INPUT') {
+        const type = String(el.type || 'text').toLowerCase();
+        if (type !== 'text') return false;
+        // Skip technical API config fields (URL, model ID, outlet slug, connection name)
+        if (el.id && el.id.startsWith('afa_ce_')) return false;
+        if (el.dataset?.prefText) return false;
+        return true;
+    }
+    return false;
+}
+
+function updateSingleFieldTokenCounter(el) {
+    if (!shouldAttachTokenCounter(el)) return;
+    const nextEl = el.nextElementSibling;
+    if (!nextEl || !nextEl.classList?.contains?.('afa-input-tok-footer')) return;
+    const count = estimateTokensSync(el.value || '');
+    nextEl.textContent = `${count} ${tr('tokUnit')}`;
+    nextEl.classList.toggle('is-long', count > 180);
+}
+
+function mountFieldTokenCounters(root) {
+    if (!root || typeof root.querySelectorAll !== 'function') return;
+    root.querySelectorAll('textarea, input[type="text"]').forEach((el) => {
+        if (!shouldAttachTokenCounter(el)) return;
+        let footer = el.nextElementSibling;
+        if (!footer || !footer.classList?.contains?.('afa-input-tok-footer')) {
+            if (typeof document.createElement !== 'function' || typeof el.insertAdjacentElement !== 'function') return;
+            footer = document.createElement('div');
+            footer.className = 'afa-input-tok-footer';
+            el.insertAdjacentElement('afterend', footer);
+        }
+        updateSingleFieldTokenCounter(el);
+    });
+}
+
+function renderSecTokenBadge(secInfo) {
+    if (!secInfo) return '';
+    if (!secInfo.enabled) {
+        return `<span class="afa-sec-tok-badge is-zero">${escapeHtml(tr('secTokOff'))}</span>`;
+    }
+    return `<span class="afa-sec-tok-badge">${escapeHtml(tr('secTokOutlet', { count: secInfo.tokens || 0 }))}</span>`;
+}
+
+function renderBackstageZeroBadge() {
+    return `<span class="afa-sec-tok-badge is-zero">${escapeHtml(tr('secTokBackstage'))}</span>`;
+}
+
+function refreshHeaderTokenPillDOM() {
+    const btn = document.getElementById('afa_header_tok_pill');
+    const breakdown = getCurrentOutletBreakdown();
+    const maxCap = Math.max(0, Number(getSettings().maxOutletTokens) || 0);
+    const tok = breakdown.totalTokens || 0;
+
+    if (btn) {
+        const prefix = breakdown.exact ? '' : '~';
+        btn.textContent = tr('headerTokPill', { prefix, count: tok });
+        const warnThreshold = maxCap > 0 ? Math.round(maxCap * 0.8) : 550;
+        const highThreshold = maxCap > 0 ? maxCap : 950;
+        btn.classList.toggle('is-warn', tok >= warnThreshold && tok <= highThreshold);
+        btn.classList.toggle('is-high', tok > highThreshold);
+    }
+
+    if (!breakdown.exact && breakdown.text) {
+        scheduleExactTokenRefresh(breakdown.text, () => {
+            const pillNow = document.getElementById('afa_header_tok_pill');
+            if (pillNow) {
+                const updated = getCurrentOutletBreakdown();
+                pillNow.textContent = tr('headerTokPill', { prefix: updated.exact ? '' : '~', count: updated.totalTokens });
+            }
+        });
+    }
+}
+
 function attachDraggable(element, handleSelector, posSettingKey, onTap = null) {
     if (!element || typeof element.addEventListener !== 'function') return;
 
@@ -4825,11 +5523,12 @@ function updatePillContent() {
     const st = getEngineStatus();
     const sceneRoman = toRoman(state.scene?.sceneNumber || 1);
     const effectivePacing = state.scene?.pacingOverride || state.scene?.pacingMode || 'drift';
-    const pacingWord = PACING_LABELS[effectivePacing] || effectivePacing;
+    const pacingWord = getPacingLabel(effectivePacing);
+    const outletTok = getCurrentOutletBreakdown().totalTokens || 0;
 
     pill.classList.toggle('is-busy', Boolean(st.busy));
     pill.title = tr('pillHint');
-    const subText = st.busy ? st.label.replace(/^✦\s*/, '') : `${sceneRoman} · ${pacingWord}`;
+    const subText = st.busy ? st.label.replace(/^✦\s*/, '') : `${sceneRoman} · ${pacingWord} · ⚡${outletTok}`;
 
     pill.innerHTML = `
         <span class="afa-pill-label"><span class="afa-pill-star">✦</span> ${escapeHtml(tr('brandShort'))} ── .✦</span>
@@ -4918,8 +5617,15 @@ function mountGlobalUI() {
             win.addEventListener('change', handleWindowChange);
             win.addEventListener('input', (e) => {
                 const t = e.target;
-                if (t && t.classList?.contains?.('afa-textarea-compact')) {
+                if (!t) return;
+                if (t.classList?.contains?.('afa-textarea-compact')) {
                     autoFitSingleTextarea(t);
+                }
+                updateSingleFieldTokenCounter(t);
+                if (t.dataset?.sceneField) {
+                    const st = getStoryState();
+                    st.scene[t.dataset.sceneField] = t.value;
+                    refreshHeaderTokenPillDOM();
                 }
             });
 
@@ -4977,7 +5683,7 @@ function updateWindowStatusLine() {
     const sceneRoman = toRoman(state.scene?.sceneNumber || 1);
     const momentumText = getMomentumLabel(state.scene?.momentum || 'continuous');
     const effectivePacing = state.scene?.pacingOverride || state.scene?.pacingMode || 'drift';
-    const pacingText = PACING_LABELS[effectivePacing] || effectivePacing;
+    const pacingText = getPacingLabel(effectivePacing);
     const loc = state.scene?.location ? ` · ${state.scene.location}` : '';
     el.textContent = `${tr('sceneWord')} ${sceneRoman} · ${momentumText} · ${pacingText}${loc}`;
 }
@@ -5030,6 +5736,7 @@ function openSheet({ title, bodyHtml, confirmLabel = null, cancelLabel = null, h
         `;
         sheet.classList.remove('afa-hidden');
         autoFitCompactTextareas(sheet);
+        mountFieldTokenCounters(sheet);
 
         const firstInput = sheet.querySelector?.('input:not([type="checkbox"]), textarea, select');
         if (firstInput && typeof firstInput.focus === 'function') {
@@ -5085,14 +5792,20 @@ function renderDrawer() {
     const state = getStoryState();
     const shield = Boolean(settings.spoilerShield);
     const langCode = getUiLang().toUpperCase();
+    const breakdown = getCurrentOutletBreakdown();
+    const maxCap = Math.max(0, Number(settings.maxOutletTokens) || 0);
+    const tokCount = breakdown.totalTokens || 0;
+    const tokWarn = tokCount >= (maxCap > 0 ? Math.round(maxCap * 0.8) : 550);
+    const tokHigh = tokCount > (maxCap > 0 ? maxCap : 950);
+    const tokClass = tokHigh ? 'is-high' : (tokWarn ? 'is-warn' : '');
 
     const activeArcsCount = (state.chronicle?.threads || []).filter((t) => t.status === 'active').length;
     const knownCharsCount = (state.knowledgeState?.characters || []).length;
 
     let tabBody = '';
-    if (activeTab === 'threads') tabBody = renderArcsTab(state, settings);
-    else if (activeTab === 'knowledge') tabBody = renderKnowledgeTab(state, settings);
-    else if (activeTab === 'scene') tabBody = renderSceneTab(state, settings);
+    if (activeTab === 'threads') tabBody = renderArcsTab(state, settings, breakdown);
+    else if (activeTab === 'knowledge') tabBody = renderKnowledgeTab(state, settings, breakdown);
+    else if (activeTab === 'scene') tabBody = renderSceneTab(state, settings, breakdown);
     else if (activeTab === 'workshop') tabBody = renderDeskTab(state, settings);
 
     win.innerHTML = `
@@ -5103,10 +5816,18 @@ function renderDrawer() {
                     <div id="afa_status_line" class="afa-status-whisper"></div>
                 </div>
                 <div class="afa-win-controls">
+                    <button type="button" id="afa_header_tok_pill" class="afa-tok-pill ${tokClass}" data-action="open-token-budget" title="${escapeHtml(tr('headerTokHint'))}">
+                        ${escapeHtml(tr('headerTokPill', { prefix: breakdown.exact ? '' : '~', count: tokCount }))}
+                    </button>
+                    ${helpIcon('token_budget')}
                     <button type="button" class="afa-ctrl-pill ${shield ? 'is-fog-on' : 'is-author'}" data-action="toggle-shield" title="${escapeHtml(tr('shieldHint'))}">
                         ${escapeHtml(shield ? tr('shieldOn') : tr('shieldOff'))}
                     </button>
                     ${helpIcon('shield')}
+                    <button type="button" class="afa-ghost-btn" data-action="undo-state" ${canUndoState() ? '' : 'disabled'} title="${escapeHtml(tr('btnUndoHint'))}">
+                        ${escapeHtml(tr('btnUndo'))}
+                    </button>
+                    ${helpIcon('undo')}
                     <button type="button" class="afa-ghost-btn" data-action="run-pulse" title="${escapeHtml(tr('btnSyncSceneHint'))}">
                         ${escapeHtml(tr('btnSyncScene'))}
                     </button>
@@ -5151,11 +5872,14 @@ function renderDrawer() {
 
     updateWindowStatusLine();
     autoFitCompactTextareas(win);
+    mountFieldTokenCounters(win);
+    refreshHeaderTokenPillDOM();
 }
 
 /* ================= Tab 1: Plot Arcs & Stage Cue ================= */
 
-function renderArcsTab(state, settings) {
+function renderArcsTab(state, settings, breakdown = null) {
+    const bd = breakdown || getCurrentOutletBreakdown();
     const shield = Boolean(settings.spoilerShield);
     const brief = state.activeBrief || { mode: 'breathe' };
     const effectivePacing = state.scene?.pacingOverride || state.scene?.pacingMode || 'drift';
@@ -5171,10 +5895,10 @@ function renderArcsTab(state, settings) {
     const briefHtml = `
         <div class="afa-psyche-card is-brief">
             <div class="afa-entry-top">
-                <span class="afa-psyche-tag is-bright">✦ ${escapeHtml(tr('briefHeader', { mode: modeLabel }))} ── .✦ ${helpIcon('stage_direction')}</span>
+                <span class="afa-psyche-tag is-bright">✦ ${escapeHtml(tr('briefHeader', { mode: modeLabel }))} ── .✦ ${helpIcon('stage_direction')} ${renderSecTokenBadge(bd.sections.brief)}</span>
                 <div class="afa-entry-meta">
                     <button type="button" class="afa-text-action is-accent" data-action="cycle-pacing" title="${escapeHtml(tr('cyclePacingHint'))}">
-                        ${isPinnedPacing ? '✦ ' : ''}${escapeHtml(PACING_LABELS[effectivePacing] || effectivePacing)}
+                        ${isPinnedPacing ? '✦ ' : ''}${escapeHtml(getPacingLabel(effectivePacing))}
                     </button>
                     ${helpIcon('pacing_cycle')}
                     ${brief.mode !== 'breathe' ? `<button type="button" class="afa-text-action" data-action="force-breathe" title="${escapeHtml(tr('forceBreatheHint'))}">${escapeHtml(tr('forceBreatheBtn'))}</button>` : ''}
@@ -5273,7 +5997,7 @@ function renderArcsTab(state, settings) {
         ${briefHtml}
 
         <div class="afa-section-bar">
-            <span class="afa-section-title">${escapeHtml(tr('sectionArcsTitle'))} ${helpIcon('plot_arcs')}</span>
+            <span class="afa-section-title">${escapeHtml(tr('sectionArcsTitle'))} ${helpIcon('plot_arcs')} ${renderBackstageZeroBadge()}</span>
             <div class="afa-btn-cluster">
                 <button type="button" class="afa-text-action is-accent" data-action="new-thread">${escapeHtml(tr('btnNewArc'))}</button>
                 ${helpIcon('new_arc')}
@@ -5299,7 +6023,8 @@ function renderArcsTab(state, settings) {
 
 /* ================= Tab 2: Cast & Knowledge ================= */
 
-function renderKnowledgeTab(state, settings) {
+function renderKnowledgeTab(state, settings, breakdown = null) {
+    const bd = breakdown || getCurrentOutletBreakdown();
     const shield = Boolean(settings.spoilerShield);
     const chars = state.knowledgeState?.characters || [];
     const edges = state.characterWeb?.edges || [];
@@ -5310,8 +6035,12 @@ function renderKnowledgeTab(state, settings) {
 
     return `
         <div class="afa-section-bar">
-            <span class="afa-section-title">${escapeHtml(tr('sectionFirewallTitle'))} ${helpIcon('firewall')}</span>
-            <button type="button" class="afa-text-action is-accent" data-action="add-knowledge-char">${escapeHtml(tr('btnAddCharacter'))}</button>
+            <span class="afa-section-title">${escapeHtml(tr('sectionFirewallTitle'))} ${helpIcon('firewall')} ${renderSecTokenBadge(bd.sections.knowledge)}</span>
+            <div class="afa-btn-cluster">
+                <button type="button" class="afa-text-action" data-action="run-pulse-cast" title="${escapeHtml(tr('btnSyncCastOnlyHint'))}">${escapeHtml(tr('btnSyncCastOnly'))}</button>
+                ${helpIcon('sync_cast')}
+                <button type="button" class="afa-text-action is-accent" data-action="add-knowledge-char">${escapeHtml(tr('btnAddCharacter'))}</button>
+            </div>
         </div>
 
         ${chars.length === 0
@@ -5363,7 +6092,7 @@ function renderKnowledgeTab(state, settings) {
             }).join('')}
 
         <div class="afa-section-bar" style="margin-top:6px">
-            <span class="afa-section-title">${escapeHtml(tr('sectionWebTitle'))} ${helpIcon('web')}</span>
+            <span class="afa-section-title">${escapeHtml(tr('sectionWebTitle'))} ${helpIcon('web')} ${renderSecTokenBadge(bd.sections.web)}</span>
             <button type="button" class="afa-text-action is-accent" data-action="add-web-edge">${escapeHtml(tr('btnAddRelation'))}</button>
         </div>
 
@@ -5392,7 +6121,8 @@ function renderKnowledgeTab(state, settings) {
 
 /* ================= Tab 3: Scene & Ledger ================= */
 
-function renderSceneTab(state, settings) {
+function renderSceneTab(state, settings, breakdown = null) {
+    const bd = breakdown || getCurrentOutletBreakdown();
     const shield = Boolean(settings.spoilerShield);
     const sc = state.scene || {};
     const offScreen = state.chronicle?.offScreen || [];
@@ -5404,18 +6134,32 @@ function renderSceneTab(state, settings) {
     return `
         <div class="afa-psyche-card">
             <div class="afa-entry-top">
-                <span class="afa-psyche-tag is-bright">${escapeHtml(tr('sceneCardTitle', { roman: toRoman(sc.sceneNumber || 1) }))} ${helpIcon('scene_protocol')}</span>
-                <button type="button" class="afa-text-action is-accent" data-action="advance-scene-manual" title="${escapeHtml(tr('btnNextSceneHint'))}">${escapeHtml(tr('btnNextScene'))}</button>
+                <span class="afa-psyche-tag is-bright">${escapeHtml(tr('sceneCardTitle', { roman: toRoman(sc.sceneNumber || 1) }))} ${helpIcon('scene_protocol')} ${renderSecTokenBadge(bd.sections.scene)}</span>
+                <div class="afa-btn-cluster">
+                    <button type="button" class="afa-text-action" data-action="run-pulse-scene" title="${escapeHtml(tr('btnSyncSceneOnlyHint'))}">${escapeHtml(tr('btnSyncSceneOnly'))}</button>
+                    ${helpIcon('sync_scene')}
+                    <button type="button" class="afa-text-action is-accent" data-action="advance-scene-manual" title="${escapeHtml(tr('btnNextSceneHint'))}">${escapeHtml(tr('btnNextScene'))}</button>
+                </div>
             </div>
 
             <div class="afa-grid-2">
                 <div class="afa-field">
-                    <span class="afa-field-label">${escapeHtml(tr('fieldDateTime'))}</span>
-                    <textarea class="afa-textarea afa-textarea-compact" rows="2" data-scene-field="dateTime" placeholder="${escapeHtml(tr('phDateTime'))}">${escapeHtml(sc.dateTime || '')}</textarea>
+                    <span class="afa-field-label" style="display:flex;align-items:center;justify-content:space-between">
+                        <span>${escapeHtml(tr('fieldDateTime'))} ${helpIcon('lock_field')}</span>
+                        <button type="button" class="afa-lock-btn ${sc.lockDateTime ? 'is-locked' : ''}" data-action="toggle-lock-datetime" title="${escapeHtml(tr('lockFieldHint'))}">
+                            ${sc.lockDateTime ? `🔒 ${escapeHtml(tr('lockedBadge'))}` : '🔓'}
+                        </button>
+                    </span>
+                    <textarea class="afa-textarea afa-textarea-compact ${sc.lockDateTime ? 'is-locked-field' : ''}" rows="2" data-scene-field="dateTime" placeholder="${escapeHtml(tr('phDateTime'))}">${escapeHtml(sc.dateTime || '')}</textarea>
                 </div>
                 <div class="afa-field">
-                    <span class="afa-field-label">${escapeHtml(tr('fieldLocation'))}</span>
-                    <textarea class="afa-textarea afa-textarea-compact" rows="2" data-scene-field="location" placeholder="${escapeHtml(tr('phLocation'))}">${escapeHtml(sc.location || '')}</textarea>
+                    <span class="afa-field-label" style="display:flex;align-items:center;justify-content:space-between">
+                        <span>${escapeHtml(tr('fieldLocation'))}</span>
+                        <button type="button" class="afa-lock-btn ${sc.lockLocation ? 'is-locked' : ''}" data-action="toggle-lock-location" title="${escapeHtml(tr('lockFieldHint'))}">
+                            ${sc.lockLocation ? `🔒 ${escapeHtml(tr('lockedBadge'))}` : '🔓'}
+                        </button>
+                    </span>
+                    <textarea class="afa-textarea afa-textarea-compact ${sc.lockLocation ? 'is-locked-field' : ''}" rows="2" data-scene-field="location" placeholder="${escapeHtml(tr('phLocation'))}">${escapeHtml(sc.location || '')}</textarea>
                 </div>
             </div>
 
@@ -5446,7 +6190,7 @@ function renderSceneTab(state, settings) {
         </div>
 
         <div class="afa-section-bar">
-            <span class="afa-section-title">${escapeHtml(tr('sectionOffStage'))} ${helpIcon('offstage')}</span>
+            <span class="afa-section-title">${escapeHtml(tr('sectionOffStage'))} ${helpIcon('offstage')} ${renderBackstageZeroBadge()}</span>
         </div>
         ${offScreen.length === 0
             ? `<div class="afa-empty-state">${escapeHtml(tr('emptyOffStage'))}</div>`
@@ -5467,7 +6211,7 @@ function renderSceneTab(state, settings) {
             `).join('')}
 
         <div class="afa-section-bar">
-            <span class="afa-section-title">${escapeHtml(tr('sectionEvidence'))} ${helpIcon('evidence')}</span>
+            <span class="afa-section-title">${escapeHtml(tr('sectionEvidence'))} ${helpIcon('evidence')} ${renderSecTokenBadge(bd.sections.intel)}</span>
             <div class="afa-btn-cluster">
                 <button type="button" class="afa-text-action is-accent" data-action="add-intel">${escapeHtml(tr('btnAddFact'))}</button>
                 <button type="button" class="afa-text-action is-accent" data-action="add-unresolved">${escapeHtml(tr('btnAddQuestion'))}</button>
@@ -5495,10 +6239,11 @@ function renderSceneTab(state, settings) {
 
         <div class="afa-psyche-card" style="margin-top:4px">
             <div class="afa-entry-top">
-                <span class="afa-psyche-tag">${escapeHtml(tr('sectionLedgerTools'))} ${helpIcon('ledger_tools')}</span>
+                <span class="afa-psyche-tag">${escapeHtml(tr('sectionLedgerTools'))} ${helpIcon('ledger_tools')} ${helpIcon('memorybook')}</span>
             </div>
             <div class="afa-card-actions" style="border-top:none;padding-top:0">
-                <button type="button" class="afa-text-action is-accent" data-action="import-legacy">${escapeHtml(tr('btnImportLegacy'))}</button>
+                <button type="button" class="afa-text-action is-accent" data-action="open-memorybook-card">${escapeHtml(tr('btnMemoryBook'))}</button>
+                <button type="button" class="afa-text-action" data-action="import-legacy">${escapeHtml(tr('btnImportLegacy'))}</button>
                 <button type="button" class="afa-text-action" data-action="preview-injection">${escapeHtml(tr('btnPreviewPrompt'))}</button>
                 <button type="button" class="afa-text-action" data-action="export-state">${escapeHtml(tr('btnExportJson'))}</button>
                 <button type="button" class="afa-text-action" data-action="import-state">${escapeHtml(tr('btnImportJson'))}</button>
@@ -5560,6 +6305,143 @@ function renderDeskTab(_state, settings) {
             `).join('')}
         ` : ''}
     `;
+}
+
+async function openTokenBudgetModal() {
+    const sheet = document.getElementById('afa_sheet');
+    if (!sheet) return;
+
+    const renderModalInner = () => {
+        const settings = getSettings();
+        const bd = getCurrentOutletBreakdown();
+        const cap = Math.max(0, Number(settings.maxOutletTokens) || 0);
+        const pct = cap > 0 ? Math.min(100, Math.round((bd.totalTokens / cap) * 100)) : Math.min(100, Math.round((bd.totalTokens / 800) * 100));
+        const warnFill = cap > 0 ? bd.totalTokens >= Math.round(cap * 0.85) : bd.totalTokens >= 600;
+        const capLabel = cap > 0 ? `${cap} ${tr('tokUnit')}` : tr('tokSummaryUnlimited');
+        const tokMethod = bd.exact ? tr('tokSummaryExact') : tr('tokSummaryEst');
+
+        const secRows = [
+            { key: 'scene', label: tr('tokSecScene'), info: bd.sections.scene },
+            { key: 'knowledge', label: tr('tokSecKnowledge'), info: bd.sections.knowledge },
+            { key: 'web', label: tr('tokSecWeb'), info: bd.sections.web },
+            { key: 'intel', label: tr('tokSecIntel'), info: bd.sections.intel },
+            { key: 'brief', label: tr('tokSecBrief'), info: bd.sections.brief },
+        ];
+
+        return `
+            <div class="afa-psyche-card" style="padding:10px 12px">
+                <div class="afa-row-between">
+                    <span class="afa-field-label" style="margin:0">${escapeHtml(tr('tokSummaryTitle'))}</span>
+                    <span class="afa-psyche-tag is-bright">⚡ ${bd.exact ? '' : '~'}${bd.totalTokens} ${escapeHtml(tr('tokUnit'))} / ${escapeHtml(capLabel)} <span style="opacity:0.55;font-size:10px">(${escapeHtml(tokMethod)})</span></span>
+                </div>
+                <div class="afa-budget-meter">
+                    <div class="afa-budget-meter-fill ${warnFill ? 'is-warn' : ''}" style="width:${pct}%"></div>
+                </div>
+                ${bd.trimmed ? `<div class="afa-sub-line" style="color:rgba(240,206,142,0.92);font-size:11.8px;margin-top:4px">${escapeHtml(tr('tokTrimmedNote', { max: cap }))}</div>` : ''}
+                <div class="afa-sub-line" style="font-size:11.5px;opacity:0.72;margin-top:4px">${escapeHtml(tr('tokBackstageReassurance'))}</div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:4px">
+                ${secRows.map((r) => `
+                    <label class="afa-budget-breakdown-row" style="cursor:pointer">
+                        <span style="display:inline-flex;align-items:center;gap:7px">
+                            <input type="checkbox" data-tok-sec="${r.key}" ${r.info.enabled ? 'checked' : ''} />
+                            <span>${escapeHtml(r.label)}</span>
+                        </span>
+                        <span class="afa-sec-tok-badge ${r.info.enabled ? '' : 'is-zero'}">
+                            ${r.info.enabled ? `⚡ ${r.info.tokens} ${escapeHtml(tr('tokUnit'))}` : `0 ${escapeHtml(tr('tokUnit'))}`}
+                        </span>
+                    </label>
+                `).join('')}
+            </div>
+
+            <div class="afa-psyche-card" style="padding:10px 12px">
+                <div class="afa-field-label" style="margin-bottom:6px">${escapeHtml(tr('tokControlsTitle'))}</div>
+                <label class="afa-check-row" style="margin-bottom:8px">
+                    <input type="checkbox" data-tok-compact="1" ${settings.compactInjection !== false ? 'checked' : ''} />
+                    <span>${escapeHtml(tr('chkCompactMode'))}</span>
+                </label>
+                <div class="afa-grid-2">
+                    <div class="afa-field">
+                        <span class="afa-field-label">${escapeHtml(tr('fieldOutletCap'))}</span>
+                        <input type="number" min="0" max="4000" step="50" class="afa-input" data-tok-cap="1" value="${settings.maxOutletTokens ?? 650}" />
+                    </div>
+                    <div class="afa-field">
+                        <span class="afa-field-label">${escapeHtml(tr('fieldMaxKnows'))}</span>
+                        <input type="number" min="1" max="20" class="afa-input" data-tok-knows="1" value="${settings.maxKnowsPerChar ?? 6}" />
+                    </div>
+                </div>
+                <div class="afa-field" style="margin-top:6px">
+                    <span class="afa-field-label">${escapeHtml(tr('fieldPulseEvery'))}</span>
+                    <select class="afa-select" data-tok-cadence="1">
+                        <option value="1" ${(Number(settings.autoPulseInterval) || 1) === 1 ? 'selected' : ''}>${escapeHtml(tr('pulseEvery1'))}</option>
+                        <option value="2" ${Number(settings.autoPulseInterval) === 2 ? 'selected' : ''}>${escapeHtml(tr('pulseEvery2'))}</option>
+                        <option value="3" ${Number(settings.autoPulseInterval) === 3 ? 'selected' : ''}>${escapeHtml(tr('pulseEvery3'))}</option>
+                        <option value="5" ${Number(settings.autoPulseInterval) === 5 ? 'selected' : ''}>${escapeHtml(tr('pulseEvery5'))}</option>
+                    </select>
+                </div>
+            </div>
+
+            <pre class="afa-code-block" style="max-height:190px">${escapeHtml(bd.text || tr('previewEmpty'))}</pre>
+        `;
+    };
+
+    const onLiveModalChange = (e) => {
+        const t = e.target;
+        if (!t) return;
+        const s = getSettings();
+        let changed = false;
+
+        if (t.dataset?.tokSec) {
+            s.outletSections[t.dataset.tokSec] = Boolean(t.checked);
+            changed = true;
+        } else if (t.dataset?.tokCompact) {
+            s.compactInjection = Boolean(t.checked);
+            changed = true;
+        } else if (t.dataset?.tokCap) {
+            s.maxOutletTokens = Math.max(0, Math.min(4000, Number(t.value) || 0));
+            changed = true;
+        } else if (t.dataset?.tokKnows) {
+            s.maxKnowsPerChar = Math.max(1, Math.min(20, Number(t.value) || 6));
+            changed = true;
+        } else if (t.dataset?.tokCadence) {
+            s.autoPulseInterval = Math.max(1, Number(t.value) || 1);
+            changed = true;
+        }
+
+        if (changed) {
+            saveSettings();
+            refreshPromptInjection();
+            syncSettingsInputs();
+            const bodyContainer = sheet.querySelector?.('.afa-sheet-body');
+            if (bodyContainer) {
+                bodyContainer.innerHTML = renderModalInner();
+            }
+            refreshHeaderTokenPillDOM();
+        }
+    };
+
+    sheet.addEventListener?.('change', onLiveModalChange);
+    try {
+        const initialBd = getCurrentOutletBreakdown();
+        if (!initialBd.exact && initialBd.text) {
+            scheduleExactTokenRefresh(initialBd.text, () => {
+                const bodyContainer = sheet.querySelector?.('.afa-sheet-body');
+                if (bodyContainer && !sheet.classList.contains('afa-hidden')) {
+                    bodyContainer.innerHTML = renderModalInner();
+                }
+            });
+        }
+        await openSheet({
+            title: tr('modalPreviewTitle'),
+            bodyHtml: renderModalInner(),
+            confirmLabel: tr('btnClose'),
+            hideCancel: true,
+        });
+    } finally {
+        sheet.removeEventListener?.('change', onLiveModalChange);
+        renderDrawer();
+    }
 }
 
 /* ================= Event Delegation & In-Window Actions ================= */
@@ -5633,8 +6515,63 @@ async function handleWindowClick(e) {
         }
 
         case 'run-pulse': {
-            await runPulseCycle({ manual: true });
+            await runPulseCycle({ manual: true, scope: 'all' });
             renderDrawer();
+            break;
+        }
+
+        case 'run-pulse-cast': {
+            await runPulseCycle({ manual: true, scope: 'cast' });
+            renderDrawer();
+            break;
+        }
+
+        case 'run-pulse-scene': {
+            await runPulseCycle({ manual: true, scope: 'scene' });
+            renderDrawer();
+            break;
+        }
+
+        case 'undo-state': {
+            const restored = await undoStoryState();
+            if (restored) {
+                refreshPromptInjection();
+                renderDrawer();
+                notify('info', tr('toastUndone'));
+            }
+            break;
+        }
+
+        case 'toggle-lock-datetime': {
+            state.scene.lockDateTime = !state.scene.lockDateTime;
+            await saveStoryState(state);
+            renderDrawer();
+            break;
+        }
+
+        case 'toggle-lock-location': {
+            state.scene.lockLocation = !state.scene.lockLocation;
+            await saveStoryState(state);
+            renderDrawer();
+            break;
+        }
+
+        case 'open-memorybook-card': {
+            const digest = formatMemoryBookDigest(state);
+            const res = await openSheet({
+                title: tr('modalMemoryBookTitle'),
+                bodyHtml: `<textarea name="digest" class="afa-textarea" rows="8">${escapeHtml(digest)}</textarea>`,
+                confirmLabel: tr('btnCopyMemoryBook'),
+                cancelLabel: tr('btnClose'),
+            });
+            if (res && res.digest !== undefined) {
+                try {
+                    await navigator.clipboard?.writeText?.(String(res.digest));
+                    notify('success', tr('toastMemoryCopied'));
+                } catch {
+                    notify('info', tr('toastMemoryCopied'));
+                }
+            }
             break;
         }
 
@@ -6098,14 +7035,9 @@ async function handleWindowClick(e) {
             break;
         }
 
+        case 'open-token-budget':
         case 'preview-injection': {
-            const block = getFormattedWriterBlock({ markConsumed: false }) || tr('previewEmpty');
-            await openSheet({
-                title: tr('modalPreviewTitle'),
-                bodyHtml: `<pre class="afa-code-block">${escapeHtml(block)}</pre>`,
-                confirmLabel: tr('btnClose'),
-                hideCancel: true,
-            });
+            await openTokenBudgetModal();
             break;
         }
 
@@ -6377,6 +7309,8 @@ function mountSettingsPanel() {
 
     const html = getFallbackSettingsHtml();
     $(container).prepend(html);
+    const body = document.getElementById('afa_ext_settings_body');
+    if (body) mountFieldTokenCounters(body);
     bindSettingsPanelEvents();
     return true;
 }
@@ -6395,12 +7329,14 @@ function ensureAllUiMounted() {
     }
 }
 
+let aiRepliesSinceLastPulse = 0;
+
 async function handleCharacterReplyFinished() {
     if (isInternalAdviseCall()) return;
 
     const context = SillyTavern.getContext();
     const settings = getSettings();
-    if (!settings.enabled || !settings.autoPulse || !settings.workers?.pulse?.enabled) return;
+    if (!settings.enabled) return;
 
     const chat = context.chat;
     if (!Array.isArray(chat) || chat.length === 0) return;
@@ -6413,8 +7349,28 @@ async function handleCharacterReplyFinished() {
     if (lastAutoProcessedKey === key) return;
     lastAutoProcessedKey = key;
 
+    aiRepliesSinceLastPulse += 1;
+    const cadence = Math.max(1, Number(settings.autoPulseInterval) || 1);
+    const shouldSkipForCadence = (aiRepliesSinceLastPulse % cadence) !== 0;
+
+    // Zero-cost immediate timeline stamp capture if autoPulse is disabled or skipped by cadence
+    if (!settings.autoPulse || !settings.workers?.pulse?.enabled || shouldSkipForCadence) {
+        reconcileTimelineWithChat();
+        const stamp = extractInlineTimelineStamp(lastMes.mes || '');
+        if (stamp) {
+            const state = getStoryState();
+            if (!state.scene.lockDateTime && stamp.dateTime) state.scene.dateTime = stamp.dateTime;
+            if (!state.scene.lockLocation && stamp.location) state.scene.location = stamp.location;
+            await saveStoryState(state, { recordSnapshot: true, mesId: lastIdx, swipeId: lastMes.swipe_id ?? 0 });
+            refreshPromptInjection();
+            syncFloatingVisibility();
+        }
+        return;
+    }
+
+    aiRepliesSinceLastPulse = 0;
     setTimeout(async () => {
-        await runPulseCycle({ manual: false });
+        await runPulseCycle({ manual: false, scope: 'all' });
         syncFloatingVisibility();
     }, 150);
 }
@@ -6434,6 +7390,7 @@ function wireEvents() {
     if (eventTypes.CHAT_CHANGED) {
         eventSource.on(eventTypes.CHAT_CHANGED, () => {
             lastAutoProcessedKey = '';
+            aiRepliesSinceLastPulse = 0;
             clearWiOutletBuffer();
             getStoryState();
             reconcileTimelineWithChat();
@@ -6527,7 +7484,7 @@ async function initActaveFictionAdvise() {
         console.error("[Actave's Fiction Advise] Initial prompt sync error:", err);
     }
 
-    console.log("[Actave's Fiction Advise] v1.5.1 Ready — resizable floating window, ? help popovers, Extensions Control Center, editable prompts, and native {{actave_advise}} / {{outlet::ActaveAdvise}} bridge active.");
+    console.log("[Actave's Fiction Advise] v1.7.0 Ready — live outlet & per-field token counters, Lean Mode (~40% fewer tokens), token cap, delta sync, and MemoryBooks chronology active.");
 }
 
 if (typeof jQuery !== 'undefined') {

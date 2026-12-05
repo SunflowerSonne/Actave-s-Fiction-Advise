@@ -581,6 +581,144 @@
 }
 
 /* --- Corner Resize Handle for Floating Window --- */
+.afa-lock-btn {
+    background: none;
+    border: none;
+    padding: 0 3px;
+    cursor: pointer;
+    font-size: 11px;
+    line-height: 1;
+    color: rgba(200, 206, 226, 0.42);
+    transition: color 0.15s ease, opacity 0.15s ease;
+}
+
+.afa-lock-btn:hover {
+    color: rgba(230, 236, 248, 0.88);
+}
+
+.afa-lock-btn.is-locked {
+    color: rgba(226, 198, 144, 0.95);
+}
+
+.afa-textarea.is-locked-field {
+    border-left-color: rgba(226, 198, 144, 0.58) !important;
+    background: rgba(16, 15, 12, 0.68) !important;
+}
+
+.afa-ghost-btn:disabled {
+    opacity: 0.32;
+    cursor: default;
+    pointer-events: none;
+}
+
+/* --- Token Counters & Outlet Budget UI (v1.7.0) --- */
+.afa-tok-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    border: 1px solid rgba(164, 214, 190, 0.28);
+    background: rgba(18, 28, 25, 0.72);
+    color: rgba(190, 232, 210, 0.92);
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+    white-space: nowrap;
+}
+
+.afa-tok-pill:hover {
+    border-color: rgba(185, 235, 210, 0.55);
+    background: rgba(24, 38, 34, 0.88);
+}
+
+.afa-tok-pill.is-warn {
+    border-color: rgba(232, 196, 128, 0.42);
+    background: rgba(34, 27, 16, 0.76);
+    color: rgba(242, 212, 152, 0.95);
+}
+
+.afa-tok-pill.is-high {
+    border-color: rgba(236, 146, 146, 0.48);
+    background: rgba(38, 18, 20, 0.78);
+    color: rgba(248, 178, 178, 0.96);
+}
+
+.afa-sec-tok-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 10.5px;
+    letter-spacing: 0.02em;
+    color: rgba(186, 224, 206, 0.82);
+    background: rgba(22, 34, 30, 0.62);
+    border: 1px solid rgba(164, 214, 190, 0.18);
+    font-weight: 400;
+    text-transform: none;
+}
+
+.afa-sec-tok-badge.is-zero {
+    color: rgba(186, 192, 212, 0.52);
+    background: rgba(20, 22, 30, 0.48);
+    border-color: rgba(190, 196, 220, 0.12);
+}
+
+.afa-input-tok-footer {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    margin-top: 2px;
+    padding-right: 2px;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 10.5px;
+    line-height: 1.2;
+    color: rgba(184, 192, 216, 0.46);
+    user-select: none;
+    pointer-events: none;
+}
+
+.afa-input-tok-footer.is-long {
+    color: rgba(234, 198, 134, 0.82);
+}
+
+.afa-budget-meter {
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(210, 216, 238, 0.1);
+    overflow: hidden;
+    margin-top: 5px;
+}
+
+.afa-budget-meter-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, rgba(142, 210, 182, 0.82), rgba(186, 222, 248, 0.86));
+    transition: width 0.2s ease;
+}
+
+.afa-budget-meter-fill.is-warn {
+    background: linear-gradient(90deg, rgba(228, 190, 118, 0.85), rgba(238, 160, 118, 0.9));
+}
+
+.afa-budget-breakdown-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 8px;
+    border-radius: 5px;
+    background: rgba(16, 18, 26, 0.54);
+    border: 1px solid rgba(210, 216, 240, 0.07);
+    font-size: 12.4px;
+}
+
 .afa-resize-handle {
     position: absolute;
     right: 0;
