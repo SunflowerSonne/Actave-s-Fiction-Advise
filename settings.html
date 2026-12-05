@@ -1,0 +1,87 @@
+<div class="actaves-fiction-advise-settings">
+    <div class="inline-drawer">
+        <div class="inline-drawer-toggle inline-drawer-header">
+            <b>✒️ Actave's Fiction Advise</b>
+            <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
+        </div>
+        <div class="inline-drawer-content actaves-fiction-advise-settings-body">
+            <div class="al-settings-hero">
+                <button id="al_open_drawer_btn" class="menu_button menu_button_icon al-primary-btn" type="button">
+                    <i class="fa-solid fa-feather-pointed"></i>
+                    <span>Открыть панель Actave's Fiction Advise</span>
+                </button>
+            </div>
+
+            <label class="checkbox_label" for="al_enabled">
+                <input id="al_enabled" type="checkbox" />
+                <span>Включить Actave's Fiction Advise (память сцены и режиссура)</span>
+            </label>
+
+            <label class="checkbox_label" for="al_spoiler_shield">
+                <input id="al_spoiler_shield" type="checkbox" />
+                <span>🛡️ Туман войны (скрывать спойлеры Шоураннера от игрока)</span>
+            </label>
+
+            <label class="checkbox_label" for="al_auto_pulse">
+                <input id="al_auto_pulse" type="checkbox" />
+                <span>Авто-Архивариус (обновлять сцену, знания и связи после ответа ИИ)</span>
+            </label>
+
+            <label class="checkbox_label" for="al_auto_director">
+                <input id="al_auto_director" type="checkbox" />
+                <span>Авто-Шоураннер (просыпается на смене сцены, таймскипе или застое)</span>
+            </label>
+
+            <label class="checkbox_label" for="al_auto_hooks">
+                <input id="al_auto_hooks" type="checkbox" />
+                <span>Разрешить Шоураннеру самому придумывать скрытые сюжетные нити</span>
+            </label>
+
+            <label class="checkbox_label" for="al_sync_narrative_var">
+                <input id="al_sync_narrative_var" type="checkbox" />
+                <span>Синхронизировать <code>narrative_shape</code> пресета с пульсом истории</span>
+            </label>
+
+            <hr class="sysHR" />
+
+            <div class="al-field-grid">
+                <div class="al-field">
+                    <label for="al_state_language">Язык записей трекера</label>
+                    <select id="al_state_language" class="text_pole">
+                        <option value="ru">Русский</option>
+                        <option value="en">English</option>
+                        <option value="match">Подстраивать под язык чата</option>
+                    </select>
+                </div>
+
+                <div class="al-field">
+                    <label for="al_injection_mode">Способ инъекции в промпт</label>
+                    <select id="al_injection_mode" class="text_pole">
+                        <option value="auto">Авто (макрос {{actave_advise}} или глубина)</option>
+                        <option value="extension_prompt">Всегда на глубину чата (любой пресет)</option>
+                        <option value="macro_only">Только через макрос {{actave_advise}}</option>
+                    </select>
+                </div>
+
+                <div class="al-field">
+                    <label for="al_injection_depth">Глубина инъекции (In-Chat Depth)</label>
+                    <input id="al_injection_depth" type="number" min="0" max="50" class="text_pole" />
+                </div>
+
+                <div class="al-field">
+                    <label for="al_default_seeds">Мин. сцен подводки до выстрела ружья</label>
+                    <input id="al_default_seeds" type="number" min="1" max="8" class="text_pole" />
+                </div>
+
+                <div class="al-field">
+                    <label for="al_max_threads">Макс. активных сюжетных нитей</label>
+                    <input id="al_max_threads" type="number" min="1" max="10" class="text_pole" />
+                </div>
+            </div>
+
+            <div class="al-settings-hint">
+                Настройка отдельных API-профилей (Connection Profiles и сохранённых подключений для Архивариуса, Шоураннера и Мастерской) доступна во вкладке <b>«🔌 API»</b> внутри панели Actave's Fiction Advise.
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,13 @@
+{
+    "display_name": "Actave's Fiction Advise",
+    "loading_order": 35,
+    "requires": [],
+    "optional": [],
+    "js": "index.js",
+    "css": "style.css",
+    "author": "Sunflower",
+    "version": "1.1.0",
+    "homePage": "https://github.com/sunflower/actaves-fiction-advise",
+    "auto_update": false,
+    "generate_interceptor": "actaveFictionAdviseInterceptor"
+}
