@@ -1,0 +1,689 @@
+/* ==========================================================================
+ * Actave's Fiction Advise — Editorial UI inspired by Character Psyche
+ * Quiet slate-obsidian surfaces, asymmetric organic borders, tracked small-caps
+ * "✦ NAME ── .✦" headers, and Literata / Georgia book typography.
+ * ========================================================================== */
+
+/* --- Settings Drawer inside SillyTavern Extensions Menu --- */
+.actaves-fiction-advise-settings-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 6px;
+}
+
+.afa-settings-card {
+    background: linear-gradient(176deg, rgba(18, 19, 25, 0.78), rgba(10, 11, 15, 0.72));
+    border-left: 2px solid rgba(210, 212, 238, 0.28);
+    border-top: 1px solid rgba(210, 212, 238, 0.14);
+    border-right: 1px solid rgba(210, 212, 238, 0.08);
+    border-bottom: 1px solid rgba(210, 212, 238, 0.07);
+    border-radius: 3px 9px 5px 11px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.afa-settings-note {
+    font-family: 'Literata', Georgia, serif;
+    font-size: 0.86em;
+    color: rgba(215, 220, 232, 0.62);
+    line-height: 1.45;
+}
+
+/* --- Sendbar Subtle Icon --- */
+.afa-sendbar-icon {
+    cursor: pointer;
+    padding: 6px 8px;
+    opacity: 0.65;
+    transition: opacity 0.2s ease, color 0.2s ease;
+}
+
+.afa-sendbar-icon:hover {
+    opacity: 1;
+    color: rgba(210, 225, 218, 0.95);
+}
+
+.afa-sendbar-icon.is-busy {
+    opacity: 1;
+    color: rgba(185, 212, 198, 0.95);
+    animation: afaStarBreathe 1.8s infinite ease-in-out;
+}
+
+@keyframes afaStarBreathe {
+    0%, 100% { opacity: 0.38; }
+    50% { opacity: 0.96; }
+}
+
+/* --- Floating Minimized Pill (when window is closed & extension enabled) --- */
+.afa-pill {
+    position: fixed;
+    right: 22px;
+    bottom: 84px;
+    z-index: 3040;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    background: linear-gradient(176deg, rgba(20, 22, 28, 0.90), rgba(10, 11, 15, 0.92));
+    border-left: 2px solid rgba(210, 214, 238, 0.30);
+    border-top: 1px solid rgba(210, 214, 238, 0.16);
+    border-right: 1px solid rgba(210, 214, 238, 0.10);
+    border-bottom: 1px solid rgba(210, 214, 238, 0.08);
+    border-radius: 3px 9px 5px 11px;
+    padding: 7px 13px 7px 11px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+    backdrop-filter: blur(10px);
+    cursor: pointer;
+    user-select: none;
+    transition: border-color 0.2s ease, background 0.2s ease, opacity 0.2s ease, transform 0.18s ease;
+}
+
+.afa-pill:hover {
+    border-left-color: rgba(185, 212, 198, 0.62);
+    background: linear-gradient(176deg, rgba(26, 29, 36, 0.95), rgba(14, 16, 21, 0.96));
+}
+
+.afa-pill.afa-hidden {
+    display: none !important;
+}
+
+.afa-pill-label {
+    color: rgba(200, 206, 225, 0.48);
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+    white-space: nowrap;
+}
+
+.afa-pill:hover .afa-pill-label {
+    color: rgba(215, 222, 238, 0.78);
+}
+
+.afa-pill-sub {
+    color: rgba(220, 224, 236, 0.68);
+    font-family: 'Literata', Georgia, serif;
+    font-size: 12px;
+    font-style: italic;
+    white-space: nowrap;
+}
+
+.afa-pill.is-busy .afa-pill-star {
+    color: rgba(182, 214, 198, 0.92);
+    animation: afaStarBreathe 1.5s infinite ease-in-out;
+}
+
+/* --- Main Floating Popup Window --- */
+.afa-window {
+    position: fixed;
+    left: max(14px, calc(50vw - 335px));
+    top: max(18px, 9vh);
+    width: min(670px, calc(100vw - 28px));
+    height: min(76vh, 690px);
+    min-height: 380px;
+    z-index: 3050;
+    display: flex;
+    flex-direction: column;
+    background: linear-gradient(176deg, rgba(20, 22, 28, 0.96), rgba(10, 11, 15, 0.97));
+    border-left: 2px solid rgba(210, 214, 238, 0.30);
+    border-top: 1px solid rgba(210, 214, 238, 0.16);
+    border-right: 1px solid rgba(210, 214, 238, 0.10);
+    border-bottom: 1px solid rgba(210, 214, 238, 0.08);
+    border-radius: 3px 11px 5px 13px;
+    box-shadow: 0 22px 58px rgba(0, 0, 0, 0.62), 0 0 10px rgba(0, 0, 0, 0.24);
+    backdrop-filter: blur(16px);
+    color: rgba(225, 228, 240, 0.82);
+    font-family: 'Literata', Georgia, 'Times New Roman', serif;
+    font-size: 14px;
+    line-height: 1.5;
+    overflow: hidden;
+    transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.afa-window.afa-hidden {
+    display: none !important;
+}
+
+/* --- Window Header (Draggable) --- */
+.afa-win-header {
+    padding: 12px 16px 10px 16px;
+    border-bottom: 1px solid rgba(210, 214, 238, 0.09);
+    background: rgba(14, 15, 20, 0.55);
+    flex-shrink: 0;
+    user-select: none;
+}
+
+.afa-win-toprow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.afa-drag-zone {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    cursor: grab;
+    flex: 1;
+    min-width: 0;
+}
+
+.afa-drag-zone:active {
+    cursor: grabbing;
+}
+
+.afa-brand-mark {
+    color: rgba(202, 208, 228, 0.48);
+    font-size: 11.5px;
+    letter-spacing: 0.17em;
+    text-transform: uppercase;
+    font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.afa-status-whisper {
+    font-family: 'Literata', Georgia, serif;
+    font-size: 12.5px;
+    color: rgba(215, 220, 235, 0.56);
+    font-style: italic;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.afa-status-whisper.is-busy {
+    color: rgba(182, 214, 198, 0.88);
+}
+
+.afa-status-whisper.is-error {
+    color: rgba(226, 154, 148, 0.88);
+}
+
+.afa-win-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+/* --- Quiet Editorial Buttons & Pills --- */
+.afa-ghost-btn,
+.afa-ctrl-pill {
+    background: rgba(210, 214, 238, 0.04);
+    border: 1px solid rgba(210, 214, 238, 0.13);
+    border-radius: 2px 6px 3px 7px;
+    color: rgba(212, 216, 234, 0.68);
+    font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-size: 10.5px;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    padding: 4px 9px;
+    cursor: pointer;
+    transition: all 0.16s ease;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+
+.afa-ghost-btn:hover,
+.afa-ctrl-pill:hover {
+    background: rgba(210, 214, 238, 0.10);
+    border-color: rgba(210, 214, 238, 0.28);
+    color: rgba(235, 238, 248, 0.94);
+}
+
+.afa-ctrl-pill.is-fog-on {
+    border-left: 2px solid rgba(162, 198, 182, 0.52);
+    color: rgba(182, 214, 198, 0.86);
+    background: rgba(130, 175, 155, 0.08);
+}
+
+.afa-ctrl-pill.is-author {
+    border-left: 2px solid rgba(216, 196, 156, 0.52);
+    color: rgba(228, 210, 174, 0.86);
+    background: rgba(195, 170, 125, 0.08);
+}
+
+.afa-close-btn {
+    background: transparent;
+    border: 1px solid transparent;
+    color: rgba(200, 204, 224, 0.45);
+    font-size: 14px;
+    width: 26px;
+    height: 26px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.afa-close-btn:hover {
+    color: rgba(235, 238, 248, 0.92);
+    background: rgba(210, 214, 238, 0.08);
+    border-color: rgba(210, 214, 238, 0.16);
+}
+
+/* --- Navigation Tabs --- */
+.afa-nav {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(210, 214, 238, 0.06);
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.afa-nav::-webkit-scrollbar {
+    display: none;
+}
+
+.afa-tab {
+    background: transparent;
+    border: none;
+    border-bottom: 1.5px solid transparent;
+    padding: 4px 10px 6px 10px;
+    color: rgba(198, 202, 224, 0.42);
+    font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-size: 10.8px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: color 0.16s ease, border-color 0.16s ease;
+}
+
+.afa-tab:hover {
+    color: rgba(222, 226, 242, 0.76);
+}
+
+.afa-tab.active {
+    color: rgba(232, 235, 248, 0.92);
+    border-bottom-color: rgba(192, 208, 202, 0.58);
+}
+
+.afa-tab-count {
+    opacity: 0.55;
+    margin-left: 4px;
+    font-size: 0.92em;
+}
+
+/* --- Scrollable Body --- */
+.afa-win-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px 18px 20px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    position: relative;
+}
+
+.afa-win-body::-webkit-scrollbar {
+    width: 5px;
+}
+
+.afa-win-body::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.afa-win-body::-webkit-scrollbar-thumb {
+    background: rgba(205, 210, 232, 0.16);
+    border-radius: 3px;
+}
+
+/* --- Character Psyche Card Grammar --- */
+.afa-psyche-card {
+    background: linear-gradient(176deg, rgba(24, 26, 33, 0.76), rgba(12, 13, 18, 0.68));
+    border-left: 2px solid rgba(210, 212, 240, 0.28);
+    border-right: 1px solid rgba(210, 212, 240, 0.09);
+    border-top: 1px solid rgba(210, 212, 240, 0.15);
+    border-bottom: 1px solid rgba(210, 212, 240, 0.07);
+    border-radius: 3px 9px 5px 11px;
+    padding: 11px 14px 11px 13px;
+    box-shadow: 0 0 8px rgba(0, 0, 0, 0.18);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    transition: border-color 0.18s ease, background 0.18s ease;
+}
+
+.afa-psyche-card:hover {
+    border-left-color: rgba(210, 216, 242, 0.42);
+}
+
+.afa-psyche-card.is-brief {
+    border-left-color: rgba(176, 206, 192, 0.48);
+    background: linear-gradient(176deg, rgba(24, 30, 31, 0.80), rgba(12, 15, 17, 0.74));
+}
+
+.afa-psyche-card.is-ripe {
+    border-left-color: rgba(218, 176, 152, 0.56);
+}
+
+.afa-psyche-card.is-muted {
+    opacity: 0.56;
+}
+
+.afa-psyche-card.is-fogged {
+    border-left-style: dashed;
+    border-left-color: rgba(168, 188, 202, 0.32);
+}
+
+.afa-entry-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+/* Exact match to Character Psyche regex: ✦ NAME ── .✦ */
+.afa-psyche-tag {
+    color: rgba(200, 204, 226, 0.40);
+    font-size: 11.5px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+    line-height: 1.4;
+}
+
+.afa-psyche-tag.is-bright {
+    color: rgba(186, 208, 198, 0.68);
+}
+
+.afa-entry-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-size: 10.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgba(200, 204, 226, 0.42);
+}
+
+.afa-stars {
+    letter-spacing: 0.22em;
+    color: rgba(212, 216, 236, 0.65);
+    font-size: 11px;
+}
+
+.afa-stars .is-empty {
+    color: rgba(200, 204, 226, 0.24);
+}
+
+/* Exact match to Character Psyche prose */
+.afa-psyche-prose {
+    color: rgba(226, 228, 240, 0.82);
+    font-family: 'Literata', Georgia, 'Times New Roman', serif;
+    font-size: 14.2px;
+    line-height: 1.54;
+}
+
+.afa-psyche-inline {
+    line-height: 1.56;
+}
+
+.afa-psyche-inline .afa-psyche-prose {
+    margin-left: 8px;
+}
+
+.afa-sub-line {
+    font-family: 'Literata', Georgia, serif;
+    font-size: 12.8px;
+    color: rgba(202, 206, 224, 0.56);
+    line-height: 1.46;
+}
+
+.afa-sub-label {
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgba(196, 202, 222, 0.38);
+    margin-right: 6px;
+}
+
+.afa-sub-label.is-knows { color: rgba(168, 204, 186, 0.62); }
+.afa-sub-label.is-blind { color: rgba(172, 192, 218, 0.62); }
+.afa-sub-label.is-false { color: rgba(216, 188, 152, 0.62); }
+
+/* --- Subtle Card Action Links --- */
+.afa-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 2px;
+    padding-top: 6px;
+    border-top: 1px solid rgba(210, 214, 238, 0.05);
+}
+
+.afa-text-action {
+    background: none;
+    border: none;
+    padding: 0;
+    color: rgba(198, 204, 224, 0.42);
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 10.2px;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: color 0.15s ease;
+}
+
+.afa-text-action:hover {
+    color: rgba(232, 236, 248, 0.92);
+}
+
+.afa-text-action.is-accent {
+    color: rgba(182, 210, 196, 0.72);
+}
+
+.afa-text-action.is-accent:hover {
+    color: rgba(205, 235, 220, 0.98);
+}
+
+.afa-text-action.is-danger:hover {
+    color: rgba(232, 156, 150, 0.92);
+}
+
+/* --- Section Headers & Dividers --- */
+.afa-section-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 2px 2px 0 2px;
+}
+
+.afa-section-title {
+    color: rgba(200, 204, 226, 0.42);
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 10.8px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+}
+
+.afa-empty-state {
+    padding: 20px 16px;
+    text-align: center;
+    color: rgba(205, 210, 228, 0.46);
+    font-family: 'Literata', Georgia, serif;
+    font-style: italic;
+    font-size: 13.5px;
+    border: 1px dashed rgba(210, 214, 238, 0.10);
+    border-radius: 3px 9px 5px 11px;
+}
+
+/* --- Dark Literary Inputs & Selects --- */
+.afa-input,
+.afa-select,
+.afa-textarea {
+    width: 100%;
+    box-sizing: border-box;
+    background: rgba(10, 11, 16, 0.72) !important;
+    color: rgba(228, 232, 244, 0.88) !important;
+    border: 1px solid rgba(210, 214, 238, 0.14) !important;
+    border-left: 2px solid rgba(210, 214, 238, 0.24) !important;
+    border-radius: 2px 7px 4px 8px !important;
+    padding: 7px 10px !important;
+    font-family: 'Literata', Georgia, serif !important;
+    font-size: 13.5px !important;
+    line-height: 1.45 !important;
+    outline: none !important;
+    transition: border-color 0.15s ease;
+}
+
+.afa-input:focus,
+.afa-select:focus,
+.afa-textarea:focus {
+    border-color: rgba(186, 210, 198, 0.42) !important;
+    border-left-color: rgba(186, 210, 198, 0.68) !important;
+}
+
+.afa-textarea {
+    resize: vertical;
+    min-height: 68px;
+}
+
+.afa-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.afa-field-label {
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 10.2px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgba(200, 205, 225, 0.48);
+}
+
+.afa-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.afa-row-between {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.afa-btn-cluster {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.afa-check-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    font-family: 'Literata', Georgia, serif;
+    font-size: 13.2px;
+    color: rgba(220, 224, 238, 0.78);
+}
+
+.afa-check-row input[type="checkbox"] {
+    accent-color: #7ea392;
+}
+
+/* --- Subtle Details / Planted History --- */
+.afa-details summary {
+    cursor: pointer;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 10.2px;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    color: rgba(196, 202, 222, 0.44);
+    user-select: none;
+}
+
+.afa-details summary:hover {
+    color: rgba(225, 230, 244, 0.78);
+}
+
+.afa-crumb-list {
+    margin: 6px 0 0 0;
+    padding-left: 14px;
+    font-size: 12.8px;
+    color: rgba(212, 216, 232, 0.68);
+}
+
+/* --- In-Window Overlay Sheet (Replaces broken external ST popups) --- */
+.afa-sheet-backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: 25;
+    background: rgba(8, 9, 13, 0.84);
+    backdrop-filter: blur(6px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+
+.afa-sheet-backdrop.afa-hidden {
+    display: none !important;
+}
+
+.afa-sheet-card {
+    width: min(540px, 100%);
+    max-height: 100%;
+    overflow-y: auto;
+    background: linear-gradient(176deg, rgba(22, 24, 31, 0.98), rgba(12, 13, 18, 0.99));
+    border-left: 2px solid rgba(210, 214, 238, 0.34);
+    border-top: 1px solid rgba(210, 214, 238, 0.18);
+    border-right: 1px solid rgba(210, 214, 238, 0.11);
+    border-bottom: 1px solid rgba(210, 214, 238, 0.09);
+    border-radius: 3px 10px 5px 12px;
+    padding: 16px 18px;
+    box-shadow: 0 14px 38px rgba(0, 0, 0, 0.58);
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+}
+
+.afa-code-block {
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.48;
+    color: rgba(215, 222, 236, 0.78);
+    background: rgba(8, 9, 13, 0.78);
+    border: 1px solid rgba(210, 214, 238, 0.10);
+    border-radius: 3px 8px 4px 8px;
+    padding: 10px 12px;
+    max-height: 46vh;
+    overflow-y: auto;
+}
+
+@media (max-width: 640px) {
+    .afa-window {
+        left: 8px !important;
+        top: 6vh !important;
+        width: calc(100vw - 16px) !important;
+        height: 84vh !important;
+    }
+
+    .afa-grid-2 {
+        grid-template-columns: 1fr;
+    }
+}
