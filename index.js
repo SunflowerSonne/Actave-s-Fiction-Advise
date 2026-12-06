@@ -140,7 +140,9 @@ const DEFAULT_SETTINGS = Object.freeze({
     includeUserPersona: true,     // the user persona description from SillyTavern
     charNote: '',                 // author's own note about {{char}},
     userNote: '',                 // author's own note about {{user}}
-    charContextBudget: 2200,      // characters, hard cap for the whole dossier block
+    charDossierBudget: 1400,      // characters, hard cap for the CHARACTER side of the dossier
+    userDossierBudget: 800,       // characters, hard cap for the USER side of the dossier
+    charContextBudget: 2200,      // DEPRECATED single cap from v1.14.0 — only used to migrate old settings
     contextMessagesForPulse: 2,
     contextMessagesForDirector: 8,
     workers: DEFAULT_WORKER_SETTINGS,
@@ -301,10 +303,12 @@ const I18N = Object.freeze({
         fieldUserNote: 'Your notes on {{user}}',
         userNoteHint: 'Same for the protagonist — what they are, what they hide, how they are addressed.',
         fieldCharBudget: 'Dossier budget (characters)',
+        fieldCharDossierBudget: 'Character side budget (characters)',
+        fieldUserDossierBudget: 'User side budget (characters)',
         fieldDossierStatus: 'What goes out now',
-        dossierStatusLine: '{chars} chars in the dossier',
+        dossierStatusLine: 'character: {char} / {charMax} · user: {user} / {userMax}',
         dossierEmpty: 'empty — workers get no dossier',
-        dossierHelp: 'The dossier is a worker-only block: it never enters your chat prompt and costs nothing in the outlet. Toggles above drop the card or the persona; your own notes are always sent when filled. The budget is a hard character cap for the whole block, applied after the individual field trims.',
+        dossierHelp: 'The dossier is a worker-only block: it never enters your chat prompt and costs nothing in the outlet. Toggles above drop the card or the persona; your own notes are always sent when filled. The two budgets are separate hard caps — the character side and the user side never eat into each other, and they are applied after the individual field trims.',
         ctxDossier: 'Cast dossier',
         fieldLoreMode: 'How entries are picked',
         loreModeRelevance: 'Relevance — rank the whole book against the scene',
@@ -936,10 +940,12 @@ const I18N = Object.freeze({
         fieldUserNote: 'Твои заметки о {{user}}',
         userNoteHint: 'То же для протагониста — кто он, что скрывает, как к нему обращаются.',
         fieldCharBudget: 'Бюджет досье (символов)',
+        fieldCharDossierBudget: 'Бюджет персонажа (символов)',
+        fieldUserDossierBudget: 'Бюджет юзера (символов)',
         fieldDossierStatus: 'Что уходит сейчас',
-        dossierStatusLine: 'символов в досье: {chars}',
+        dossierStatusLine: 'персонаж: {char} / {charMax} · юзер: {user} / {userMax}',
         dossierEmpty: 'пусто — воркеры идут без досье',
-        dossierHelp: 'Досье — блок только для воркеров: он никогда не попадает в промпт чата и ничего не стоит в аутлете. Тумблеры выше убирают карточку или персону, свои заметки уходят всегда, если заполнены. Бюджет — жёсткий лимит символов на весь блок, применяется после обрезки отдельных полей.',
+        dossierHelp: 'Досье — блок только для воркеров: он никогда не попадает в промпт чата и ничего не стоит в аутлете. Тумблеры выше убирают карточку или персону, свои заметки уходят всегда, если заполнены. Два бюджета независимы: сторона персонажа и сторона юзера не отъедают друг у друга место, и применяются после обрезки отдельных полей.',
         ctxDossier: 'Досье персонажа',
         fieldLoreMode: 'Как отбирать записи',
         loreModeRelevance: 'Релевантность — ранжировать всю книгу по сцене',
@@ -4665,10 +4671,7 @@ function buildPulsePrompts(state, recentMessages, settings, { userName, charName
             ? 'TARGETED SCOPE: CHRONOLOGY & SCENE ONLY. Update ONLY "momentum", "scene" (concrete calendar date, weekday, 24h clock time, specific location, presentCharacters), and "newIntel"/"newUnresolved". Set "characterWeb": null and "knowledgeState": [].'
             : 'INCREMENTAL DELTA SYNC: Preserve unchanged fields with null/empty arrays. Advance clock time plausibly and keep concrete calendar date + weekday + 24h time.';
 
-    const pulseDossier = getCharacterSummary({
-        settings, userName, charName, compact: true,
-        budget: Math.max(300, Math.min(900, Number(settings.charContextBudget) || 2200)),
-    });
+    const pulseDossier = getCharacterSummary({ settings, userName, charName, compact: true });
 
     const userPrompt = `${scopeBanner}
 
@@ -5421,21 +5424,48 @@ function resolveDossierMacros(text, { userName = 'User', charName = 'Character' 
 function clipDossierText(text, limit) {
     const value = String(text || '').replace(/\s+/g, ' ').trim();
     if (!value) return '';
+    if (!limit || limit <= 0) return value;
     return value.length > limit ? `${value.slice(0, Math.max(0, limit - 1)).trimEnd()}…` : value;
 }
 
+/** Hard cap for one side of the dossier, truncation stays visible. */
+function capDossierSection(section, budget) {
+    const text = String(section || '');
+    if (!text) return '';
+    if (!budget || budget <= 0) return text;
+    return text.length > budget ? `${text.slice(0, Math.max(0, budget - 1)).trimEnd()}…` : text;
+}
+
 /**
- * The dossier the workers get about the two people who matter: the character card and the user persona,
- * plus the author's own notes, all capped by one character budget.
- * options.compact — the short version used by the pulse worker.
+ * Two independent budgets: the character side and the user side never compete for the same room.
+ * Old v1.14.0 settings (a single charContextBudget) are split 65/35 on first read.
  */
-function getCharacterSummary(options = {}) {
+function resolveDossierBudgets(settings = {}) {
+    const legacy = Number(settings.charContextBudget);
+    const hasNew = settings.charDossierBudget !== undefined || settings.userDossierBudget !== undefined;
+    let charBudget = Number(settings.charDossierBudget);
+    let userBudget = Number(settings.userDossierBudget);
+
+    if (!hasNew && Number.isFinite(legacy) && legacy > 0) {
+        charBudget = Math.round(legacy * 0.65);
+        userBudget = Math.max(200, legacy - charBudget);
+    }
+    if (!Number.isFinite(charBudget) || charBudget <= 0) charBudget = 1400;
+    if (!Number.isFinite(userBudget) || userBudget <= 0) userBudget = 800;
+
+    return {
+        charBudget: Math.max(200, Math.min(6000, Math.round(charBudget))),
+        userBudget: Math.max(200, Math.min(6000, Math.round(userBudget))),
+    };
+}
+
+function buildDossierSections(options = {}) {
     const settings = options.settings || safeGetSettings() || {};
     const context = SillyTavern.getContext();
     const userName = options.userName || context?.name1 || 'User';
-    const charName = options.charName || context?.charName || context?.name2 || 'Character';
+    const charName = options.userName && options.charName ? options.charName : (options.charName || context?.name2 || 'Character');
     const compact = Boolean(options.compact);
-    const budget = Math.max(300, Number(options.budget ?? settings.charContextBudget) || 2200);
+    const { charBudget, userBudget } = resolveDossierBudgets(settings);
 
     let card = {};
     try {
@@ -5451,9 +5481,9 @@ function getCharacterSummary(options = {}) {
 
     const charBlock = [];
     if (settings.includeCharacterCard !== false) {
-        if (card.description) charBlock.push(`Description: ${clipDossierText(card.description, compact ? 600 : 1500)}`);
-        if (card.personality) charBlock.push(`Personality: ${clipDossierText(card.personality, compact ? 320 : 700)}`);
-        if (card.scenario) charBlock.push(`Scenario: ${clipDossierText(card.scenario, compact ? 0 : 600)}`);
+        if (card.description) charBlock.push(`Description: ${clipDossierText(card.description, compact ? 600 : 1200)}`);
+        if (card.personality) charBlock.push(`Personality: ${clipDossierText(card.personality, compact ? 300 : 500)}`);
+        if (card.scenario) charBlock.push(`Scenario: ${clipDossierText(card.scenario, compact ? 0 : 400)}`);
     }
     const charNote = resolveDossierMacros(settings.charNote, { userName, charName });
     if (charNote.trim()) {
@@ -5462,21 +5492,44 @@ function getCharacterSummary(options = {}) {
 
     const userBlock = [];
     if (settings.includeUserPersona !== false && card.persona) {
-        userBlock.push(`Persona: ${clipDossierText(card.persona, compact ? 320 : 800)}`);
+        userBlock.push(`Persona: ${clipDossierText(card.persona, compact ? 300 : 700)}`);
     }
     const userNote = resolveDossierMacros(settings.userNote, { userName, charName });
     if (userNote.trim()) {
         userBlock.push(`Author's notes on ${userName}: ${clipDossierText(userNote, compact ? 400 : 900)}`);
     }
 
-    const sections = [];
-    if (charBlock.length) sections.push(`MAIN CHARACTER — ${charName}\n${charBlock.join('\n')}`);
-    if (userBlock.length) sections.push(`PROTAGONIST — ${userName}\n${userBlock.join('\n')}`);
-    if (!sections.length) return '';
+    const charSection = charBlock.length
+        ? capDossierSection(`MAIN CHARACTER — ${charName}\n${charBlock.join('\n')}`, compact ? Math.min(charBudget, 900) : charBudget)
+        : '';
+    const userSection = userBlock.length
+        ? capDossierSection(`PROTAGONIST — ${userName}\n${userBlock.join('\n')}`, compact ? Math.min(userBudget, 600) : userBudget)
+        : '';
 
-    let text = `[CAST DOSSIER — WHO IS WHO]\n${sections.join('\n\n')}`;
-    if (text.length > budget) text = `${text.slice(0, Math.max(0, budget - 1)).trimEnd()}…`;
-    return text;
+    return { charSection, userSection, charBudget, userBudget, userName, charName };
+}
+
+/**
+ * The dossier the workers get about the two people who matter: the character card and the user persona,
+ * plus the author's own notes. Each side is capped by its own budget.
+ * options.compact — the short version used by the pulse worker.
+ */
+function getCharacterSummary(options = {}) {
+    const { charSection, userSection } = buildDossierSections(options);
+    const sections = [charSection, userSection].filter(Boolean);
+    if (!sections.length) return '';
+    return `[CAST DOSSIER — WHO IS WHO]\n${sections.join('\n\n')}`;
+}
+
+function getDossierStats(options = {}) {
+    const { charSection, userSection, charBudget, userBudget } = buildDossierSections(options);
+    return {
+        charChars: charSection.length,
+        userChars: userSection.length,
+        charBudget,
+        userBudget,
+        total: charSection.length + userSection.length,
+    };
 }
 
 function mergeDeltaList(existingArr, addedArr = [], removedArr = []) {
@@ -7043,12 +7096,11 @@ function renderConnectionEditorCard(conn) {
 function renderExtensionsControlCenterHtml() {
     const loreBookNames = getLoreBookNames();
     const loreStats = getLoreStats();
-    const dossierPreview = getCharacterSummary({
+    const dossierStats = getDossierStats({
         settings: getSettings(),
         userName: SillyTavern.getContext()?.name1 || 'User',
         charName: SillyTavern.getContext()?.name2 || 'Character',
     });
-    const dossierChars = dossierPreview.length;
     const loreSelected = (Array.isArray(getSettings().loreBooks) ? getSettings().loreBooks : []).filter((n) => !loreBookNames.length || loreBookNames.includes(n));
     const loreSelectedCount = loreSelected.length;
     const loreSelectedSummary = loreSelectedCount
@@ -7429,13 +7481,17 @@ function renderExtensionsControlCenterHtml() {
                 </div>
                 <div class="afa-ext-grid">
                     <div class="afa-field">
-                        <span class="afa-field-label">${escapeHtml(tr('fieldCharBudget'))}</span>
-                        <input type="number" min="300" max="6000" step="100" class="afa-input" data-pref-num="charContextBudget" value="${settings.charContextBudget ?? 2200}" />
+                        <span class="afa-field-label">${escapeHtml(tr('fieldCharDossierBudget'))}</span>
+                        <input type="number" min="200" max="6000" step="100" class="afa-input" data-pref-num="charDossierBudget" value="${dossierStats.charBudget}" />
                     </div>
                     <div class="afa-field">
-                        <span class="afa-field-label">${escapeHtml(tr('fieldDossierStatus'))}</span>
-                        <div class="afa-sub-line" style="font-size:11.8px;opacity:0.82">${escapeHtml(tr('dossierStatusLine', { chars: dossierChars }))}</div>
+                        <span class="afa-field-label">${escapeHtml(tr('fieldUserDossierBudget'))}</span>
+                        <input type="number" min="200" max="6000" step="100" class="afa-input" data-pref-num="userDossierBudget" value="${dossierStats.userBudget}" />
                     </div>
+                </div>
+                <div class="afa-field">
+                    <span class="afa-field-label">${escapeHtml(tr('fieldDossierStatus'))}</span>
+                    <div class="afa-sub-line" style="font-size:11.8px;opacity:0.82">${escapeHtml(tr('dossierStatusLine', { char: dossierStats.charChars, charMax: dossierStats.charBudget, user: dossierStats.userChars, userMax: dossierStats.userBudget }))}</div>
                 </div>
                 <div class="afa-sub-line" style="font-size:11.8px;opacity:0.78">${escapeHtml(tr('dossierHelp'))}</div>
             </div>
@@ -9944,14 +10000,17 @@ function buildContextMonitorHtml() {
         </div>`;
     }).join('');
 
-    const dossierChars = getCharacterSummary({
+    const dossierStats = getDossierStats({
         settings,
         userName: SillyTavern.getContext()?.name1 || 'User',
         charName: SillyTavern.getContext()?.name2 || 'Character',
-    }).length;
+    });
+    const dossierAny = dossierStats.charChars + dossierStats.userChars > 0;
     const dossierRow = `<div class="afa-row-between" style="font-size:12.2px;padding:2px 0">
         <span style="opacity:0.72">${escapeHtml(tr('ctxDossier'))}</span>
-        <span style="text-align:right;max-width:62%;overflow-wrap:anywhere">${escapeHtml(dossierChars ? tr('dossierStatusLine', { chars: dossierChars }) : tr('dossierEmpty'))}</span>
+        <span style="text-align:right;max-width:62%;overflow-wrap:anywhere">${escapeHtml(dossierAny
+            ? tr('dossierStatusLine', { char: dossierStats.charChars, charMax: dossierStats.charBudget, user: dossierStats.userChars, userMax: dossierStats.userBudget })
+            : tr('dossierEmpty'))}</span>
     </div>`;
 
     const loreRow = `<div class="afa-row-between" style="font-size:12.2px;padding:2px 0">
