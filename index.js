@@ -428,6 +428,73 @@ const I18N = Object.freeze({
         customInjectionHint: 'The block above is generated from the ledger (scene, cast, facts, stage cue). These lines are YOURS: they are appended verbatim inside <actave_fiction_advise> on every reply, exactly as typed. Edit them here or in the Outlet Inspector (⚡ tok pill) — both write the same setting, so nothing has to be "linked" afterwards.',
         phCustomInjection: 'e.g. Keep all dialogue in past tense. Seraphina never says the word “ward” aloud.',
         tokSecCustom: 'Author notes',
+        // v1.10.0: fully editable Scene & Ledger + standalone stage cue
+        fieldSceneNumber: 'Scene number',
+        fieldSceneMoodTags: 'Extra scene notes',
+        phSceneNotes: 'Free note that is kept with the scene (not injected into the chat prompt)',
+        chronoHourShort: 'h',
+        chronoMinShort: 'min',
+        chronoDayShort: 'day',
+        chronoMinusHour: 'One hour back',
+        chronoPlusHour: 'One hour forward',
+        chronoEdit: 'edit',
+        chronoChipHint: 'Quick glance: clock time and part of day parsed from the field below',
+        modalChronology: 'Edit Chronology',
+        chronoFieldDate: 'Date / day',
+        chronoFieldTime: 'Clock time',
+        chronoFieldPart: 'Part of day',
+        chronoFieldExtra: 'Extra note',
+        chronoPartNone: '— none —',
+        chronoEditorHint: 'Filled fields are joined as “Date · HH:MM (part of day) · extra” — the same format the preset writes inline, so MemoryBooks keeps working.',
+        chronoPreview: 'Result',
+        chronoPreviewEmpty: '(empty)',
+        toastChronoUpdated: 'Chronology set to {value}',
+        toastFieldLocked: 'This field is pinned (🔒). Unlock it first.',
+        dayPart_morning: 'morning',
+        dayPart_afternoon: 'afternoon',
+        dayPart_evening: 'evening',
+        dayPart_night: 'night',
+        fieldCastName: 'Name',
+        phCastName: 'Seraphina',
+        fieldCastCondition: 'Condition',
+        phCastCondition: 'dizzy, out of breath',
+        fieldCastStatus: 'Action / posture',
+        phCastStatus: 'kneeling beside the cot, wringing out a cloth',
+        fieldCastNotes: 'Note',
+        phCastNotes: 'visible detail the writer should keep',
+        btnAddCast: 'add character',
+        emptyPresentCast: 'Nobody is on stage yet. Add the characters currently present.',
+        castUnnamed: 'unnamed',
+        btnAddOffScreen: 'add off-stage',
+        offStageRevealToEdit: 'reveal & edit (spoilers)',
+        fieldOffWho: 'Who',
+        fieldOffDoing: 'What they are doing',
+        fieldOffConnection: 'How it reaches the stage',
+        fieldOffHeat: 'Heat',
+        offStageHeatLabel: 'heat',
+        toastOffScreenLimit: 'At most 2 off-stage moves are tracked — delete one first.',
+        fieldQuestionWhy: 'Why it matters',
+        briefEmptyHint: 'No stage cue yet. Generate one with ✦ or write your own with ✎.',
+        briefSourceManual: '✎ written by hand',
+        briefSourceDirector: '✦ from the director',
+        briefSourceNone: 'empty',
+        btnGenerateCue: 'generate cue',
+        btnGenerateCueHint: 'Run the director for the stage cue only — arcs, cast knowledge and off-stage moves stay untouched',
+        btnEditCue: 'edit cue',
+        btnEditCueHint: 'Write or tweak the stage cue by hand',
+        statusBusyCue: 'Drafting the stage cue…',
+        reasonManualCue: 'Manual stage cue request',
+        toastCueDone: 'Stage cue generated.',
+        modalEditBrief: 'Edit Stage Cue',
+        briefFieldMode: 'Mode',
+        briefFieldTarget: 'Target arc (optional)',
+        briefNoTarget: '— no specific arc —',
+        briefFieldInstruction: 'Instruction for the writer',
+        phBriefInstruction: 'Let the silence stretch; the kettle is the only sound. Do not raise the stakes this turn.',
+        briefFieldWindow: 'When this applies',
+        phBriefWindow: 'when a natural pause appears',
+        briefEditorHint: 'This text is injected as [STAGE CUE] on the next reply. A hand-written cue stays until the director replaces it or you clear it.',
+        toastBriefSaved: 'Stage cue saved.',
         fieldUiLang: 'Interface Language',
         fieldStateLang: 'Ledger & Notes Language',
         langOptEn: 'English',
@@ -918,6 +985,73 @@ const I18N = Object.freeze({
         customInjectionHint: 'Блок выше собирается автоматически из хроники (сцена, персонажи, факты, задача на сцену). А эти строки — ВАШИ: они дословно добавляются внутрь <actave_fiction_advise> в каждом ответе. Редактируйте здесь или в Инспекторе аутлета (⚡ ток.) — это одна и та же настройка, «подвязывать» ничего не нужно.',
         phCustomInjection: 'напр. Весь диалог — в прошедшем времени. Серафина никогда не произносит слово «барьер» вслух.',
         tokSecCustom: 'Заметки автора',
+        // v1.10.0: полностью редактируемая «Сцена и хроника» + отдельная задача на сцену
+        fieldSceneNumber: 'Номер сцены',
+        fieldSceneMoodTags: 'Дополнительная заметка о сцене',
+        phSceneNotes: 'Свободная заметка, хранится вместе со сценой (в промпт чата не уходит)',
+        chronoHourShort: 'ч',
+        chronoMinShort: 'мин',
+        chronoDayShort: 'день',
+        chronoMinusHour: 'На час назад',
+        chronoPlusHour: 'На час вперёд',
+        chronoEdit: 'правка',
+        chronoChipHint: 'Быстрый взгляд: время и часть дня, разобранные из поля ниже',
+        modalChronology: 'Редактирование хронологии',
+        chronoFieldDate: 'Дата / день',
+        chronoFieldTime: 'Время',
+        chronoFieldPart: 'Часть дня',
+        chronoFieldExtra: 'Дополнительно',
+        chronoPartNone: '— нет —',
+        chronoEditorHint: 'Заполненные поля собираются как «Дата · ЧЧ:ММ (часть дня) · дополнительно» — ровно в том формате, что пишет пресет, поэтому MemoryBooks продолжит работать.',
+        chronoPreview: 'Результат',
+        chronoPreviewEmpty: '(пусто)',
+        toastChronoUpdated: 'Хронология: {value}',
+        toastFieldLocked: 'Поле закреплено (🔒). Сначала снимите замок.',
+        dayPart_morning: 'утро',
+        dayPart_afternoon: 'день',
+        dayPart_evening: 'вечер',
+        dayPart_night: 'ночь',
+        fieldCastName: 'Имя',
+        phCastName: 'Серафина',
+        fieldCastCondition: 'Состояние',
+        phCastCondition: 'кружится голова, сбито дыхание',
+        fieldCastStatus: 'Действие / поза',
+        phCastStatus: 'на коленях у лежанки, выкручивает влажную ткань',
+        fieldCastNotes: 'Заметка',
+        phCastNotes: 'заметная деталь, которую стоит держать в кадре',
+        btnAddCast: 'добавить персонажа',
+        emptyPresentCast: 'В кадре пока никого. Добавьте персонажей, которые сейчас в сцене.',
+        castUnnamed: 'без имени',
+        btnAddOffScreen: 'добавить закадровое',
+        offStageRevealToEdit: 'показать и править (спойлеры)',
+        fieldOffWho: 'Кто',
+        fieldOffDoing: 'Что делает',
+        fieldOffConnection: 'Как это дойдёт до сцены',
+        fieldOffHeat: 'Накал',
+        offStageHeatLabel: 'накал',
+        toastOffScreenLimit: 'Отслеживается максимум 2 закадровых линии — сначала удалите одну.',
+        fieldQuestionWhy: 'Почему это важно',
+        briefEmptyHint: 'Задачи на сцену пока нет. Сгенерируйте её кнопкой ✦ или напишите сами через ✎.',
+        briefSourceManual: '✎ написано вручную',
+        briefSourceDirector: '✦ от режиссёра',
+        briefSourceNone: 'пусто',
+        btnGenerateCue: 'сгенерировать задачу',
+        btnGenerateCueHint: 'Запускает режиссёра только для задачи на сцену — арки, знания персонажей и закадровые ходы не меняются',
+        btnEditCue: 'править задачу',
+        btnEditCueHint: 'Написать или поправить задачу на сцену вручную',
+        statusBusyCue: 'Пишу задачу на сцену…',
+        reasonManualCue: 'Ручной запрос задачи на сцену',
+        toastCueDone: 'Задача на сцену готова.',
+        modalEditBrief: 'Редактирование задачи на сцену',
+        briefFieldMode: 'Режим',
+        briefFieldTarget: 'Целевая арка (необязательно)',
+        briefNoTarget: '— без конкретной арки —',
+        briefFieldInstruction: 'Инструкция для писателя',
+        phBriefInstruction: 'Дай тишине продлиться; единственный звук — чайник. Не поднимай ставки на этом ходу.',
+        briefFieldWindow: 'Когда это применимо',
+        phBriefWindow: 'когда возникнет естественная пауза',
+        briefEditorHint: 'Этот текст уходит в промпт как [STAGE CUE] уже в следующем ответе. Написанная вручную задача держится, пока её не заменит режиссёр или вы её не очистите.',
+        toastBriefSaved: 'Задача на сцену сохранена.',
 
         fieldUiLang: 'Язык интерфейса',
         fieldStateLang: 'Язык записей хроники',
@@ -1283,6 +1417,22 @@ const HELP_TIPS = Object.freeze({
             title: 'Author Notes in the Outlet Block',
             body: 'The <actave_fiction_advise> block is generated from the ledger: scene, chronology, epistemic firewall, continuity facts and the stage cue. You cannot rewrite those lines by hand, because the next sync would regenerate them.\nWhat you CAN do is add your own permanent instructions: this textarea. Whatever you type is appended as an [AUTHOR NOTES] section inside the same block, on every reply, in every chat — and it counts towards the outlet token budget.\nIt is the same setting in two places: the Outlet Inspector (⚡ tok pill) and Extensions → General, so editing one updates the other instantly.',
         },
+        chronology: {
+            title: 'Chronology Field',
+            body: 'The date/time field accepts any text, and the extension parses it into a clock chip (🕰 07:15 · morning) plus quick buttons: −1 h, +1 h, +15 min, +1 day.\n“✎ edit” opens a structured editor (date / time / part of day / extra note) with a live preview — it always writes the same “Date · HH:MM (part) · extra” format the preset uses inline, so MemoryBooks and every other reader keeps working.\nIf the field is pinned (🔒), automatic and manual edits are ignored until you unlock it.',
+        },
+        chrono_quick: {
+            title: 'Quick Time Shifts',
+            body: '−1 h / +1 h / +15 min move the clock and carry over midnight (the “Day N” token is incremented automatically). +1 day only bumps the day token. All of this is a plain edit of the ledger — no API tokens are spent.',
+        },
+        present_cast: {
+            title: 'Present Cast Editor',
+            body: 'Every character on stage is fully editable: name, action/posture, physical condition and a short note. These fields feed the [SCENE & TIMELINE] → “On Stage” line in the chat prompt, so the writer knows exactly who is in the room and in what state.\nUse “✕” to remove someone who left, “+ add character” to bring someone in.',
+        },
+        stage_cue_only: {
+            title: 'Stage Cue Only',
+            body: '“✦ generate cue” runs the director with a narrowed brief: it returns ONLY the active stage cue (mode + instruction + opportunity window). Arc phases, off-stage moves, pacing mode and NPC knowledge are left exactly as they are.\nUse it when the cue came out empty, went stale, or you want a fresh nudge without touching the rest of the ledger. “✎ edit cue” lets you write it by hand — the hand-written version is marked “✎ written by hand” and stays until the director replaces it.',
+        },
         context_monitor: {
             title: 'Context Monitor (👁)',
             body: 'Shows exactly what the extension holds right now, without guesswork:\n• Chat binding: which character, which chat file, which storage key the ledger is bound to, and when it was updated.\n• Stored data: scene, chronology, arcs, NPC knowledge, relations, snapshot/undo depth, pending manual sync.\n• Prompt block: the precise <actave_fiction_advise> text for the NEXT reply plus its token cost, and which transport + streaming each worker uses.\n• Foreign ledgers: any bucket left over from other chats inside this metadata, with one-click removal.\nButtons: ↻ Refresh, 🧽 Clear prompt block (the next reply goes out without Actave context), 🧹 Wipe this chat\'s ledger (double click to confirm).',
@@ -1453,6 +1603,22 @@ const HELP_TIPS = Object.freeze({
             title: 'Заметки автора в блоке аутлета',
             body: 'Блок <actave_fiction_advise> собирается из хроники: сцена, хронология, информационный барьер, факты и задача на сцену. Переписать эти строки вручную нельзя — следующая сверка их перегенерирует.\nА вот добавить свои постоянные инструкции можно: это поле. Всё, что вы введёте, добавляется секцией [AUTHOR NOTES] внутрь того же блока в каждом ответе и в любом чате — и учитывается в лимите токенов аутлета.\nЭто одна и та же настройка в двух местах: Инспектор аутлета (⚡ ток.) и Extensions → General, правки синхронны.',
         },
+        chronology: {
+            title: 'Поле хронологии',
+            body: 'Поле даты/времени принимает любой текст, а расширение разбирает его в чип времени (🕰 07:15 · утро) и быстрые кнопки: −1 ч, +1 ч, +15 мин, +1 день.\n«✎ правка» открывает структурированный редактор (дата / время / часть дня / заметка) с живым предпросмотром — он всегда пишет тот же формат «Дата · ЧЧ:ММ (часть) · дополнительно», что и пресет, поэтому MemoryBooks и все читатели продолжают работать.\nЕсли поле закреплено (🔒), автоматические и ручные правки игнорируются, пока замок не снят.',
+        },
+        chrono_quick: {
+            title: 'Быстрый сдвиг времени',
+            body: '−1 ч / +1 ч / +15 мин двигают часы и переносят полночь (токен «День N» увеличивается сам). +1 день меняет только счётчик дня. Всё это обычная правка хроники — токены API не тратятся.',
+        },
+        present_cast: {
+            title: 'Редактор персонажей в сцене',
+            body: 'Каждый персонаж в кадре полностью редактируется: имя, действие/поза, физическое состояние и короткая заметка. Эти поля попадают в строку «On Stage» блока [SCENE & TIMELINE], поэтому писатель точно знает, кто в комнате и в каком состоянии.\n«✕» убирает ушедшего, «+ добавить персонажа» вводит нового.',
+        },
+        stage_cue_only: {
+            title: 'Только задача на сцену',
+            body: '«✦ сгенерировать задачу» запускает режиссёра с суженным заданием: он возвращает ТОЛЬКО активную задачу на сцену (режим + инструкция + окно возможностей). Фазы арок, закадровые ходы, темп и знания NPC остаются как были.\nПолезно, когда задача не сгенерировалась, устарела или нужен свежий импульс без правки всей хроники. «✎ править задачу» — ручная запись; она помечается «✎ написано вручную» и держится, пока её не заменит режиссёр.',
+        },
         context_monitor: {
             title: 'Монитор контекста (👁)',
             body: 'Показывает без догадок, что расширение держит в памяти прямо сейчас:\n• Привязка: персонаж, файл чата, ключ хранилища, время обновления.\n• Что сохранено: сцена, хронология, арки, знания NPC, связи, глубина снимков и отмен, ожидающая ручная сверка.\n• Блок в промпте: точный текст <actave_fiction_advise> для СЛЕДУЮЩЕГО ответа и его стоимость в токенах, а также какой транспорт и стриминг у каждого воркера.\n• Чужие хроники: любые блоки других чатов в этих метаданных — с удалением в один клик.\nКнопки: ↻ Обновить, 🧽 Очистить блок в промпте (следующий ответ уйдёт без контекста Актаве), 🧹 Очистить хронику этого чата (двойной клик для подтверждения).',
@@ -1517,6 +1683,124 @@ function getStreamingLabel(flag) {
     return tr('streamFollowGlobal');
 }
 
+/* ================= Chronology Parsing & Editing (v1.10.0) ================= */
+
+const DAY_PART_KEYS = ['', 'morning', 'afternoon', 'evening', 'night'];
+
+/**
+ * Splits a free-form chronology string ("Day 1 · 07:15 (morning)") into editable parts so it can
+ * be edited with real inputs instead of one long textarea — while staying byte-compatible with
+ * what the preset writes inline (﹝ Day 1 · 07:15 · Shelter ﹞).
+ */
+function parseChronology(raw) {
+    const out = { date: '', time: '', part: '', extra: '' };
+    const text = String(raw || '').trim();
+    if (!text) return out;
+
+    const parts = text.split(/\s*(?:·|\||—|\u00b7)\s*/).map((p) => p.trim()).filter(Boolean);
+    for (const part of parts) {
+        const inline = part.match(/^(.*?)(\d{1,2}:\d{2})\s*(?:\(([^)]*)\))?\s*(.*)$/);
+        if (inline && inline[2] && !out.time) {
+            out.time = inline[2];
+            if (inline[3]) out.part = inline[3].trim();
+            const before = (inline[1] || '').trim();
+            const after = (inline[4] || '').trim();
+            if (before) out.date = out.date ? `${out.date} ${before}` : before;
+            if (after) out.extra = out.extra ? `${out.extra} ${after}` : after;
+            continue;
+        }
+        const paren = part.match(/^\(([^)]+)\)$/);
+        if (paren && !out.part) {
+            out.part = paren[1].trim();
+            continue;
+        }
+        if (!out.date) out.date = part;
+        else out.extra = out.extra ? `${out.extra} ${part}` : part;
+    }
+    return out;
+}
+
+function composeChronology({ date = '', time = '', part = '', extra = '' } = {}) {
+    const bits = [];
+    const d = String(date || '').trim();
+    const t = String(time || '').trim();
+    const p = String(part || '').trim();
+    const e = String(extra || '').trim();
+    if (d) bits.push(d);
+    if (t && p) bits.push(`${t} (${p})`);
+    else if (t) bits.push(t);
+    else if (p) bits.push(`(${p})`);
+    if (e) bits.push(e);
+    return bits.filter(Boolean).join(' · ');
+}
+
+function shiftDayToken(dateText, days) {
+    if (!days) return dateText;
+    const re = /(\b(?:Day|День|day|день)\s*)(\d+)/;
+    if (re.test(dateText)) {
+        return dateText.replace(re, (m, pre, num) => `${pre}${Math.max(1, Number(num) + days)}`);
+    }
+    return dateText;
+}
+
+function shiftChronology(raw, { minutes = 0, days = 0 } = {}) {
+    const parsed = parseChronology(raw);
+    let { date, time, part } = parsed;
+
+    if (minutes) {
+        if (time) {
+            const m = String(time).match(/^(\d{1,2}):(\d{2})$/);
+            if (m) {
+                let total = Number(m[1]) * 60 + Number(m[2]) + minutes;
+                let dayShift = Math.floor(total / 1440);
+                total = ((total % 1440) + 1440) % 1440;
+                time = `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+                if (dayShift !== 0) date = shiftDayToken(date, dayShift);
+            }
+        } else if (part) {
+            const order = ['morning', 'afternoon', 'evening', 'night'];
+            const cur = order.findIndex((k) => part.toLowerCase().includes(k));
+            const step = minutes > 0 ? 1 : -1;
+            const nextIdx = cur === -1 ? 0 : (cur + step + order.length) % order.length;
+            part = tr(`dayPart_${order[nextIdx]}`);
+        }
+    }
+    if (days) {
+        date = shiftDayToken(date, days);
+    }
+
+    return composeChronology({ ...parsed, date, time, part });
+}
+
+/** Pretty label for the chronology chip: "07:15 · morning" or the raw value. */
+function getChronologyChip(raw) {
+    const parsed = parseChronology(raw);
+    if (parsed.time || parsed.part) {
+        return [parsed.time, parsed.part].filter(Boolean).join(' · ');
+    }
+    return String(raw || '').trim();
+}
+
+/* ================= Stage Cue (activeBrief) helpers ================= */
+
+const BRIEF_MODES = ['breathe', 'seed', 'pressure', 'payoff', 'nudge'];
+
+function normalizeBrief(rawBrief, state) {
+    const brief = rawBrief && typeof rawBrief === 'object' ? rawBrief : {};
+    const mode = BRIEF_MODES.includes(brief.mode) ? brief.mode : 'breathe';
+    const arcIds = new Set((state?.chronicle?.threads || []).map((t) => t.id));
+    const target = brief.targetArcId && arcIds.has(brief.targetArcId) ? brief.targetArcId : null;
+    return {
+        mode,
+        targetThreadId: target,
+        writerInstruction: String(brief.writerInstruction || '').trim(),
+        opportunityWindow: String(brief.opportunityWindow || '').trim(),
+        generatedAtScene: Number(state?.scene?.sceneNumber) || 1,
+        source: brief.source || 'director',
+        updatedAt: Date.now(),
+    };
+}
+
 /* ================= State & Swipe-Safe Timeline Snapshots ================= */
 
 function createEmptyStoryState() {
@@ -1533,6 +1817,7 @@ function createEmptyStoryState() {
             lockDateTime: false,
             lockLocation: false,
             atmosphere: '',
+            sceneNotes: '',
             momentum: 'continuous', // 'continuous' | 'scene_shift' | 'timeskip' | 'climax' | 'stagnation'
             pacingMode: 'drift', // 'drift' | 'arc' | 'aftermath'
             pacingOverride: null, // null (auto) | 'drift' | 'arc' | 'aftermath'
@@ -5155,6 +5440,109 @@ async function runDirectorOnly(reason = null) {
     }
 }
 
+/**
+ * Worker #2b: Stage Cue only (v1.10.0).
+ * The user asked to generate the "Задача на сцену" separately — without touching arcs,
+ * off-stage moves or NPC knowledge. Same director transport, brief-only application.
+ */
+async function runStageCueOnly(reason = null) {
+    if (engineStatus.busy) {
+        if (typeof toastr !== 'undefined') toastr.info(tr('statusBusyToast'), tr('brandTitle'));
+        return null;
+    }
+
+    const context = SillyTavern.getContext();
+    const settings = getSettings();
+    const chat = context.chat || [];
+    const lastMesIdx = chat.length - 1;
+    const swipeId = chat[lastMesIdx]?.swipe_id ?? 0;
+
+    let state = getStoryState();
+    pushUndoSnapshot(state);
+    const token = captureChatToken({ mesId: lastMesIdx, swipeId });
+    const abortCtl = createWorkerAbort();
+    const signal = abortCtl?.signal || null;
+    setStatus({ busy: true, worker: 'director', label: tr('statusBusyCue'), lastError: null });
+
+    try {
+        const recent = getRecentChatExcerpt(settings.contextMessagesForDirector || 8);
+        const charSummary = getCharacterSummary();
+        const { systemPrompt, userPrompt } = buildDirectorPrompts(state, recent, charSummary, settings, {
+            userName: context.name1 || 'User',
+            charName: context.name2 || 'Character',
+            triggerReason: reason || tr('reasonManualCue'),
+        });
+
+        const cuePrompt = `${userPrompt}
+
+OVERRIDE FOR THIS RUN — STAGE CUE ONLY:
+- Fill ONLY the "activeBrief" object (mode, targetArcId, writerInstruction, opportunityWindow).
+- Return "arcUpdates": [], "offScreen": [], "newArc": null, and leave "storyType"/"pacingMode" untouched.
+- "writerInstruction" must be a spoiler-free, concrete cue the prose writer can follow on the next turn.`;
+
+        const raw = await callWorkerLLM('director', { systemPrompt, userPrompt: cuePrompt, signal });
+        if (!isChatTokenLive(token)) return discardStaleResult(token);
+
+        const json = extractJsonObject(raw);
+        applyDirectorBriefOnly(state, json);
+
+        await saveStoryState(state, {
+            recordSnapshot: lastMesIdx >= 0,
+            mesId: Math.max(0, lastMesIdx),
+            swipeId,
+            token,
+        });
+        refreshPromptInjection();
+        clearPendingAdvice();
+
+        const brief = state.activeBrief || {};
+        recordRunOutcome({
+            ok: true,
+            worker: 'director',
+            scope: 'cue',
+            summary: `${tr(`briefMode_${brief.mode || 'breathe'}`)} · ${String(brief.writerInstruction || '').slice(0, 90)}`,
+        });
+        setStatus({ busy: false, worker: null, label: tr('statusReady'), lastError: null });
+        notify('success', tr('toastCueDone'), tr('brandTitle'));
+        try {
+            renderDrawer();
+            updateWindowStatusLine();
+            updatePillContent();
+        } catch {
+            // UI might be closed
+        }
+        return state;
+    } catch (err) {
+        if (isStaleAbortError(err, token)) return discardStaleResult(token);
+        const msg = err?.message || String(err);
+        console.error("[Actave's Fiction Advise] Stage cue error:", err);
+        setStatus({ busy: false, worker: null, label: tr('statusUpdateFailed'), lastError: msg });
+        recordRunOutcome({ ok: false, worker: 'director', scope: 'cue', error: msg });
+        notify('error', tr('toastSyncFailed', { msg }), tr('brandTitle'));
+        return null;
+    } finally {
+        releaseWorkerAbort(abortCtl);
+    }
+}
+
+/** Applies ONLY the activeBrief part of a director/worker response. */
+function applyDirectorBriefOnly(state, json) {
+    const rawBrief = json?.activeBrief && typeof json.activeBrief === 'object'
+        ? json.activeBrief
+        : {
+            mode: json?.mode,
+            targetArcId: json?.targetArcId,
+            writerInstruction: json?.writerInstruction,
+            opportunityWindow: json?.opportunityWindow,
+        };
+    const brief = normalizeBrief(rawBrief, state);
+    if (brief.targetThreadId && brief.mode === 'breathe') {
+        brief.mode = 'seed';
+    }
+    state.activeBrief = brief;
+    return brief;
+}
+
 async function workshopCreateThreadFromIdea(arg1, arg2) {
     const opts = typeof arg1 === 'object' && arg1 !== null
         ? arg1
@@ -7011,6 +7399,8 @@ function renderDrawer() {
     else if (activeTab === 'scene') tabBody = renderSceneTab(state, settings, breakdown);
     else if (activeTab === 'workshop') tabBody = renderDeskTab(state, settings);
 
+    const prevScroll = win.querySelector?.('.afa-win-body')?.scrollTop || 0;
+
     win.innerHTML = `
         <div class="afa-win-header">
             <div class="afa-win-toprow">
@@ -7096,6 +7486,12 @@ function renderDrawer() {
     autoFitCompactTextareas(win);
     mountFieldTokenCounters(win);
     refreshHeaderTokenPillDOM();
+
+    // Keep the reading position when a field edit repaints the window
+    if (prevScroll > 0) {
+        const nextBody = win.querySelector?.('.afa-win-body');
+        if (nextBody) nextBody.scrollTop = prevScroll;
+    }
 }
 
 /* ================= Tab 1: Plot Arcs & Stage Cue ================= */
@@ -7123,6 +7519,9 @@ function renderArcsTab(state, settings, breakdown = null) {
                         ${isPinnedPacing ? '✦ ' : ''}${escapeHtml(getPacingLabel(effectivePacing))}
                     </button>
                     ${helpIcon('pacing_cycle')}
+                    <button type="button" class="afa-text-action is-accent" data-action="generate-stage-cue" title="${escapeHtml(tr('btnGenerateCueHint'))}">✦ ${escapeHtml(tr('btnGenerateCue'))}</button>
+                    ${helpIcon('stage_cue_only')}
+                    <button type="button" class="afa-text-action" data-action="edit-brief" title="${escapeHtml(tr('btnEditCueHint'))}">✎ ${escapeHtml(tr('btnEditCue'))}</button>
                     ${brief.mode !== 'breathe' ? `<button type="button" class="afa-text-action" data-action="force-breathe" title="${escapeHtml(tr('forceBreatheHint'))}">${escapeHtml(tr('forceBreatheBtn'))}</button>` : ''}
                 </div>
             </div>
@@ -7349,6 +7748,159 @@ function renderKnowledgeTab(state, settings, breakdown = null) {
 
 /* ================= Tab 3: Scene & Ledger ================= */
 
+function renderChronologyField(sc, state) {
+    const chip = getChronologyChip(sc.dateTime);
+    return `
+        <div class="afa-field">
+            <span class="afa-field-label" style="display:flex;align-items:center;justify-content:space-between">
+                <span>${escapeHtml(tr('fieldDateTime'))} ${helpIcon('chronology')}</span>
+                <span style="display:inline-flex;align-items:center;gap:4px">
+                    <button type="button" class="afa-lock-btn ${sc.lockDateTime ? 'is-locked' : ''}" data-action="toggle-lock-datetime" title="${escapeHtml(tr('lockFieldHint'))}">
+                        ${sc.lockDateTime ? '🔒' : '🔓'}
+                    </button>
+                </span>
+            </span>
+            ${chip ? `<div class="afa-chrono-chip" title="${escapeHtml(tr('chronoChipHint'))}">🕰 ${escapeHtml(chip)}</div>` : ''}
+            <textarea class="afa-textarea afa-textarea-compact ${sc.lockDateTime ? 'is-locked-field' : ''}" rows="2" data-scene-field="dateTime" placeholder="${escapeHtml(tr('phDateTime'))}">${escapeHtml(sc.dateTime || '')}</textarea>
+            <div class="afa-chrono-actions">
+                <button type="button" class="afa-text-action" data-action="chrono-shift" data-shift="-60" title="${escapeHtml(tr('chronoMinusHour'))}">−1 ${escapeHtml(tr('chronoHourShort'))}</button>
+                <button type="button" class="afa-text-action" data-action="chrono-shift" data-shift="60" title="${escapeHtml(tr('chronoPlusHour'))}">+1 ${escapeHtml(tr('chronoHourShort'))}</button>
+                <button type="button" class="afa-text-action" data-action="chrono-shift" data-shift="15">+15 ${escapeHtml(tr('chronoMinShort'))}</button>
+                <button type="button" class="afa-text-action" data-action="chrono-shift" data-shift-days="1">+1 ${escapeHtml(tr('chronoDayShort'))}</button>
+                <button type="button" class="afa-text-action is-accent" data-action="edit-chronology">✎ ${escapeHtml(tr('chronoEdit'))}</button>
+                ${helpIcon('chrono_quick')}
+            </div>
+        </div>
+    `;
+}
+
+function renderPresentCastEditor(sc) {
+    const cast = sc.presentCharacters || [];
+    const rows = cast.map((c, idx) => `
+        <div class="afa-psyche-card is-edit" data-cast-row="${idx}">
+            <div class="afa-entry-top">
+                <span class="afa-psyche-tag">✦ ${escapeHtml(c.name || tr('castUnnamed'))} ── .✦</span>
+                <button type="button" class="afa-text-action is-danger" data-action="del-cast" data-idx="${idx}">✕</button>
+            </div>
+            <div class="afa-grid-2">
+                <div class="afa-field">
+                    <span class="afa-field-label">${escapeHtml(tr('fieldCastName'))}</span>
+                    <input class="afa-input" type="text" data-cast-field="name" data-idx="${idx}" value="${escapeHtml(c.name || '')}" placeholder="${escapeHtml(tr('phCastName'))}" />
+                </div>
+                <div class="afa-field">
+                    <span class="afa-field-label">${escapeHtml(tr('fieldCastCondition'))}</span>
+                    <input class="afa-input" type="text" data-cast-field="condition" data-idx="${idx}" value="${escapeHtml(c.condition || '')}" placeholder="${escapeHtml(tr('phCastCondition'))}" />
+                </div>
+            </div>
+            <div class="afa-field">
+                <span class="afa-field-label">${escapeHtml(tr('fieldCastStatus'))}</span>
+                <textarea class="afa-textarea afa-textarea-compact" rows="2" data-cast-field="status" data-idx="${idx}" placeholder="${escapeHtml(tr('phCastStatus'))}">${escapeHtml(c.status || '')}</textarea>
+            </div>
+            <div class="afa-field">
+                <span class="afa-field-label">${escapeHtml(tr('fieldCastNotes'))}</span>
+                <input class="afa-input" type="text" data-cast-field="notes" data-idx="${idx}" value="${escapeHtml(c.notes || '')}" placeholder="${escapeHtml(tr('phCastNotes'))}" />
+            </div>
+        </div>
+    `).join('');
+
+    return `
+        <div class="afa-section-bar" style="margin-top:4px">
+            <span class="afa-section-title">${escapeHtml(tr('fieldPresentCast'))} ${helpIcon('present_cast')}</span>
+            <button type="button" class="afa-text-action is-accent" data-action="add-cast">+ ${escapeHtml(tr('btnAddCast'))}</button>
+        </div>
+        ${cast.length === 0
+            ? `<div class="afa-empty-state">${escapeHtml(tr('emptyPresentCast'))}</div>`
+            : rows}
+    `;
+}
+
+function renderOffScreenEditor(offScreen, shield) {
+    const fieldsHtml = (o, idx) => `
+        <div class="afa-grid-2">
+            <div class="afa-field">
+                <span class="afa-field-label">${escapeHtml(tr('fieldOffWho'))}</span>
+                <input class="afa-input" type="text" data-off-field="who" data-idx="${idx}" value="${escapeHtml(o.who || '')}" />
+            </div>
+            <div class="afa-field">
+                <span class="afa-field-label">${escapeHtml(tr('fieldOffHeat'))}</span>
+                <input class="afa-input" type="number" min="1" max="5" data-off-field="heat" data-idx="${idx}" value="${Number(o.heat) || 1}" />
+            </div>
+        </div>
+        <div class="afa-field">
+            <span class="afa-field-label">${escapeHtml(tr('fieldOffDoing'))}</span>
+            <textarea class="afa-textarea afa-textarea-compact" rows="2" data-off-field="doing" data-idx="${idx}">${escapeHtml(o.doing || '')}</textarea>
+        </div>
+        <div class="afa-field">
+            <span class="afa-field-label">${escapeHtml(tr('fieldOffConnection'))}</span>
+            <input class="afa-input" type="text" data-off-field="connectionToUser" data-idx="${idx}" value="${escapeHtml(o.connectionToUser || '')}" />
+        </div>
+    `;
+
+    return `
+        <div class="afa-section-bar">
+            <span class="afa-section-title">${escapeHtml(tr('sectionOffStage'))} ${helpIcon('offstage')} ${renderBackstageZeroBadge()}</span>
+            <button type="button" class="afa-text-action is-accent" data-action="add-offscreen">+ ${escapeHtml(tr('btnAddOffScreen'))}</button>
+        </div>
+        ${offScreen.length === 0
+            ? `<div class="afa-empty-state">${escapeHtml(tr('emptyOffStage'))}</div>`
+            : offScreen.map((o, idx) => {
+                const masked = Boolean(shield);
+                return `
+                <div class="afa-psyche-card is-edit ${masked ? 'is-fogged' : ''}">
+                    <div class="afa-entry-top">
+                        <span class="afa-psyche-tag">✦ ${masked ? escapeHtml(tr('offStageMaskedTag')) : escapeHtml(o.who || tr('castUnnamed'))} ── .✦</span>
+                        <div class="afa-btn-cluster">
+                            <span class="afa-entry-meta">${escapeHtml(tr('offStageHeatLabel'))} ${Number(o.heat) || 1}</span>
+                            <button type="button" class="afa-text-action is-danger" data-action="del-offscreen" data-idx="${idx}">✕</button>
+                        </div>
+                    </div>
+                    ${masked
+                        ? `<div class="afa-sub-line" style="font-style:italic;opacity:0.68">${escapeHtml(tr('offStageMaskedBody'))}</div>
+                           <details class="afa-details">
+                               <summary>✎ ${escapeHtml(tr('offStageRevealToEdit'))}</summary>
+                               <div style="margin-top:6px;display:flex;flex-direction:column;gap:6px">${fieldsHtml(o, idx)}</div>
+                           </details>`
+                        : fieldsHtml(o, idx)}
+                </div>
+            `;
+            }).join('')}
+    `;
+}
+
+function renderStageCueCard(state, settings, breakdown = null) {
+    const bd = breakdown || getCurrentOutletBreakdown();
+    const brief = state.activeBrief || { mode: 'breathe' };
+    const maskBrief = Boolean(settings.spoilerShield) && Boolean(brief.targetThreadId)
+        && (state.chronicle?.threads || []).find((t) => t.id === brief.targetThreadId)?.spoilerHidden
+        && brief.mode !== 'breathe';
+    const hasCue = Boolean(String(brief.writerInstruction || '').trim());
+    const sourceLabel = brief.source === 'manual'
+        ? tr('briefSourceManual')
+        : (brief.updatedAt ? tr('briefSourceDirector') : tr('briefSourceNone'));
+
+    return `
+        <div class="afa-psyche-card is-brief">
+            <div class="afa-entry-top">
+                <span class="afa-psyche-tag is-bright">✦ ${escapeHtml(tr('briefHeader', { mode: tr(`briefMode_${brief.mode || 'breathe'}`) }))} ── .✦ ${helpIcon('stage_direction')} ${renderSecTokenBadge(bd.sections.brief)}</span>
+                <div class="afa-entry-meta">
+                    <span style="opacity:0.62;font-size:11px">${escapeHtml(sourceLabel)}${brief.updatedAt ? ` · ${escapeHtml(formatRunTime(brief.updatedAt))}` : ''}</span>
+                    <button type="button" class="afa-text-action is-accent" data-action="generate-stage-cue" title="${escapeHtml(tr('btnGenerateCueHint'))}">✦ ${escapeHtml(tr('btnGenerateCue'))}</button>
+                    ${helpIcon('stage_cue_only')}
+                    <button type="button" class="afa-text-action" data-action="edit-brief" title="${escapeHtml(tr('btnEditCueHint'))}">✎ ${escapeHtml(tr('btnEditCue'))}</button>
+                </div>
+            </div>
+            <div class="afa-psyche-prose">
+                ${maskBrief
+                    ? escapeHtml(tr('briefMaskedText'))
+                    : escapeHtml(hasCue ? brief.writerInstruction : tr('briefEmptyHint'))}
+            </div>
+            ${!maskBrief && brief.opportunityWindow
+                ? `<div class="afa-sub-line"><span class="afa-sub-label">${escapeHtml(tr('labelOpportunityWindow'))}</span>${escapeHtml(brief.opportunityWindow)}</div>`
+                : ''}
+        </div>
+    `;
+}
+
 function renderSceneTab(state, settings, breakdown = null) {
     const bd = breakdown || getCurrentOutletBreakdown();
     const shield = Boolean(settings.spoilerShield);
@@ -7360,6 +7912,8 @@ function renderSceneTab(state, settings, breakdown = null) {
     const storyTypes = ['Character-driven', 'Detective', 'Political', 'Adventure', 'World-driven', 'Other'];
 
     return `
+        ${renderStageCueCard(state, settings, bd)}
+
         <div class="afa-psyche-card">
             <div class="afa-entry-top">
                 <span class="afa-psyche-tag is-bright">${escapeHtml(tr('sceneCardTitle', { roman: toRoman(sc.sceneNumber || 1) }))} ${helpIcon('scene_protocol')} ${renderSecTokenBadge(bd.sections.scene)}</span>
@@ -7370,21 +7924,18 @@ function renderSceneTab(state, settings, breakdown = null) {
                 </div>
             </div>
 
+            <div class="afa-field afa-scene-number-row">
+                <span class="afa-field-label">${escapeHtml(tr('fieldSceneNumber'))}</span>
+                <input class="afa-input" type="number" min="1" max="99" data-scene-number="1" value="${Number(sc.sceneNumber) || 1}" />
+            </div>
+
             <div class="afa-grid-2">
-                <div class="afa-field">
-                    <span class="afa-field-label" style="display:flex;align-items:center;justify-content:space-between">
-                        <span>${escapeHtml(tr('fieldDateTime'))} ${helpIcon('lock_field')}</span>
-                        <button type="button" class="afa-lock-btn ${sc.lockDateTime ? 'is-locked' : ''}" data-action="toggle-lock-datetime" title="${escapeHtml(tr('lockFieldHint'))}">
-                            ${sc.lockDateTime ? `🔒 ${escapeHtml(tr('lockedBadge'))}` : '🔓'}
-                        </button>
-                    </span>
-                    <textarea class="afa-textarea afa-textarea-compact ${sc.lockDateTime ? 'is-locked-field' : ''}" rows="2" data-scene-field="dateTime" placeholder="${escapeHtml(tr('phDateTime'))}">${escapeHtml(sc.dateTime || '')}</textarea>
-                </div>
+                ${renderChronologyField(sc, state)}
                 <div class="afa-field">
                     <span class="afa-field-label" style="display:flex;align-items:center;justify-content:space-between">
                         <span>${escapeHtml(tr('fieldLocation'))}</span>
                         <button type="button" class="afa-lock-btn ${sc.lockLocation ? 'is-locked' : ''}" data-action="toggle-lock-location" title="${escapeHtml(tr('lockFieldHint'))}">
-                            ${sc.lockLocation ? `🔒 ${escapeHtml(tr('lockedBadge'))}` : '🔓'}
+                            ${sc.lockLocation ? '🔒' : '🔓'}
                         </button>
                     </span>
                     <textarea class="afa-textarea afa-textarea-compact ${sc.lockLocation ? 'is-locked-field' : ''}" rows="2" data-scene-field="location" placeholder="${escapeHtml(tr('phLocation'))}">${escapeHtml(sc.location || '')}</textarea>
@@ -7404,39 +7955,14 @@ function renderSceneTab(state, settings, breakdown = null) {
                 </div>
             </div>
 
-            ${(sc.presentCharacters || []).length > 0 ? `
-                <div style="display:flex;flex-direction:column;gap:5px;margin-top:4px;padding-top:8px;border-top:1px solid rgba(210,214,238,0.07)">
-                    <span class="afa-field-label">${escapeHtml(tr('fieldPresentCast'))}</span>
-                    ${sc.presentCharacters.map((c) => `
-                        <div class="afa-psyche-inline">
-                            <span class="afa-psyche-tag">✦ ${escapeHtml(c.name)} ── .✦</span>
-                            <span class="afa-psyche-prose" style="font-size:13.5px">${escapeHtml([c.status, c.condition, c.notes].filter(Boolean).join(' · '))}</span>
-                        </div>
-                    `).join('')}
-                </div>
-            ` : ''}
+            <div class="afa-field">
+                <span class="afa-field-label">${escapeHtml(tr('fieldSceneMoodTags'))}</span>
+                <textarea class="afa-textarea afa-textarea-compact" rows="1" data-scene-field="sceneNotes" placeholder="${escapeHtml(tr('phSceneNotes'))}">${escapeHtml(sc.sceneNotes || '')}</textarea>
+            </div>
         </div>
 
-        <div class="afa-section-bar">
-            <span class="afa-section-title">${escapeHtml(tr('sectionOffStage'))} ${helpIcon('offstage')} ${renderBackstageZeroBadge()}</span>
-        </div>
-        ${offScreen.length === 0
-            ? `<div class="afa-empty-state">${escapeHtml(tr('emptyOffStage'))}</div>`
-            : offScreen.map((o) => `
-                <div class="afa-psyche-card ${shield ? 'is-fogged' : ''}">
-                    ${shield ? `
-                        <div class="afa-psyche-inline">
-                            <span class="afa-psyche-tag">✦ ${escapeHtml(tr('offStageMaskedTag'))} ── .✦</span>
-                            <span class="afa-psyche-prose" style="font-style:italic;opacity:0.68">${escapeHtml(tr('offStageMaskedBody'))}</span>
-                        </div>
-                    ` : `
-                        <div class="afa-psyche-inline">
-                            <span class="afa-psyche-tag">✦ ${escapeHtml(o.who)} ── .✦</span>
-                            <span class="afa-psyche-prose">${escapeHtml(o.doing)}${o.connectionToUser ? ` <span style="opacity:0.6">(${escapeHtml(o.connectionToUser)})</span>` : ''}</span>
-                        </div>
-                    `}
-                </div>
-            `).join('')}
+        ${renderPresentCastEditor(sc)}
+        ${renderOffScreenEditor(offScreen, shield)}
 
         <div class="afa-section-bar">
             <span class="afa-section-title">${escapeHtml(tr('sectionEvidence'))} ${helpIcon('evidence')} ${renderSecTokenBadge(bd.sections.intel)}</span>
@@ -7449,20 +7975,38 @@ function renderSceneTab(state, settings, breakdown = null) {
         ${(intel.length === 0 && unresolved.length === 0)
             ? `<div class="afa-empty-state">${escapeHtml(tr('emptyEvidence'))}</div>`
             : `
-                <div class="afa-psyche-card">
-                    ${intel.map((it, idx) => `
-                        <div class="afa-row-between">
-                            <div class="afa-sub-line"><span class="afa-sub-label is-knows">${escapeHtml(tr('labelFact'))}</span><span class="afa-psyche-prose" style="font-size:13.5px">${escapeHtml(it.item)}${it.meaning ? ` — ${escapeHtml(it.meaning)}` : ''}</span></div>
+                ${intel.map((it, idx) => `
+                    <div class="afa-psyche-card is-edit">
+                        <div class="afa-entry-top">
+                            <span class="afa-sub-label is-knows">${escapeHtml(tr('labelFact'))}</span>
                             <button type="button" class="afa-text-action is-danger" data-action="del-intel" data-idx="${idx}">✕</button>
                         </div>
-                    `).join('')}
-                    ${unresolved.map((u, idx) => `
-                        <div class="afa-row-between">
-                            <div class="afa-sub-line"><span class="afa-sub-label is-false">${escapeHtml(tr('labelQuestion'))}</span><span class="afa-psyche-prose" style="font-size:13.5px">${escapeHtml(u.question)}</span></div>
+                        <div class="afa-field">
+                            <span class="afa-field-label">${escapeHtml(tr('fieldEvidenceItem'))}</span>
+                            <textarea class="afa-textarea afa-textarea-compact" rows="2" data-intel-field="item" data-idx="${idx}">${escapeHtml(it.item || '')}</textarea>
+                        </div>
+                        <div class="afa-field">
+                            <span class="afa-field-label">${escapeHtml(tr('fieldEvidenceMeaning'))}</span>
+                            <input class="afa-input" type="text" data-intel-field="meaning" data-idx="${idx}" value="${escapeHtml(it.meaning || '')}" />
+                        </div>
+                    </div>
+                `).join('')}
+                ${unresolved.map((u, idx) => `
+                    <div class="afa-psyche-card is-edit">
+                        <div class="afa-entry-top">
+                            <span class="afa-sub-label is-false">${escapeHtml(tr('labelQuestion'))}</span>
                             <button type="button" class="afa-text-action is-danger" data-action="del-unresolved" data-idx="${idx}">✕</button>
                         </div>
-                    `).join('')}
-                </div>
+                        <div class="afa-field">
+                            <span class="afa-field-label">${escapeHtml(tr('fieldQuestionText'))}</span>
+                            <textarea class="afa-textarea afa-textarea-compact" rows="2" data-unresolved-field="question" data-idx="${idx}">${escapeHtml(u.question || '')}</textarea>
+                        </div>
+                        <div class="afa-field">
+                            <span class="afa-field-label">${escapeHtml(tr('fieldQuestionWhy'))}</span>
+                            <input class="afa-input" type="text" data-unresolved-field="whyItMatters" data-idx="${idx}" value="${escapeHtml(u.whyItMatters || '')}" />
+                        </div>
+                    </div>
+                `).join('')}
             `}
 
         <div class="afa-psyche-card" style="margin-top:4px">
@@ -7685,6 +8229,142 @@ async function openTokenBudgetModal() {
     }
 }
 
+/* ================= Scene / Brief Editors (v1.10.0) ================= */
+
+/** Structured date & time editor: Day / clock / part-of-day, instead of one long string. */
+async function openChronologyEditor() {
+    const state = getStoryState();
+    const parsed = parseChronology(state.scene.dateTime);
+
+    const bodyHtml = `
+        <div class="afa-grid-2">
+            <div class="afa-field">
+                <span class="afa-field-label">${escapeHtml(tr('chronoFieldDate'))}</span>
+                <input type="text" name="date" class="afa-input" value="${escapeHtml(parsed.date)}" placeholder="${escapeHtml(tr('phChronoDate'))}" />
+            </div>
+            <div class="afa-field">
+                <span class="afa-field-label">${escapeHtml(tr('chronoFieldTime'))}</span>
+                <input type="text" name="time" class="afa-input" value="${escapeHtml(parsed.time)}" placeholder="07:15" inputmode="numeric" />
+            </div>
+        </div>
+        <div class="afa-grid-2">
+            <div class="afa-field">
+                <span class="afa-field-label">${escapeHtml(tr('chronoFieldPart'))}</span>
+                <select name="part" class="afa-select">
+                    ${DAY_PART_KEYS.map((k) => `<option value="${escapeHtml(k === '' ? '' : tr(`dayPart_${k}`))}" ${(parsed.part || '') === (k === '' ? '' : tr(`dayPart_${k}`)) ? 'selected' : ''}>${escapeHtml(k === '' ? tr('chronoPartNone') : tr(`dayPart_${k}`))}</option>`).join('')}
+                </select>
+            </div>
+            <div class="afa-field">
+                <span class="afa-field-label">${escapeHtml(tr('chronoFieldExtra'))}</span>
+                <input type="text" name="extra" class="afa-input" value="${escapeHtml(parsed.extra)}" placeholder="${escapeHtml(tr('phChronoExtra'))}" />
+            </div>
+        </div>
+        <div class="afa-sub-line" style="font-size:11.8px;opacity:0.75">${escapeHtml(tr('chronoEditorHint'))}</div>
+        <div class="afa-psyche-card" style="padding:8px 10px">
+            <span class="afa-field-label">${escapeHtml(tr('chronoPreview'))}</span>
+            <div id="afa_chrono_preview" class="afa-chrono-chip" style="margin-top:4px">🕰 ${escapeHtml(composeChronology(parsed) || tr('chronoPreviewEmpty'))}</div>
+        </div>
+    `;
+
+    const sheet = document.getElementById('afa_sheet');
+    const onInput = () => {
+        const read = (name) => String(sheet.querySelector?.(`[name="${name}"]`)?.value || '').trim();
+        const preview = sheet.querySelector?.('#afa_chrono_preview');
+        if (preview) {
+            preview.textContent = `🕰 ${composeChronology({ date: read('date'), time: read('time'), part: read('part'), extra: read('extra') }) || tr('chronoPreviewEmpty')}`;
+        }
+    };
+    sheet?.addEventListener?.('input', onInput);
+    sheet?.addEventListener?.('change', onInput);
+
+    try {
+        const res = await openSheet({
+            title: tr('modalChronology'),
+            bodyHtml,
+            confirmLabel: tr('btnSave'),
+        });
+        if (!res) return null;
+
+        const composed = composeChronology({
+            date: String(res.date || '').trim(),
+            time: String(res.time || '').trim(),
+            part: String(res.part || '').trim(),
+            extra: String(res.extra || '').trim(),
+        });
+        const current = getStoryState();
+        if (!current.scene.lockDateTime) {
+            current.scene.dateTime = composed;
+        } else {
+            notify('info', tr('toastFieldLocked'));
+            return null;
+        }
+        await saveStoryState(current);
+        refreshPromptInjection();
+        updateWindowStatusLine();
+        notify('success', tr('toastChronoUpdated', { value: composed || '—' }));
+        return composed;
+    } finally {
+        sheet?.removeEventListener?.('input', onInput);
+        sheet?.removeEventListener?.('change', onInput);
+    }
+}
+
+/** Manual editor for the Stage Cue — including a fully hand-written one. */
+async function openBriefEditor() {
+    const state = getStoryState();
+    const brief = state.activeBrief || { mode: 'breathe' };
+    const arcs = state.chronicle?.threads || [];
+
+    const modeOptions = BRIEF_MODES.map((m) => `<option value="${m}" ${(brief.mode || 'breathe') === m ? 'selected' : ''}>${escapeHtml(tr(`briefMode_${m}`))}</option>`).join('');
+
+    const bodyHtml = `
+        <div class="afa-field">
+            <span class="afa-field-label">${escapeHtml(tr('briefFieldMode'))}</span>
+            <select name="mode" class="afa-select">${modeOptions}</select>
+        </div>
+        <div class="afa-field">
+            <span class="afa-field-label">${escapeHtml(tr('briefFieldTarget'))}</span>
+            <select name="target" class="afa-select">
+                <option value="">${escapeHtml(tr('briefNoTarget'))}</option>
+                ${arcs.filter((t) => t.status !== 'resolved').map((t) => `<option value="${escapeHtml(t.id)}" ${brief.targetThreadId === t.id ? 'selected' : ''}>${escapeHtml(t.title || tr('unnamedArc'))}</option>`).join('')}
+            </select>
+        </div>
+        <div class="afa-field">
+            <span class="afa-field-label">${escapeHtml(tr('briefFieldInstruction'))}</span>
+            <textarea name="instruction" class="afa-textarea" rows="5" placeholder="${escapeHtml(tr('phBriefInstruction'))}">${escapeHtml(brief.writerInstruction || '')}</textarea>
+        </div>
+        <div class="afa-field">
+            <span class="afa-field-label">${escapeHtml(tr('labelOpportunityWindow'))}</span>
+            <input type="text" name="window" class="afa-input" value="${escapeHtml(brief.opportunityWindow || '')}" placeholder="${escapeHtml(tr('phBriefWindow'))}" />
+        </div>
+        <div class="afa-sub-line" style="font-size:11.8px;opacity:0.75">${escapeHtml(tr('briefEditorHint'))}</div>
+    `;
+
+    const res = await openSheet({
+        title: tr('modalEditBrief'),
+        bodyHtml,
+        confirmLabel: tr('btnSave'),
+    });
+    if (!res) return null;
+
+    const current = getStoryState();
+    const mode = BRIEF_MODES.includes(res.mode) ? res.mode : 'breathe';
+    const target = arcs.some((t) => t.id === res.target) ? res.target : null;
+    current.activeBrief = {
+        mode,
+        targetThreadId: target,
+        writerInstruction: String(res.instruction || '').trim(),
+        opportunityWindow: String(res.window || '').trim(),
+        generatedAtScene: current.scene?.sceneNumber || 1,
+        source: 'manual',
+        updatedAt: Date.now(),
+    };
+    await saveStoryState(current);
+    refreshPromptInjection();
+    notify('success', tr('toastBriefSaved'));
+    return current.activeBrief;
+}
+
 /* ================= Context Monitor (v1.8.1) =================
  * One place to answer three questions:
  *  1. Which chat's ledger am I looking at (and is anything foreign lying around)?
@@ -7897,6 +8577,7 @@ async function openContextMonitor() {
 async function handleWindowChange(e) {
     const target = e.target;
     if (!target) return;
+    const idx = target.dataset?.idx !== undefined ? Number(target.dataset.idx) : -1;
 
     if (target.dataset?.sceneField) {
         const state = getStoryState();
@@ -7904,6 +8585,17 @@ async function handleWindowChange(e) {
         await saveStoryState(state);
         refreshPromptInjection();
         updateWindowStatusLine();
+        if (target.dataset.sceneField === 'dateTime') renderDrawer();
+        return;
+    }
+
+    if (target.dataset?.sceneNumber) {
+        const state = getStoryState();
+        const next = Math.max(1, Math.min(99, Number(target.value) || 1));
+        state.scene.sceneNumber = next;
+        await saveStoryState(state);
+        refreshPromptInjection();
+        renderDrawer();
         return;
     }
 
@@ -7912,6 +8604,52 @@ async function handleWindowChange(e) {
         state.chronicle[target.dataset.chronicleField] = target.value;
         await saveStoryState(state);
         refreshPromptInjection();
+        return;
+    }
+
+    if (target.dataset?.castField && idx >= 0) {
+        const state = getStoryState();
+        const entry = state.scene.presentCharacters?.[idx];
+        if (entry) {
+            entry[target.dataset.castField] = String(target.value || '').trim();
+            await saveStoryState(state);
+            refreshPromptInjection();
+        }
+        return;
+    }
+
+    if (target.dataset?.offField && idx >= 0) {
+        const state = getStoryState();
+        const entry = state.chronicle.offScreen?.[idx];
+        if (entry) {
+            const field = target.dataset.offField;
+            entry[field] = field === 'heat' ? Math.max(1, Math.min(5, Number(target.value) || 1)) : String(target.value || '').trim();
+            await saveStoryState(state);
+            refreshPromptInjection();
+            if (field === 'heat') renderDrawer();
+        }
+        return;
+    }
+
+    if (target.dataset?.intelField && idx >= 0) {
+        const state = getStoryState();
+        const entry = state.chronicle.keyIntel?.[idx];
+        if (entry) {
+            entry[target.dataset.intelField] = String(target.value || '').trim();
+            await saveStoryState(state);
+            refreshPromptInjection();
+        }
+        return;
+    }
+
+    if (target.dataset?.unresolvedField && idx >= 0) {
+        const state = getStoryState();
+        const entry = state.chronicle.unresolved?.[idx];
+        if (entry) {
+            entry[target.dataset.unresolvedField] = String(target.value || '').trim();
+            await saveStoryState(state);
+            refreshPromptInjection();
+        }
     }
 }
 
@@ -8434,6 +9172,75 @@ async function handleWindowClick(e) {
             await saveStoryState(state);
             refreshPromptInjection();
             renderDrawer();
+            break;
+        }
+
+        case 'chrono-shift': {
+            const shift = Number(actionEl.dataset.shift) || 0;
+            const shiftDays = Number(actionEl.dataset.shiftDays) || 0;
+            state.scene.dateTime = shiftChronology(state.scene.dateTime, { minutes: shift, days: shiftDays });
+            await saveStoryState(state);
+            refreshPromptInjection();
+            updateWindowStatusLine();
+            renderDrawer();
+            break;
+        }
+
+        case 'edit-chronology': {
+            const res = await openChronologyEditor();
+            if (res) renderDrawer();
+            break;
+        }
+
+        case 'add-cast': {
+            state.scene.presentCharacters = Array.isArray(state.scene.presentCharacters) ? state.scene.presentCharacters : [];
+            state.scene.presentCharacters.push({ name: '', status: '', condition: '', notes: '' });
+            await saveStoryState(state);
+            refreshPromptInjection();
+            renderDrawer();
+            break;
+        }
+
+        case 'del-cast': {
+            state.scene.presentCharacters = Array.isArray(state.scene.presentCharacters) ? state.scene.presentCharacters : [];
+            state.scene.presentCharacters.splice(idx, 1);
+            await saveStoryState(state);
+            refreshPromptInjection();
+            renderDrawer();
+            break;
+        }
+
+        case 'add-offscreen': {
+            state.chronicle.offScreen = Array.isArray(state.chronicle.offScreen) ? state.chronicle.offScreen : [];
+            if (state.chronicle.offScreen.length >= 2) {
+                notify('info', tr('toastOffScreenLimit'));
+                break;
+            }
+            state.chronicle.offScreen.push({ id: uid('off'), who: '', doing: '', connectionToUser: '', heat: 1 });
+            await saveStoryState(state);
+            refreshPromptInjection();
+            renderDrawer();
+            break;
+        }
+
+        case 'del-offscreen': {
+            state.chronicle.offScreen = Array.isArray(state.chronicle.offScreen) ? state.chronicle.offScreen : [];
+            state.chronicle.offScreen.splice(idx, 1);
+            await saveStoryState(state);
+            refreshPromptInjection();
+            renderDrawer();
+            break;
+        }
+
+        case 'generate-stage-cue': {
+            await runStageCueOnly();
+            renderDrawer();
+            break;
+        }
+
+        case 'edit-brief': {
+            const res = await openBriefEditor();
+            if (res) renderDrawer();
             break;
         }
 

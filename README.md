@@ -1,4 +1,4 @@
-# ✦ Actave's Fiction Advise `v1.9.0` ── .✦
+# ✦ Actave's Fiction Advise `v1.10.0` ── .✦
 
 Backstage dramaturgy, epistemic firewall, concrete chronology, and scene-paced Chekhov's mechanisms for **SillyTavern** — styled after the `Character Psyche` aesthetic.
 
@@ -11,6 +11,10 @@ Backstage dramaturgy, epistemic firewall, concrete chronology, and scene-paced C
   * **⚙ Auto** — workers run by themselves (classic behaviour, honours Auto-Sync Cadence).
   * **✎ Manual** — nothing is generated silently; after a reply the header shows **`✦ Sync available`** and you decide when to spend tokens. Inline `﹝ Date · Time · Location ﹞` stamps are still captured for 0 tokens.
   * **⏸ Off** — no background calls at all; only your buttons (`Scene Sync`, `Dramaturgy`, `Playwright's Desk`) and `/afa-pulse` run.
+* **Fully Editable Scene & Ledger + Standalone Stage Cue (`v1.10.0`):**
+  * **Everything in *Scene & Ledger* is now editable:** scene number, calendar date/time, location, atmosphere, genre, extra notes, **present cast** (name / action / condition / note — add & remove), **off-stage moves** (who / doing / how it reaches the stage / heat — masked under Spoiler Shield with a “reveal & edit” fold), and **facts & open questions** (item, meaning, why it matters) — all saved live to the ledger and re-injected into the prompt.
+  * **Pretty chronology:** the date/time field shows a parsed `🕰 07:15 · morning` chip, plus quick buttons `−1 ч` / `+1 ч` / `+15 мин` / `+1 день` (midnight carries and bumps `Day N` automatically) and a **structured editor** (*date / clock / part of day / extra*) with a live preview — always writing the exact `Date · HH:MM (part)` format the preset and MemoryBooks expect.
+  * **`✦ generate cue` / `✎ edit cue`:** the stage cue (“Задача на сцену”) can now be generated **on its own** — the director returns only `activeBrief`, leaving arc phases, off-stage moves, pacing and NPC knowledge untouched — or written entirely by hand in a dedicated editor. The card labels its source (`✦ from the director` / `✎ written by hand`) with a timestamp.
 * **Editable Author Notes & In-Tab Arc Generation (`v1.9.0`):**
   * **Author notes in the outlet block:** your own standing instructions are appended verbatim as an `[AUTHOR NOTES]` section inside `<actave_fiction_advise>` on every reply. Editable in two synced places — the **Outlet Inspector** (`⚡ tok` pill) and **Extensions → General** — with live token accounting and an on/off section toggle.
   * **`✦ advance arcs`** button right inside the *Plot Arcs* tab (plus in its empty state): runs the Stage Director for **arcs only** — advances arc phases, picks the next spoiler-free setup, refreshes the stage cue — without touching NPC knowledge.
@@ -79,7 +83,9 @@ The `<actave_fiction_advise>` block is **generated from the ledger**, so its sce
 
 | Where | What it controls |
 | --- | --- |
-| **Plot Arcs / Cast / Scene tabs** | the ledger itself (scene fields, NPC knowledge, arcs, relations, facts) |
+| **Scene & Ledger tab** | every scene field, present cast, off-stage moves, facts & questions, chronology (chip + quick shifts + structured editor) |
+| **Stage Cue card (Scene & Arcs tabs)** | `✦ generate cue` (cue-only director run) or `✎ edit cue` (hand-written, marked as such) |
+| **Plot Arcs / Cast tabs** | arcs, NPC knowledge, blind spots, relations |
 | **`⚡ tok` → Outlet Inspector → *Author notes*** | an `[AUTHOR NOTES]` section appended verbatim inside the block, inside the token budget |
 | **Extensions → General → *Author notes*** | the exact same setting, kept in sync both ways |
 | **Extensions → Worker System Prompts** | the instructions sent to the background workers (not the chat prompt) |

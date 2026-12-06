@@ -1234,3 +1234,58 @@
 .afa-warn-text {
     color: rgba(244, 206, 150, 0.95);
 }
+
+/* ================= v1.10.0: editable Scene & Ledger ================= */
+
+.afa-chrono-chip {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-family: 'Literata', Georgia, serif;
+    font-size: 12.4px;
+    letter-spacing: 0.02em;
+    color: rgba(238, 224, 186, 0.95);
+    background: rgba(240, 206, 142, 0.10);
+    border: 1px solid rgba(240, 206, 142, 0.28);
+    border-radius: 3px 8px 3px 8px;
+    padding: 2px 8px;
+    margin: 2px 0 3px;
+}
+
+.afa-chrono-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin-top: 3px;
+}
+
+.afa-chrono-actions .afa-text-action {
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    opacity: 0.82;
+}
+
+.afa-chrono-actions .afa-text-action:hover {
+    opacity: 1;
+}
+
+.afa-psyche-card.is-edit {
+    border-left-color: rgba(176, 212, 196, 0.32);
+}
+
+.afa-psyche-card.is-edit .afa-field-label {
+    opacity: 0.72;
+}
+
+.afa-scene-number-row {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    max-width: 220px;
+}
+
+.afa-scene-number-row .afa-input {
+    width: 84px;
+}
