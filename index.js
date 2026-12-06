@@ -140,9 +140,11 @@ const DEFAULT_SETTINGS = Object.freeze({
     includeUserPersona: true,     // the user persona description from SillyTavern
     charNote: '',                 // author's own note about {{char}},
     userNote: '',                 // author's own note about {{user}}
-    charDossierBudget: 1400,      // characters, hard cap for the CHARACTER side of the dossier
-    userDossierBudget: 800,       // characters, hard cap for the USER side of the dossier
-    charContextBudget: 2200,      // DEPRECATED single cap from v1.14.0 — only used to migrate old settings
+    charDossierTokens: 400,       // tokens, hard cap for the CHARACTER side of the dossier
+    userDossierTokens: 240,       // tokens, hard cap for the USER side of the dossier
+    charDossierBudget: 1400,      // DEPRECATED (v1.14.1, characters) — only used to migrate old settings
+    userDossierBudget: 800,       // DEPRECATED (v1.14.1, characters) — only used to migrate old settings
+    charContextBudget: 2200,      // DEPRECATED (v1.14.0, characters) — only used to migrate old settings
     contextMessagesForPulse: 2,
     contextMessagesForDirector: 8,
     workers: DEFAULT_WORKER_SETTINGS,
@@ -279,7 +281,7 @@ const I18N = Object.freeze({
         extSecLore: 'Lorebooks & World Info',
         chkLoreEnabled: 'Feed active lorebooks to workers',
         fieldLoreBooks: 'Books to read',
-        loreBooksHint: 'Tick as many books as you like — or none at all for auto: global selection + chat book + the character\'s book. \u00ABclear selection\u00BB puts you back on auto.',
+        loreBooksHint: 'Tick as many books as you like — or none at all for auto: global selection + chat book + the character\'s book. \u00ABpin to this chat\u00BB turns the picks into a binding that travels with this chat file, so another chat keeps its own books.',
         fieldLoreBudget: 'Lore budget (tokens)',
         fieldLoreStatus: 'Last digest',
         loreHelp: 'Workers never see World Info on their own — it is delivered to the prose model only. With this enabled, every background run gets a relevance-ranked digest of the active books (world lore, NPC dossiers, MemoryBook summaries), capped by the budget above, so worker deltas stop contradicting established canon.',
@@ -291,6 +293,17 @@ const I18N = Object.freeze({
         btnLoreBooksClear: 'clear selection',
         loreBooksAuto: 'auto — nothing picked',
         loreBooksChosen: '{count} of {total} picked',
+        btnLoreChatPin: 'pin to this chat',
+        btnLoreChatUnpin: 'unpin from chat',
+        loreChatScopeChat: 'this chat: {count} pinned',
+        loreChatScopeInherit: 'this chat: inherits the global picks',
+        loreChatScopeAuto: 'this chat: auto',
+        loreSource_chat: 'chat picks',
+        loreSource_global: 'global picks',
+        loreSource_auto: 'auto',
+        toastLoreChatPinned: '📌 {count} book(s) pinned to this chat',
+        toastLoreChatUnpinned: 'Chat unpinned — global picks / auto apply again',
+        toastLoreChatPinFailed: 'Could not write to the chat metadata',
         ctxLore: 'Lore context',
         extSecDossier: 'Character & User Dossier',
         dossierIntro: 'What the workers know about the two people in the story. Without it they only see the ledger and guess the rest.',
@@ -303,12 +316,12 @@ const I18N = Object.freeze({
         fieldUserNote: 'Your notes on {{user}}',
         userNoteHint: 'Same for the protagonist — what they are, what they hide, how they are addressed.',
         fieldCharBudget: 'Dossier budget (characters)',
-        fieldCharDossierBudget: 'Character side budget (characters)',
-        fieldUserDossierBudget: 'User side budget (characters)',
+        fieldCharDossierBudget: 'Character side budget (tokens)',
+        fieldUserDossierBudget: 'User side budget (tokens)',
         fieldDossierStatus: 'What goes out now',
-        dossierStatusLine: 'character: {char} / {charMax} · user: {user} / {userMax}',
+        dossierStatusLine: 'character: {char} / {charMax} tok · user: {user} / {userMax} tok',
         dossierEmpty: 'empty — workers get no dossier',
-        dossierHelp: 'The dossier is a worker-only block: it never enters your chat prompt and costs nothing in the outlet. Toggles above drop the card or the persona; your own notes are always sent when filled. The two budgets are separate hard caps — the character side and the user side never eat into each other, and they are applied after the individual field trims.',
+        dossierHelp: 'The dossier is a worker-only block: it never enters your chat prompt and costs nothing in the outlet. Toggles above drop the card or the persona; your own notes are always sent when filled. Both budgets are in tokens, counted with the same estimator the outlet uses: the character side and the user side are capped separately, so a bloated card can never squeeze the persona out. They are applied after the individual field trims.',
         ctxDossier: 'Cast dossier',
         fieldLoreMode: 'How entries are picked',
         loreModeRelevance: 'Relevance — rank the whole book against the scene',
@@ -916,7 +929,7 @@ const I18N = Object.freeze({
         extSecLore: 'Лорбуки и World Info',
         chkLoreEnabled: 'Передавать воркерам активные лорбуки',
         fieldLoreBooks: 'Какие книги читать',
-        loreBooksHint: 'Отметь сколько нужно книг — или ни одной, тогда работает авто: глобальный выбор + книга чата + книга персонажа. «Убрать выбор» возвращает авторежим.',
+        loreBooksHint: 'Отметь сколько нужно книг — или ни одной, тогда работает авто: глобальный выбор + книга чата + книга персонажа. «Закрепить за чатом» превращает выбор в привязку к этому файлу чата: другой чат останется со своими книгами.',
         fieldLoreBudget: 'Бюджет лора (токенов)',
         fieldLoreStatus: 'Последний дайджест',
         loreHelp: 'Сами по себе воркеры World Info не видят — он уходит только писательской модели. Когда включено, каждый фоновый запуск получает дайджест активных книг (лор мира, досье NPC, сводки MemoryBook), отсортированный по релевантности и ограниченный бюджетом. Именно это не даёт дельтам воркеров противоречить устоявшемуся канону.',
@@ -928,6 +941,17 @@ const I18N = Object.freeze({
         btnLoreBooksClear: 'убрать выбор',
         loreBooksAuto: 'авто — ничего не выбрано',
         loreBooksChosen: 'выбрано: {count} из {total}',
+        btnLoreChatPin: 'закрепить за чатом',
+        btnLoreChatUnpin: 'отвязать от чата',
+        loreChatScopeChat: 'этот чат: закреплено книг — {count}',
+        loreChatScopeInherit: 'этот чат: наследует общий выбор',
+        loreChatScopeAuto: 'этот чат: авто',
+        loreSource_chat: 'выбор чата',
+        loreSource_global: 'общий выбор',
+        loreSource_auto: 'авто',
+        toastLoreChatPinned: '📌 Книг закреплено за этим чатом: {count}',
+        toastLoreChatUnpinned: 'Чат отвязан — снова работают общий выбор или авто',
+        toastLoreChatPinFailed: 'Не удалось записать в метаданные чата',
         ctxLore: 'Лор-контекст',
         extSecDossier: 'Досье персонажа и юзера',
         dossierIntro: 'То, что воркеры знают о двух людях в истории. Без этого они видят только леджер и догадываются обо всём остальном.',
@@ -940,12 +964,12 @@ const I18N = Object.freeze({
         fieldUserNote: 'Твои заметки о {{user}}',
         userNoteHint: 'То же для протагониста — кто он, что скрывает, как к нему обращаются.',
         fieldCharBudget: 'Бюджет досье (символов)',
-        fieldCharDossierBudget: 'Бюджет персонажа (символов)',
-        fieldUserDossierBudget: 'Бюджет юзера (символов)',
+        fieldCharDossierBudget: 'Бюджет персонажа (токенов)',
+        fieldUserDossierBudget: 'Бюджет юзера (токенов)',
         fieldDossierStatus: 'Что уходит сейчас',
-        dossierStatusLine: 'персонаж: {char} / {charMax} · юзер: {user} / {userMax}',
+        dossierStatusLine: 'персонаж: {char} / {charMax} ток. · юзер: {user} / {userMax} ток.',
         dossierEmpty: 'пусто — воркеры идут без досье',
-        dossierHelp: 'Досье — блок только для воркеров: он никогда не попадает в промпт чата и ничего не стоит в аутлете. Тумблеры выше убирают карточку или персону, свои заметки уходят всегда, если заполнены. Два бюджета независимы: сторона персонажа и сторона юзера не отъедают друг у друга место, и применяются после обрезки отдельных полей.',
+        dossierHelp: 'Досье — блок только для воркеров: он никогда не попадает в промпт чата и ничего не стоит в аутлете. Тумблеры выше убирают карточку или персону, свои заметки уходят всегда, если заполнены. Оба бюджета в токенах и считаются тем же оценщиком, что и аутлет: сторона персонажа и сторона юзера ограничиваются отдельно, поэтому раздутая карточка не вытеснит персону. Применяются после обрезки отдельных полей.',
         ctxDossier: 'Досье персонажа',
         fieldLoreMode: 'Как отбирать записи',
         loreModeRelevance: 'Релевантность — ранжировать всю книгу по сцене',
@@ -3700,6 +3724,47 @@ function getLoreBookNames() {
     }
 }
 
+/* Per-chat lorebook binding: stored in the chat metadata, so it travels with the chat file. */
+const CHAT_LORE_KEY = 'afa_lore_books';
+
+function getChatLoreBooks() {
+    try {
+        const raw = SillyTavern.getContext()?.chatMetadata?.[CHAT_LORE_KEY];
+        return Array.isArray(raw) ? raw.filter((n) => typeof n === 'string' && n.trim()) : [];
+    } catch {
+        return [];
+    }
+}
+
+function setChatLoreBooks(names, { persist = true } = {}) {
+    try {
+        const ctx = SillyTavern.getContext();
+        const meta = ctx?.chatMetadata;
+        if (!meta || typeof meta !== 'object') return false;
+        const list = (Array.isArray(names) ? names : []).filter(Boolean).map(String);
+        if (list.length) meta[CHAT_LORE_KEY] = list;
+        else delete meta[CHAT_LORE_KEY];
+        if (persist) {
+            if (typeof ctx.saveMetadata === 'function') ctx.saveMetadata();
+            else if (typeof ctx.saveMetadataDebounced === 'function') ctx.saveMetadataDebounced();
+        }
+        loreBookCache.clear();
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+/** Chat picks win, then the global picks, then auto-detection. */
+function resolveLoreBookSelection(settings = null) {
+    const cfg = settings || safeGetSettings() || {};
+    const chatBooks = getChatLoreBooks();
+    if (chatBooks.length) return { names: chatBooks, source: 'chat' };
+    const globalBooks = Array.isArray(cfg.loreBooks) ? cfg.loreBooks.filter(Boolean) : [];
+    if (globalBooks.length) return { names: globalBooks, source: 'global' };
+    return { names: [], source: 'auto' };
+}
+
 /** Books that are actually bound to this chat: global select + chat book + character book. */
 function detectActiveLoreBooks() {
     const names = new Set();
@@ -3918,14 +3983,21 @@ function buildLoreDigest(ranked, options = {}) {
 /** Builds the digest snapshot the (synchronous) prompt builders read. */
 async function refreshLoreContext(settings = null, state = null) {
     const emptySnapshot = () => {
-        loreSnapshot = { text: '', tokens: 0, books: [], entries: 0, kinds: { constant: 0, key: 0, vector: 0 }, at: Date.now() };
+        loreSnapshot = {
+            text: '', tokens: 0, books: [], entries: 0,
+            kinds: { constant: 0, key: 0, vector: 0 },
+            source: resolveLoreBookSelection(cfg).source,
+            at: Date.now(),
+        };
         return loreSnapshot;
     };
 
     const cfg = settings || getSettings();
     if (!cfg.loreEnabled) return emptySnapshot();
 
-    const chosen = Array.isArray(cfg.loreBooks) ? cfg.loreBooks.filter(Boolean) : [];
+    const selection = resolveLoreBookSelection(cfg);
+    const chosen = selection.names;
+    const source = selection.source;
     const available = getLoreBookNames();
     const names = (chosen.length ? chosen : detectActiveLoreBooks())
         .filter((n) => !available.length || available.includes(n) || chosen.includes(n));
@@ -3976,6 +4048,7 @@ async function refreshLoreContext(settings = null, state = null) {
         entries: digest.entries,
         kinds: digest.kinds,
         mode,
+        source,
         scanned: all.length,
         at: Date.now(),
     };
@@ -5428,42 +5501,67 @@ function clipDossierText(text, limit) {
     return value.length > limit ? `${value.slice(0, Math.max(0, limit - 1)).trimEnd()}…` : value;
 }
 
-/** Hard cap for one side of the dossier, truncation stays visible. */
-function capDossierSection(section, budget) {
-    const text = String(section || '');
+/** Hard cap for one side of the dossier, in TOKENS, with the truncation kept visible. */
+function capDossierSectionToTokens(section, tokenBudget) {
+    let text = String(section || '');
     if (!text) return '';
-    if (!budget || budget <= 0) return text;
-    return text.length > budget ? `${text.slice(0, Math.max(0, budget - 1)).trimEnd()}…` : text;
+    const budget = Number(tokenBudget);
+    if (!Number.isFinite(budget) || budget <= 0) return text;
+
+    let guard = 0;
+    while (estimateTokensSync(text) > budget && guard < 16) {
+        const current = estimateTokensSync(text);
+        const ratio = budget / Math.max(1, current);
+        const nextLen = Math.max(0, Math.floor(text.length * ratio) - 1);
+        if (nextLen <= 0) return '';
+        text = `${text.slice(0, nextLen).trimEnd()}…`;
+        guard += 1;
+    }
+    return text;
 }
 
 /**
- * Two independent budgets: the character side and the user side never compete for the same room.
- * Old v1.14.0 settings (a single charContextBudget) are split 65/35 on first read.
+ * Two independent budgets, both in TOKENS: the character side and the user side never compete for room.
+ * Older character-based settings (v1.14.1 per side, v1.14.0 total) are migrated instead of dropped.
  */
 function resolveDossierBudgets(settings = {}) {
-    const legacy = Number(settings.charContextBudget);
-    const hasNew = settings.charDossierBudget !== undefined || settings.userDossierBudget !== undefined;
-    let charBudget = Number(settings.charDossierBudget);
-    let userBudget = Number(settings.userDossierBudget);
-
-    if (!hasNew && Number.isFinite(legacy) && legacy > 0) {
-        charBudget = Math.round(legacy * 0.65);
-        userBudget = Math.max(200, legacy - charBudget);
-    }
-    if (!Number.isFinite(charBudget) || charBudget <= 0) charBudget = 1400;
-    if (!Number.isFinite(userBudget) || userBudget <= 0) userBudget = 800;
-
-    return {
-        charBudget: Math.max(200, Math.min(6000, Math.round(charBudget))),
-        userBudget: Math.max(200, Math.min(6000, Math.round(userBudget))),
+    const clampTokens = (value, fallback) => {
+        const n = Number(value);
+        if (!Number.isFinite(n) || n <= 0) return fallback;
+        return Math.max(60, Math.min(4000, Math.round(n)));
     };
+
+    const hasTokens = Number(settings.charDossierTokens) > 0 || Number(settings.userDossierTokens) > 0;
+    if (hasTokens) {
+        return {
+            charBudget: clampTokens(settings.charDossierTokens, 400),
+            userBudget: clampTokens(settings.userDossierTokens, 240),
+        };
+    }
+
+    const charsToTokens = (chars) => Math.max(60, Math.round(Number(chars) / 4));
+    if (Number(settings.charDossierBudget) > 0 || Number(settings.userDossierBudget) > 0) {
+        return {
+            charBudget: clampTokens(charsToTokens(settings.charDossierBudget || 1400), 400),
+            userBudget: clampTokens(charsToTokens(settings.userDossierBudget || 800), 240),
+        };
+    }
+
+    const legacyTotal = Number(settings.charContextBudget);
+    if (Number.isFinite(legacyTotal) && legacyTotal > 0) {
+        const totalTokens = charsToTokens(legacyTotal);
+        const charBudget = Math.round(totalTokens * 0.65);
+        return { charBudget: clampTokens(charBudget, 400), userBudget: clampTokens(totalTokens - charBudget, 240) };
+    }
+
+    return { charBudget: 400, userBudget: 240 };
 }
 
 function buildDossierSections(options = {}) {
     const settings = options.settings || safeGetSettings() || {};
     const context = SillyTavern.getContext();
     const userName = options.userName || context?.name1 || 'User';
-    const charName = options.userName && options.charName ? options.charName : (options.charName || context?.name2 || 'Character');
+    const charName = options.charName || context?.name2 || 'Character';
     const compact = Boolean(options.compact);
     const { charBudget, userBudget } = resolveDossierBudgets(settings);
 
@@ -5481,29 +5579,29 @@ function buildDossierSections(options = {}) {
 
     const charBlock = [];
     if (settings.includeCharacterCard !== false) {
-        if (card.description) charBlock.push(`Description: ${clipDossierText(card.description, compact ? 600 : 1200)}`);
-        if (card.personality) charBlock.push(`Personality: ${clipDossierText(card.personality, compact ? 300 : 500)}`);
-        if (card.scenario) charBlock.push(`Scenario: ${clipDossierText(card.scenario, compact ? 0 : 400)}`);
+        if (card.description) charBlock.push(`Description: ${clipDossierText(card.description, compact ? 600 : 2000)}`);
+        if (card.personality) charBlock.push(`Personality: ${clipDossierText(card.personality, compact ? 300 : 800)}`);
+        if (card.scenario) charBlock.push(`Scenario: ${clipDossierText(card.scenario, compact ? 0 : 600)}`);
     }
     const charNote = resolveDossierMacros(settings.charNote, { userName, charName });
     if (charNote.trim()) {
-        charBlock.push(`Author's notes on ${charName}: ${clipDossierText(charNote, compact ? 400 : 900)}`);
+        charBlock.push(`Author's notes on ${charName}: ${clipDossierText(charNote, compact ? 400 : 1400)}`);
     }
 
     const userBlock = [];
     if (settings.includeUserPersona !== false && card.persona) {
-        userBlock.push(`Persona: ${clipDossierText(card.persona, compact ? 300 : 700)}`);
+        userBlock.push(`Persona: ${clipDossierText(card.persona, compact ? 300 : 900)}`);
     }
     const userNote = resolveDossierMacros(settings.userNote, { userName, charName });
     if (userNote.trim()) {
-        userBlock.push(`Author's notes on ${userName}: ${clipDossierText(userNote, compact ? 400 : 900)}`);
+        userBlock.push(`Author's notes on ${userName}: ${clipDossierText(userNote, compact ? 400 : 1200)}`);
     }
 
     const charSection = charBlock.length
-        ? capDossierSection(`MAIN CHARACTER — ${charName}\n${charBlock.join('\n')}`, compact ? Math.min(charBudget, 900) : charBudget)
+        ? capDossierSectionToTokens(`MAIN CHARACTER — ${charName}\n${charBlock.join('\n')}`, compact ? Math.min(charBudget, 220) : charBudget)
         : '';
     const userSection = userBlock.length
-        ? capDossierSection(`PROTAGONIST — ${userName}\n${userBlock.join('\n')}`, compact ? Math.min(userBudget, 600) : userBudget)
+        ? capDossierSectionToTokens(`PROTAGONIST — ${userName}\n${userBlock.join('\n')}`, compact ? Math.min(userBudget, 140) : userBudget)
         : '';
 
     return { charSection, userSection, charBudget, userBudget, userName, charName };
@@ -5511,7 +5609,7 @@ function buildDossierSections(options = {}) {
 
 /**
  * The dossier the workers get about the two people who matter: the character card and the user persona,
- * plus the author's own notes. Each side is capped by its own budget.
+ * plus the author's own notes. Each side is capped by its own token budget.
  * options.compact — the short version used by the pulse worker.
  */
 function getCharacterSummary(options = {}) {
@@ -5523,12 +5621,17 @@ function getCharacterSummary(options = {}) {
 
 function getDossierStats(options = {}) {
     const { charSection, userSection, charBudget, userBudget } = buildDossierSections(options);
+    const charTokens = charSection ? estimateTokensSync(charSection) : 0;
+    const userTokens = userSection ? estimateTokensSync(userSection) : 0;
     return {
         charChars: charSection.length,
         userChars: userSection.length,
+        charTokens,
+        userTokens,
         charBudget,
         userBudget,
-        total: charSection.length + userSection.length,
+        total: charTokens + userTokens,
+        totalChars: charSection.length + userSection.length,
     };
 }
 
@@ -7101,11 +7204,18 @@ function renderExtensionsControlCenterHtml() {
         userName: SillyTavern.getContext()?.name1 || 'User',
         charName: SillyTavern.getContext()?.name2 || 'Character',
     });
-    const loreSelected = (Array.isArray(getSettings().loreBooks) ? getSettings().loreBooks : []).filter((n) => !loreBookNames.length || loreBookNames.includes(n));
+    const chatLoreBooks = getChatLoreBooks();
+    const loreChatBound = chatLoreBooks.length > 0;
+    const scopeBooks = (loreChatBound ? chatLoreBooks : (Array.isArray(getSettings().loreBooks) ? getSettings().loreBooks : []))
+        .filter((n) => !loreBookNames.length || loreBookNames.includes(n));
+    const loreSelected = scopeBooks;
     const loreSelectedCount = loreSelected.length;
     const loreSelectedSummary = loreSelectedCount
         ? tr('loreBooksChosen', { count: loreSelectedCount, total: loreBookNames.length })
         : tr('loreBooksAuto');
+    const loreChatScopeText = loreChatBound
+        ? tr('loreChatScopeChat', { count: chatLoreBooks.length })
+        : (getSettings().loreBooks?.length ? tr('loreChatScopeInherit') : tr('loreChatScopeAuto'));
     const loreKinds = loreStats.kinds || { constant: 0, key: 0, vector: 0 };
     const loreStatusText = !getSettings().loreEnabled
         ? tr('loreStatusOff')
@@ -7423,7 +7533,7 @@ function renderExtensionsControlCenterHtml() {
                     <div class="afa-lore-booklist" data-lore-booklist>
                         ${loreBookNames.length === 0
                             ? `<div class="afa-sub-line" style="font-size:11.8px;opacity:0.72;padding:4px 2px">${escapeHtml(tr('loreNoBooks'))}</div>`
-                            : loreBookNames.map((n) => `<label class="afa-lore-book" title="${escapeHtml(n)}"><input type="checkbox" data-lore-book="${escapeHtml(n)}" ${(settings.loreBooks || []).includes(n) ? 'checked' : ''} /><span>${escapeHtml(n)}</span></label>`).join('')}
+                            : loreBookNames.map((n) => `<label class="afa-lore-book" title="${escapeHtml(n)}"><input type="checkbox" data-lore-book="${escapeHtml(n)}" ${loreSelected.includes(n) ? 'checked' : ''} /><span>${escapeHtml(n)}</span></label>`).join('')}
                     </div>
                     <div class="afa-row-between" style="margin-top:7px;gap:8px">
                         <div class="afa-btn-cluster">
@@ -7431,6 +7541,13 @@ function renderExtensionsControlCenterHtml() {
                             <button type="button" class="afa-text-action" data-lore-books="none" ${loreSelectedCount === 0 ? 'disabled' : ''}>${escapeHtml(tr('btnLoreBooksClear'))}</button>
                         </div>
                         <span class="afa-sub-line" style="font-size:11.4px;opacity:0.76" data-lore-books-summary>${escapeHtml(loreSelectedSummary)}</span>
+                    </div>
+                    <div class="afa-row-between" style="margin-top:7px;gap:8px">
+                        <div class="afa-btn-cluster">
+                            <button type="button" class="afa-text-action is-accent" data-lore-chat="pin" ${loreChatBound ? 'disabled' : ''}>📌 ${escapeHtml(tr('btnLoreChatPin'))}</button>
+                            <button type="button" class="afa-text-action" data-lore-chat="unpin" ${loreChatBound ? '' : 'disabled'}>${escapeHtml(tr('btnLoreChatUnpin'))}</button>
+                        </div>
+                        <span class="afa-sub-line" style="font-size:11.4px;opacity:0.76" data-lore-chat-summary>${escapeHtml(loreChatScopeText)}</span>
                     </div>
                     <div class="afa-sub-line" style="font-size:11.5px;opacity:0.72">${escapeHtml(tr('loreBooksHint'))}</div>
                 </div>
@@ -7482,16 +7599,16 @@ function renderExtensionsControlCenterHtml() {
                 <div class="afa-ext-grid">
                     <div class="afa-field">
                         <span class="afa-field-label">${escapeHtml(tr('fieldCharDossierBudget'))}</span>
-                        <input type="number" min="200" max="6000" step="100" class="afa-input" data-pref-num="charDossierBudget" value="${dossierStats.charBudget}" />
+                        <input type="number" min="60" max="4000" step="20" class="afa-input" data-pref-num="charDossierTokens" value="${dossierStats.charBudget}" />
                     </div>
                     <div class="afa-field">
                         <span class="afa-field-label">${escapeHtml(tr('fieldUserDossierBudget'))}</span>
-                        <input type="number" min="200" max="6000" step="100" class="afa-input" data-pref-num="userDossierBudget" value="${dossierStats.userBudget}" />
+                        <input type="number" min="60" max="4000" step="20" class="afa-input" data-pref-num="userDossierTokens" value="${dossierStats.userBudget}" />
                     </div>
                 </div>
                 <div class="afa-field">
                     <span class="afa-field-label">${escapeHtml(tr('fieldDossierStatus'))}</span>
-                    <div class="afa-sub-line" style="font-size:11.8px;opacity:0.82">${escapeHtml(tr('dossierStatusLine', { char: dossierStats.charChars, charMax: dossierStats.charBudget, user: dossierStats.userChars, userMax: dossierStats.userBudget }))}</div>
+                    <div class="afa-sub-line" style="font-size:11.8px;opacity:0.82">${escapeHtml(tr('dossierStatusLine', { char: dossierStats.charTokens, charMax: dossierStats.charBudget, user: dossierStats.userTokens, userMax: dossierStats.userBudget }))}</div>
                 </div>
                 <div class="afa-sub-line" style="font-size:11.8px;opacity:0.78">${escapeHtml(tr('dossierHelp'))}</div>
             </div>
@@ -7667,9 +7784,16 @@ function bindSettingsPanelEvents() {
 
         if (target.dataset?.loreBook !== undefined) {
             const available = getLoreBookNames();
-            settings.loreBooks = toggleLoreBookSelection(settings.loreBooks, target.dataset.loreBook, Boolean(target.checked), available);
-            saveSettings();
-            loreBookCache.clear();
+            const chatBound = getChatLoreBooks().length > 0;
+            const currentList = chatBound ? getChatLoreBooks() : settings.loreBooks;
+            const nextList = toggleLoreBookSelection(currentList, target.dataset.loreBook, Boolean(target.checked), available);
+            if (chatBound) {
+                setChatLoreBooks(nextList);
+            } else {
+                settings.loreBooks = nextList;
+                saveSettings();
+                loreBookCache.clear();
+            }
             refreshLoreBooksPicker(body, available);
             return;
         }
@@ -7776,14 +7900,40 @@ function bindSettingsPanelEvents() {
     });
 
     body.addEventListener('click', async (e) => {
+        const chatScopeBtn = e.target?.closest?.('[data-lore-chat]');
+        if (chatScopeBtn && !chatScopeBtn.disabled) {
+            const settings = getSettings();
+            const available = getLoreBookNames();
+            if (chatScopeBtn.dataset.loreChat === 'pin') {
+                const seed = (settings.loreBooks || []).length ? settings.loreBooks : available;
+                const ok = setChatLoreBooks(seed);
+                if (!ok) {
+                    notify('error', tr('toastLoreChatPinFailed'));
+                } else {
+                    notify('success', tr('toastLoreChatPinned', { count: seed.length }));
+                    rerenderExtensionsPanel();
+                }
+            } else if (chatScopeBtn.dataset.loreChat === 'unpin') {
+                setChatLoreBooks([]);
+                notify('info', tr('toastLoreChatUnpinned'));
+                rerenderExtensionsPanel();
+            }
+            return;
+        }
+
         const booksBtn = e.target?.closest?.('[data-lore-books]');
         if (booksBtn && !booksBtn.disabled) {
             const settings = getSettings();
             const available = getLoreBookNames();
             const mode = booksBtn.dataset.loreBooks;
-            settings.loreBooks = mode === 'all' ? [...available] : [];
-            saveSettings();
-            loreBookCache.clear();
+            const list = mode === 'all' ? [...available] : [];
+            if (getChatLoreBooks().length > 0) {
+                setChatLoreBooks(list);
+            } else {
+                settings.loreBooks = list;
+                saveSettings();
+                loreBookCache.clear();
+            }
             body.querySelectorAll?.('[data-lore-book]').forEach((box) => {
                 box.checked = mode === 'all';
             });
@@ -10009,13 +10159,13 @@ function buildContextMonitorHtml() {
     const dossierRow = `<div class="afa-row-between" style="font-size:12.2px;padding:2px 0">
         <span style="opacity:0.72">${escapeHtml(tr('ctxDossier'))}</span>
         <span style="text-align:right;max-width:62%;overflow-wrap:anywhere">${escapeHtml(dossierAny
-            ? tr('dossierStatusLine', { char: dossierStats.charChars, charMax: dossierStats.charBudget, user: dossierStats.userChars, userMax: dossierStats.userBudget })
+            ? tr('dossierStatusLine', { char: dossierStats.charTokens, charMax: dossierStats.charBudget, user: dossierStats.userTokens, userMax: dossierStats.userBudget })
             : tr('dossierEmpty'))}</span>
     </div>`;
 
     const loreRow = `<div class="afa-row-between" style="font-size:12.2px;padding:2px 0">
         <span style="opacity:0.72">${escapeHtml(tr('ctxLore'))}</span>
-        <span style="text-align:right;max-width:62%;overflow-wrap:anywhere">${escapeHtml(loreContextLine)}</span>
+        <span style="text-align:right;max-width:62%;overflow-wrap:anywhere">${escapeHtml(loreContextLine)}${lore.source ? ` · ${escapeHtml(tr(`loreSource_${lore.source}`))}` : ''}</span>
     </div>`;
 
     const foreignHtml = foreign.length === 0

@@ -1,13 +1,17 @@
-# ✦ Actave's Fiction Advise `v1.14.1` ── .✦
+# ✦ Actave's Fiction Advise `v1.15.0` ── .✦
 
 Backstage dramaturgy, epistemic firewall, concrete chronology, and scene-paced Chekhov's mechanisms for **SillyTavern** — styled after the `Character Psyche` aesthetic.
 
 * **Default Language:** English (`EN`), with instant toggle to crisp, grounded Russian (`RU`) in the window header or Extensions drawer.
+* **Lorebooks Pinned per Chat (`v1.15.0`):** the picker used to be one global list — pick a book and every chat inherited it.
+  * **`📌 pin to this chat`** writes the current picks into the chat metadata (`afa_lore_books`), so the binding travels with that chat file, survives branching and export, and leaves the global picks untouched. Chat A can read a MemoryBook while chat B reads the world book.
+  * **Resolution order is now explicit:** chat picks → global picks → auto-detection. `unpin from chat` drops straight back to the global selection or auto.
+  * **The picker always edits the active scope** and the line under it says which scope that is (`this chat: 2 pinned` / `inherits the global picks` / `auto`). The Context Monitor shows the source the last run actually used.
 * **Cast Dossier: Who Is Who (`v1.14.0`):** background workers used to know the ledger and almost nothing about the people in it.
   * **Character card in the loop:** description, personality and scenario of the active character are now sent to the Stage Director, both Playwright's Desk workers, the Scene Drafting Table and (in shortened form) the Scene Sync worker. Each part can be switched off if the card is bloated.
   * **User persona included:** the persona description from SillyTavern travels with it, so the workers know who the protagonist is — not just the name.
   * **Your own notes about `{{char}}` and `{{user}}`:** two fields, sent verbatim above the card text, with the macros resolved to the real names. This is where hard limits, speech habits and everything the card forgot belongs.
-  * **Two separate budgets, both visible:** the character side (`1400` by default) and the user side (`800`) are capped independently and applied after each field is trimmed, so a bloated character card can never squeeze the persona out of the prompt. The settings panel and the Context Monitor show both counters live (`character: 460 / 1400 · user: 226 / 800`), and the old single `v1.14.0` budget is migrated as 65 / 35 instead of being dropped.
+  * **Two separate budgets, both in TOKENS:** the character side (`400` tokens by default) and the user side (`240`) are capped independently with the same estimator the outlet uses, so a bloated character card can never squeeze the persona out of the prompt. The settings panel and the Context Monitor show both counters live (`character: 113 / 400 tok · user: 56 / 240 tok`). Older character-based limits from `v1.14.0`/`v1.14.1` are migrated to tokens instead of being dropped.
   * **Worker-only:** the dossier never enters the chat prompt and costs nothing in the outlet — the prose model already has your card via SillyTavern itself.
 * **Multi-Book Picker You Can Actually Clear (`v1.13.2`):** the old `Ctrl`-click list is gone — every installed lorebook is now a checkbox row.
   * **Tick as many books as you like**, or none at all: the counter beside them shows `2 of 9 picked`, and `clear selection` drops you straight back to auto (global selection + chat book + the character book) while `select all` reads the whole library.
