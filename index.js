@@ -115,6 +115,7 @@ const DEFAULT_SETTINGS = Object.freeze({
     injectionDepth: 2,
     injectionRole: 0, // 0 = SYSTEM
     syncPresetNarrativeVar: false,
+    customInjection: '', // Your own instructions, appended verbatim inside <actave_fiction_advise>
     compactInjection: true, // Lean format (~40% fewer tokens in outlet)
     maxOutletTokens: 650, // 0 = unlimited; caps <actave_fiction_advise> token footprint
     maxKnowsPerChar: 6, // Max recent 'Knows' items per NPC injected into chat outlet
@@ -125,6 +126,7 @@ const DEFAULT_SETTINGS = Object.freeze({
         web: true,
         intel: true,
         brief: true,
+        custom: true,
     },
     contextMessagesForPulse: 2,
     contextMessagesForDirector: 8,
@@ -419,6 +421,13 @@ const I18N = Object.freeze({
         ctxRole_pulse: 'Scene Sync',
         ctxRole_director: 'Stage Director',
         ctxRole_workshop: 'Playwright\'s Desk',
+        // v1.9.0: arcs generation in-tab, editable author notes
+        btnArcDirector: 'advance arcs',
+        btnArcDirectorHint: 'Run the Stage Director for plot arcs only: it advances arc phases, picks the next subtle setup, and writes the stage cue (does not touch cast knowledge)',
+        fieldCustomInjection: 'Author notes in the outlet',
+        customInjectionHint: 'The block above is generated from the ledger (scene, cast, facts, stage cue). These lines are YOURS: they are appended verbatim inside <actave_fiction_advise> on every reply, exactly as typed. Edit them here or in the Outlet Inspector (⚡ tok pill) — both write the same setting, so nothing has to be "linked" afterwards.',
+        phCustomInjection: 'e.g. Keep all dialogue in past tense. Seraphina never says the word “ward” aloud.',
+        tokSecCustom: 'Author notes',
         fieldUiLang: 'Interface Language',
         fieldStateLang: 'Ledger & Notes Language',
         langOptEn: 'English',
@@ -902,6 +911,14 @@ const I18N = Object.freeze({
         ctxRole_pulse: 'Сверка сцены',
         ctxRole_director: 'Режиссёр',
         ctxRole_workshop: 'Стол драматурга',
+        // v1.9.0: генерация арок из вкладки, редактируемый блок промпта
+        btnArcDirector: 'развить арки',
+        btnArcDirectorHint: 'Запускает Режиссёра только по сюжетным аркам: двигает фазы арок, выбирает следующую ненавязчивую деталь и пишет задачу на сцену (знания персонажей не трогает)',
+        fieldCustomInjection: 'Заметки автора в аутлете',
+        customInjectionHint: 'Блок выше собирается автоматически из хроники (сцена, персонажи, факты, задача на сцену). А эти строки — ВАШИ: они дословно добавляются внутрь <actave_fiction_advise> в каждом ответе. Редактируйте здесь или в Инспекторе аутлета (⚡ ток.) — это одна и та же настройка, «подвязывать» ничего не нужно.',
+        phCustomInjection: 'напр. Весь диалог — в прошедшем времени. Серафина никогда не произносит слово «барьер» вслух.',
+        tokSecCustom: 'Заметки автора',
+
         fieldUiLang: 'Язык интерфейса',
         fieldStateLang: 'Язык записей хроники',
         langOptEn: 'English',
@@ -1258,6 +1275,14 @@ const HELP_TIPS = Object.freeze({
             title: 'Pending Sync (Manual Mode)',
             body: 'In Manual mode the extension never calls the API by itself. Instead, after an AI reply it raises this one-click hint. Running it performs exactly the same incremental Scene Sync that Auto mode would have done (plus the chronology stamp), and the hint clears once the ledger is up to date.',
         },
+        arc_director: {
+            title: 'Advance Arcs Only',
+            body: 'Runs the Stage Director in arc mode:\n• Advances arc phases (dormant → seed → pressure → ready) and chooses the next spoiler-free setup detail.\n• Refreshes the stage cue and pacing for the next reply.\n• Leaves NPC knowledge, blind spots and relations to the separate “sync cast” button.\nUse it when you want story threads to move without re-reading the whole scene.',
+        },
+        custom_injection: {
+            title: 'Author Notes in the Outlet Block',
+            body: 'The <actave_fiction_advise> block is generated from the ledger: scene, chronology, epistemic firewall, continuity facts and the stage cue. You cannot rewrite those lines by hand, because the next sync would regenerate them.\nWhat you CAN do is add your own permanent instructions: this textarea. Whatever you type is appended as an [AUTHOR NOTES] section inside the same block, on every reply, in every chat — and it counts towards the outlet token budget.\nIt is the same setting in two places: the Outlet Inspector (⚡ tok pill) and Extensions → General, so editing one updates the other instantly.',
+        },
         context_monitor: {
             title: 'Context Monitor (👁)',
             body: 'Shows exactly what the extension holds right now, without guesswork:\n• Chat binding: which character, which chat file, which storage key the ledger is bound to, and when it was updated.\n• Stored data: scene, chronology, arcs, NPC knowledge, relations, snapshot/undo depth, pending manual sync.\n• Prompt block: the precise <actave_fiction_advise> text for the NEXT reply plus its token cost, and which transport + streaming each worker uses.\n• Foreign ledgers: any bucket left over from other chats inside this metadata, with one-click removal.\nButtons: ↻ Refresh, 🧽 Clear prompt block (the next reply goes out without Actave context), 🧹 Wipe this chat\'s ledger (double click to confirm).',
@@ -1419,6 +1444,14 @@ const HELP_TIPS = Object.freeze({
         pending_advice: {
             title: 'Ожидающая сверка (ручной режим)',
             body: 'В ручном режиме расширение никогда не обращается к API само. Вместо этого после ответа ИИ появляется подсказка в один клик. Она запускает ровно ту же инкрементальную сверку сцены, что сделал бы авто-режим (плюс штамп хронологии), и исчезает, когда хроника обновлена.',
+        },
+        arc_director: {
+            title: 'Развить только арки',
+            body: 'Запускает Режиссёра в режиме арок:\n• Двигает фазы арок (зарождение → закладка → давление → готова) и выбирает следующую деталь без спойлеров.\n• Обновляет задачу на сцену и темп для следующего ответа.\n• Не трогает знания NPC, слепые зоны и отношения — для них есть отдельная кнопка «сверка персонажей».\nУдобно, когда нужно сдвинуть сюжетные линии, не перечитывая всю сцену.',
+        },
+        custom_injection: {
+            title: 'Заметки автора в блоке аутлета',
+            body: 'Блок <actave_fiction_advise> собирается из хроники: сцена, хронология, информационный барьер, факты и задача на сцену. Переписать эти строки вручную нельзя — следующая сверка их перегенерирует.\nА вот добавить свои постоянные инструкции можно: это поле. Всё, что вы введёте, добавляется секцией [AUTHOR NOTES] внутрь того же блока в каждом ответе и в любом чате — и учитывается в лимите токенов аутлета.\nЭто одна и та же настройка в двух местах: Инспектор аутлета (⚡ ток.) и Extensions → General, правки синхронны.',
         },
         context_monitor: {
             title: 'Монитор контекста (👁)',
@@ -1586,7 +1619,7 @@ function getSettings() {
     if (!s.outletSections || typeof s.outletSections !== 'object') {
         s.outletSections = deepClone(DEFAULT_SETTINGS.outletSections);
     } else {
-        for (const k of ['scene', 'knowledge', 'web', 'intel', 'brief']) {
+        for (const k of ['scene', 'knowledge', 'web', 'intel', 'brief', 'custom']) {
             if (typeof s.outletSections[k] !== 'boolean') {
                 s.outletSections[k] = true;
             }
@@ -1599,6 +1632,9 @@ function getSettings() {
         s.generationMode = 'auto';
     }
     s.streaming = Boolean(s.streaming);
+    if (typeof s.customInjection !== 'string') {
+        s.customInjection = '';
+    }
 
     return s;
 }
@@ -3210,13 +3246,14 @@ function buildWriterInjectionDetailed(state, { recentText = '', userName = '{{us
             web: { text: '', tokens: 0, enabled: true },
             intel: { text: '', tokens: 0, enabled: true },
             brief: { text: '', tokens: 0, enabled: true },
+            custom: { text: '', tokens: 0, enabled: true },
         },
     };
     if (!state) return emptyResult;
 
     const settings = settingsOverride || getSettings();
     const compact = settings.compactInjection !== false;
-    const secFlags = settings.outletSections || { scene: true, knowledge: true, web: true, intel: true, brief: true };
+    const secFlags = settings.outletSections || { scene: true, knowledge: true, web: true, intel: true, brief: true, custom: true };
     const maxCap = Math.max(0, Number(settings.maxOutletTokens) || 0);
     const baseMaxKnows = Math.max(1, Math.min(24, Number(settings.maxKnowsPerChar) || 6));
 
@@ -3238,6 +3275,7 @@ function buildWriterInjectionDetailed(state, { recentText = '', userName = '{{us
             web: '',
             intel: '',
             brief: '',
+            custom: '',
         };
 
         // 1. Scene & Timeline
@@ -3423,7 +3461,17 @@ function buildWriterInjectionDetailed(state, { recentText = '', userName = '{{us
             built.brief = replaceBasicEntityMacros(pLines.join('\n'), userName, charName);
         }
 
-        const nonEmpty = [built.scene, built.knowledge, built.web, built.intel, built.brief].filter(Boolean);
+        // 6. Author's own instructions (editable in the Outlet Inspector / Extensions → General)
+        const customRaw = String(settings.customInjection || '').trim().slice(0, 2400);
+        if (secFlags.custom !== false && customRaw) {
+            built.custom = replaceBasicEntityMacros(
+                compact ? `[AUTHOR NOTES]\n${customRaw}` : `[AUTHOR'S STANDING NOTES]\n${customRaw}`,
+                userName,
+                charName,
+            );
+        }
+
+        const nonEmpty = [built.scene, built.knowledge, built.web, built.intel, built.brief, built.custom].filter(Boolean);
         const fullText = nonEmpty.length > 0
             ? `<actave_fiction_advise>\n${nonEmpty.join('\n\n')}\n</actave_fiction_advise>`
             : '';
@@ -3462,6 +3510,7 @@ function buildWriterInjectionDetailed(state, { recentText = '', userName = '{{us
             web: { text: pass.built.web, tokens: estimateTokensSync(pass.built.web), enabled: secFlags.web !== false },
             intel: { text: pass.built.intel, tokens: estimateTokensSync(pass.built.intel), enabled: secFlags.intel !== false },
             brief: { text: pass.built.brief, tokens: estimateTokensSync(pass.built.brief), enabled: secFlags.brief !== false },
+            custom: { text: pass.built.custom, tokens: estimateTokensSync(pass.built.custom), enabled: secFlags.custom !== false },
         },
     };
 }
@@ -5791,6 +5840,11 @@ function renderExtensionsControlCenterHtml() {
                             </select>
                         </div>
                     </div>
+                    <div class="afa-field">
+                        <span class="afa-field-label">${escapeHtml(tr('fieldCustomInjection'))} ${helpIcon('custom_injection')}</span>
+                        <textarea class="afa-textarea" rows="3" data-pref-area="customInjection" placeholder="${escapeHtml(tr('phCustomInjection'))}" spellcheck="false">${escapeHtml(String(settings.customInjection || ''))}</textarea>
+                        <div class="afa-sub-line" style="font-size:11.5px;opacity:0.72">${escapeHtml(tr('customInjectionHint'))}</div>
+                    </div>
                     <div class="afa-ext-grid">
                         <div class="afa-field">
                             <span class="afa-field-label">${escapeHtml(tr('fieldOutletName'))} ${helpIcon('outlet_name')}</span>
@@ -5933,6 +5987,14 @@ function bindSettingsPanelEvents() {
         const target = e.target;
         if (!target) return;
         updateSingleFieldTokenCounter(target);
+
+        if (target.dataset?.prefArea === 'customInjection') {
+            const settings = getSettings();
+            settings.customInjection = String(target.value || '').slice(0, 2400);
+            saveSettings();
+            refreshPromptInjection();
+            return;
+        }
         const role = target.dataset?.promptRole;
         if (role) {
             const settings = getSettings();
@@ -6256,6 +6318,69 @@ function clampPosition(left, top, width = 320, height = 120) {
         left: Math.max(8, Math.min(maxLeft, Math.round(left))),
         top: Math.max(8, Math.min(maxTop, Math.round(top))),
     };
+}
+
+/**
+ * Keeps the floating window inside the viewport when the browser window / SillyTavern panel is
+ * resized. Without this, a window dragged or sized earlier simply hangs off the right edge and its
+ * header buttons look "cut off" after a resolution change.
+ */
+function clampFloatingToViewport() {
+    const s = getSettings();
+    const vw = Math.max(360, globalThis.innerWidth || 1200);
+    const vh = Math.max(360, globalThis.innerHeight || 800);
+    let changed = false;
+
+    if (s.windowSize && typeof s.windowSize.width === 'number') {
+        const w = Math.max(390, Math.min(vw - 16, Math.round(s.windowSize.width)));
+        const h = Math.max(320, Math.min(vh - 16, Math.round(s.windowSize.height)));
+        if (w !== Math.round(s.windowSize.width) || h !== Math.round(s.windowSize.height)) {
+            s.windowSize = { width: w, height: h };
+            changed = true;
+        }
+    }
+    if (s.windowPos && typeof s.windowPos.left === 'number') {
+        const p = clampPosition(s.windowPos.left, s.windowPos.top, s.windowSize?.width || 640, 80);
+        if (p.left !== s.windowPos.left || p.top !== s.windowPos.top) {
+            s.windowPos = p;
+            changed = true;
+        }
+    }
+    if (s.pillPos && typeof s.pillPos.left === 'number') {
+        const p = clampPosition(s.pillPos.left, s.pillPos.top, 220, 48);
+        if (p.left !== s.pillPos.left || p.top !== s.pillPos.top) {
+            s.pillPos = p;
+            changed = true;
+        }
+    }
+
+    applySavedPositions();
+    if (changed) saveSettings();
+}
+
+let viewportClampBound = false;
+
+function bindViewportClamp() {
+    if (viewportClampBound) return;
+    viewportClampBound = true;
+    let timer = null;
+    const onResize = () => {
+        if (timer !== null) clearTimeout(timer);
+        timer = setTimeout(() => {
+            timer = null;
+            try {
+                clampFloatingToViewport();
+            } catch {
+                // Ignore
+            }
+        }, 150);
+    };
+    try {
+        globalThis.addEventListener?.('resize', onResize);
+        globalThis.addEventListener?.('orientationchange', onResize);
+    } catch {
+        // Ignore
+    }
 }
 
 function applySavedPositions() {
@@ -7096,7 +7221,9 @@ function renderArcsTab(state, settings, breakdown = null) {
         <div class="afa-section-bar">
             <span class="afa-section-title">${escapeHtml(tr('sectionArcsTitle'))} ${helpIcon('plot_arcs')} ${renderBackstageZeroBadge()}</span>
             <div class="afa-btn-cluster">
-                <button type="button" class="afa-text-action is-accent" data-action="new-thread">${escapeHtml(tr('btnNewArc'))}</button>
+                <button type="button" class="afa-text-action is-accent" data-action="run-arcs-director" title="${escapeHtml(tr('btnArcDirectorHint'))}">✦ ${escapeHtml(tr('btnArcDirector'))}</button>
+                ${helpIcon('arc_director')}
+                <button type="button" class="afa-text-action" data-action="new-thread">${escapeHtml(tr('btnNewArc'))}</button>
                 ${helpIcon('new_arc')}
                 <button type="button" class="afa-text-action" data-action="blind-hook" title="${escapeHtml(tr('btnHiddenAiArcHint'))}">${escapeHtml(tr('btnHiddenAiArc'))}</button>
                 ${helpIcon('blind_arc')}
@@ -7104,7 +7231,11 @@ function renderArcsTab(state, settings, breakdown = null) {
         </div>
 
         ${activeList.length === 0
-            ? `<div class="afa-empty-state">${escapeHtml(tr('emptyArcs'))}</div>`
+            ? `<div class="afa-empty-state">${escapeHtml(tr('emptyArcs'))}
+                 <div style="margin-top:8px">
+                     <button type="button" class="afa-text-action is-accent" data-action="run-arcs-director">✦ ${escapeHtml(tr('btnArcDirector'))}</button>
+                 </div>
+               </div>`
             : activeList.map((t, i) => renderCard(t, i)).join('')}
 
         ${resolvedList.length > 0 ? `
@@ -7423,6 +7554,7 @@ async function openTokenBudgetModal() {
             { key: 'web', label: tr('tokSecWeb'), info: bd.sections.web },
             { key: 'intel', label: tr('tokSecIntel'), info: bd.sections.intel },
             { key: 'brief', label: tr('tokSecBrief'), info: bd.sections.brief },
+            { key: 'custom', label: tr('tokSecCustom'), info: bd.sections.custom || { enabled: true, tokens: 0 } },
         ];
 
         return `
@@ -7479,6 +7611,15 @@ async function openTokenBudgetModal() {
                 </div>
             </div>
 
+            <div class="afa-psyche-card" style="padding:10px 12px">
+                <div class="afa-entry-top">
+                    <span class="afa-field-label" style="margin:0">${escapeHtml(tr('fieldCustomInjection'))} ${helpIcon('custom_injection')}</span>
+                    <span class="afa-entry-meta">⚡ ${bd.sections.custom?.tokens || 0} ${escapeHtml(tr('tokUnit'))}</span>
+                </div>
+                <div class="afa-sub-line" style="font-size:11.5px;opacity:0.74;margin:2px 0 6px">${escapeHtml(tr('customInjectionHint'))}</div>
+                <textarea class="afa-textarea" rows="4" data-tok-custom="1" placeholder="${escapeHtml(tr('phCustomInjection'))}" spellcheck="false">${escapeHtml(String(settings.customInjection || ''))}</textarea>
+            </div>
+
             <pre class="afa-code-block" style="max-height:190px">${escapeHtml(bd.text || tr('previewEmpty'))}</pre>
         `;
     };
@@ -7503,6 +7644,9 @@ async function openTokenBudgetModal() {
             changed = true;
         } else if (t.dataset?.tokCadence) {
             s.autoPulseInterval = Math.max(1, Number(t.value) || 1);
+            changed = true;
+        } else if (t.dataset?.tokCustom) {
+            s.customInjection = String(t.value || '').slice(0, 2400);
             changed = true;
         }
 
@@ -7908,9 +8052,11 @@ async function handleWindowClick(e) {
             break;
         }
 
-        case 'run-director': {
+        case 'run-director':
+        case 'run-arcs-director': {
             await runDirectorOnly(tr('reasonManualDirector'));
             renderDrawer();
+            updatePillContent();
             break;
         }
 
@@ -8719,6 +8865,13 @@ async function handleCharacterReplyFinished() {
                 at: Date.now(),
                 scope: 'all',
             });
+        } else {
+            try {
+                renderDrawer();
+                updateWindowStatusLine();
+            } catch {
+                // UI may be closed
+            }
         }
         return;
     }
@@ -8730,6 +8883,14 @@ async function handleCharacterReplyFinished() {
         pendingPulseTimer = null;
         if (lastAutoProcessedKey !== queuedKey) return;
         await runPulseCycle({ manual: false, scope: 'all' });
+        // Repaint every tab so counts, stars and stage cue match the freshly synced ledger
+        try {
+            renderDrawer();
+            updateWindowStatusLine();
+            updatePillContent();
+        } catch {
+            // UI may be closed
+        }
         syncFloatingVisibility();
     }, 150);
 }
@@ -8915,6 +9076,7 @@ async function initActaveFictionAdvise() {
         captureChatToken();
         bumpChatEpoch('init');
         startBusyWatchdog();
+        bindViewportClamp();
         reconcileTimelineWithChat();
         refreshPromptInjection();
     } catch (err) {

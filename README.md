@@ -1,4 +1,4 @@
-# ✦ Actave's Fiction Advise `v1.8.1` ── .✦
+# ✦ Actave's Fiction Advise `v1.9.0` ── .✦
 
 Backstage dramaturgy, epistemic firewall, concrete chronology, and scene-paced Chekhov's mechanisms for **SillyTavern** — styled after the `Character Psyche` aesthetic.
 
@@ -11,6 +11,10 @@ Backstage dramaturgy, epistemic firewall, concrete chronology, and scene-paced C
   * **⚙ Auto** — workers run by themselves (classic behaviour, honours Auto-Sync Cadence).
   * **✎ Manual** — nothing is generated silently; after a reply the header shows **`✦ Sync available`** and you decide when to spend tokens. Inline `﹝ Date · Time · Location ﹞` stamps are still captured for 0 tokens.
   * **⏸ Off** — no background calls at all; only your buttons (`Scene Sync`, `Dramaturgy`, `Playwright's Desk`) and `/afa-pulse` run.
+* **Editable Author Notes & In-Tab Arc Generation (`v1.9.0`):**
+  * **Author notes in the outlet block:** your own standing instructions are appended verbatim as an `[AUTHOR NOTES]` section inside `<actave_fiction_advise>` on every reply. Editable in two synced places — the **Outlet Inspector** (`⚡ tok` pill) and **Extensions → General** — with live token accounting and an on/off section toggle.
+  * **`✦ advance arcs`** button right inside the *Plot Arcs* tab (plus in its empty state): runs the Stage Director for **arcs only** — advances arc phases, picks the next spoiler-free setup, refreshes the stage cue — without touching NPC knowledge.
+  * **Repaint after every sync:** all tabs, counters, stars and the status line refresh after both manual and automatic runs.
 * **Context Monitor, Cancel & Run Reports (`v1.8.1`):**
   * **`👁 Context`** button in the window header opens the **Context Monitor**: which character/chat/storage key the ledger is bound to, what is actually stored (scene, chronology, arcs, NPC knowledge, relations, snapshots, undo depth, pending sync), the exact prompt block with its token cost, per-worker transport + streaming, and a list of **leftover ledgers from other chats** with one-click removal.
   * **`⏹ Cancel`** appears in the header whenever a worker runs; a watchdog also releases a stuck busy lock after 2.5 minutes, so a hung request can never block syncing a new chat.
@@ -66,6 +70,21 @@ The mode pill sits in the window header next to the Spoiler Shield toggle (click
 1. **Scoped storage per chat (`v1.8.1`).** The ledger lives in a **map keyed by `characterKey::chatId`**, so a chat can only ever read its own bucket — even if SillyTavern copies metadata into a new chat, branches a chat or fires `CHAT_CHANGED` before `chatId` is resolved. Until the chat resolves, writes go to a throwaway in-memory container and are never persisted. Legacy `v1.5–v1.8.0` flat containers are migrated once when they provably belong to the opened chat and dropped otherwise; leftovers are visible and removable in the Context Monitor.
 2. **Async results are epoch-checked.** Every worker run captures `{epoch, chatSignature, mesId, swipeId}` before awaiting the model. On return, a stale token (chat switched, reply regenerated, message deleted, or an in-flight request aborted by `GENERATION_STARTED`) means the result is dropped on the floor — `saveStoryState()` refuses the write.
 3. **Regeneration is fingerprint-safe.** Snapshots now also store a fingerprint of the reply text, so regenerating in place, editing a message, or swiping rewinds the ledger to the snapshot from *before* that reply and re-syncs from the new prose.
+
+---
+
+## Editing the Outlet Block
+
+The `<actave_fiction_advise>` block is **generated from the ledger**, so its scene / firewall / continuity / stage-cue lines are rewritten by every sync — editing them by hand would be lost on the next run. What is permanently editable:
+
+| Where | What it controls |
+| --- | --- |
+| **Plot Arcs / Cast / Scene tabs** | the ledger itself (scene fields, NPC knowledge, arcs, relations, facts) |
+| **`⚡ tok` → Outlet Inspector → *Author notes*** | an `[AUTHOR NOTES]` section appended verbatim inside the block, inside the token budget |
+| **Extensions → General → *Author notes*** | the exact same setting, kept in sync both ways |
+| **Extensions → Worker System Prompts** | the instructions sent to the background workers (not the chat prompt) |
+
+Nothing needs to be “linked” afterwards: the notes are read at prompt-build time, so they apply to the very next reply in every chat.
 
 ---
 
