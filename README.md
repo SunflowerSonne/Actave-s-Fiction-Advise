@@ -1,8 +1,17 @@
-# ✦ Actave's Fiction Advise `v1.7.0` ── .✦
+# ✦ Actave's Fiction Advise `v1.8.0` ── .✦
 
 Backstage dramaturgy, epistemic firewall, concrete chronology, and scene-paced Chekhov's mechanisms for **SillyTavern** — styled after the `Character Psyche` aesthetic.
 
 * **Default Language:** English (`EN`), with instant toggle to crisp, grounded Russian (`RU`) in the window header or Extensions drawer.
+* **Strict Chat & Regeneration Isolation (`v1.8.0`):**
+  * Every ledger container is stamped with its owning character + chat file. Switching character/chat purges any foreign snapshot, clears the outlet buffer and depth injection **before** the new chat loads.
+  * Background workers capture a chat/swipe **epoch token**; anything that returns after you switch chat, regenerate, swipe, edit or delete a reply is **aborted and discarded** — never written into the wrong chat (this fixes "old character's data appears in the new chat").
+  * Reply fingerprints (`mesId:swipeId` + text hash) roll the ledger back to the state **before** the reply whenever the prose changes, so a new swipe can never inherit the previous one.
+* **Auto · Manual · Off Generation Control (`v1.8.0`):** A one-click mode pill in the window header (also a select in **Extensions → General**):
+  * **⚙ Auto** — workers run by themselves (classic behaviour, honours Auto-Sync Cadence).
+  * **✎ Manual** — nothing is generated silently; after a reply the header shows **`✦ Sync available`** and you decide when to spend tokens. Inline `﹝ Date · Time · Location ﹞` stamps are still captured for 0 tokens.
+  * **⏸ Off** — no background calls at all; only your buttons (`Scene Sync`, `Dramaturgy`, `Playwright's Desk`) and `/afa-pulse` run.
+* **Streaming Toggle per Worker (`v1.8.0`):** Global switch plus `Follow global / On / Off` override for each of the three workers. Streaming requests are read through a native SSE reader (live progress in the status line) for **Saved API** connections and **Connection Profiles**; the *Active SillyTavern API* path uses `generateRaw()` and ignores the flag.
 * **Live Token Counters & Token Economy (`v1.7.0`):**
   * Live **Outlet Token Counter** (`⚡ N tok`) in the window header (and collapsed bookmark) powered by SillyTavern's native `getTokenCountAsync` + zero-latency multilingual BPE fallback.
   * **Per-Field Token Counters** right beneath every `textarea` and text `input` across Scene state, Playwright's Desk, modals, and Worker System Prompts, plus **Per-Section Outlet Badges** (`⚡ N tok in outlet` vs `0 tok in chat · backstage only`).
@@ -35,11 +44,31 @@ All 4 worker system prompts (`pulse`, `director`, `decompose`, `brainstorm`) can
 
 ---
 
+## Generation Control & Streaming
+
+| Mode | What runs by itself | What you control |
+| --- | --- | --- |
+| `⚙ Auto` | Scene Sync after every N replies, Stage Director on scene transitions | cadence, workers on/off, token caps |
+| `✎ Manual` | nothing — only the free chronology stamp | a `✦ Sync available` hint in the header, plus every manual button |
+| `⏸ Off` | nothing | manual buttons and slash commands only |
+
+The mode pill sits in the window header next to the Spoiler Shield toggle (click to cycle `Auto → Manual → Off`) and is duplicated as **`Generation Control`** in *Extensions → ✦ Actave's Fiction Advise → General & Prompt Injection*.
+
+**Streaming** is a global switch in the same section, and each worker card in *API Connections & Task Routing* offers `Follow global setting / On / Off`. When enabled, the worker response is consumed as an SSE stream so the status line shows live progress (`streaming… N chars`); the finished text is then parsed exactly like a blocking reply.
+
+### Chat isolation guarantees
+
+1. **Per-chat ownership.** Each chat file stores its own `<actave_fiction_advise>` ledger stamped with `characterKey + chatId`. A container that does not belong to the opened chat is purged instead of displayed (legacy containers from `v1.7.x` are adopted once, so nothing is lost on upgrade).
+2. **Async results are epoch-checked.** Every worker run captures `{epoch, chatSignature, mesId, swipeId}` before awaiting the model. On return, a stale token (chat switched, reply regenerated, message deleted, or an in-flight request aborted by `GENERATION_STARTED`) means the result is dropped on the floor — `saveStoryState()` refuses the write.
+3. **Regeneration is fingerprint-safe.** Snapshots now also store a fingerprint of the reply text, so regenerating in place, editing a message, or swiping rewinds the ledger to the snapshot from *before* that reply and re-syncs from the new prose.
+
+---
+
 ## Prompt & `{{outlet}}` Integration
 
 Actave's Fiction Advise supports **all** SillyTavern prompt-building workflows automatically without duplicate injection:
 
-1. **Direct Macro in Prompt Manager:** Place `{{actave_advise}}` anywhere in your Chat Completion preset (pre-configured in `Sunflower's Jumble_1.7_FictionAdvise.json`).
+1. **Direct Macro in Prompt Manager:** Place `{{actave_advise}}` anywhere in your Chat Completion preset (pre-configured in `Sunflower's Jumble_1.8_FictionAdvise.json`).
 2. **Native `{{outlet}}` in Prompt Manager:** Place `{{outlet::ActaveAdvise}}` (or customize the Outlet Key in **Extensions → General & Prompt Injection**) anywhere in Prompt Manager — works even without creating a World Info entry, and seamlessly coexists with World Info entries targeting the same outlet.
 3. **Inside a World Info `Outlet` Entry:** Place `{{actave_advise}}` inside any Lorebook entry set to `Position: Outlet` and reference `{{outlet::...}}` in your preset — automatic consumption detection clears fallback depth injection so the block is never duplicated.
 4. **Zero-Config Fallback (`Auto` mode):** With any standard preset that lacks the macro or outlet, the block injects automatically at In-Chat Depth (default Depth `2`, System role).

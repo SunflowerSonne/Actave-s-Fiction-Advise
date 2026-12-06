@@ -68,6 +68,7 @@ const DEFAULT_WORKER_SETTINGS = Object.freeze({
         maxTokens: 1600,
         temperature: 0.25,
         includePreset: false,
+        streaming: null, // null = follow global settings.streaming; true | false = per-worker override
     },
     director: {
         enabled: true,
@@ -77,14 +78,17 @@ const DEFAULT_WORKER_SETTINGS = Object.freeze({
         maxTokens: 2400,
         temperature: 0.65,
         includePreset: false,
+        streaming: null,
     },
     workshop: {
+        enabled: true,
         connectionMode: 'active', // 'active' | 'profile' | 'saved'
         profileId: '',
         savedConnectionId: '',
         maxTokens: 2200,
         temperature: 0.75,
         includePreset: false,
+        streaming: null,
     },
 });
 
@@ -98,6 +102,8 @@ const DEFAULT_SETTINGS = Object.freeze({
     spoilerShield: true,
     autoPulse: true,
     autoDirector: true,
+    generationMode: 'auto', // 'auto' (workers run themselves) | 'manual' (wait for your click) | 'off' (manual tools only)
+    streaming: false, // Global streaming switch for worker generation calls
     autoGenerateHooks: true,
     maxActiveThreads: 4,
     defaultRequiredSeeds: 2,
@@ -327,6 +333,31 @@ const I18N = Object.freeze({
         chkAutoDirector: 'Auto-direct on scene transitions',
         chkAutoHooks: 'Allow Actave to introduce hidden arcs',
         chkSyncVar: 'Sync {{getvar::narrative_shape}} variable',
+        // v1.8.0: generation control, streaming & chat isolation
+        sectionGenerationControl: 'Generation Control',
+        sectionAutoCadence: 'Automatic Cadence',
+        fieldGenerationMode: 'Who triggers generation',
+        mode_auto: '⚙ Auto',
+        mode_manual: '✎ Manual',
+        mode_off: '⏸ Off',
+        mode_autoLong: 'Auto — workers run themselves',
+        mode_manualLong: 'Manual — ask me first (one-click hint)',
+        mode_offLong: 'Off — only my buttons and slash commands',
+        generationModeHint: 'Auto spends tokens after replies. Manual keeps everything quiet and shows a one-click "Sync available" hint in the window header (your inline [Date · Time · Location] stamps are still captured for free). Off disables background calls completely — the window buttons and /afa-pulse still work.',
+        fieldStreaming: 'Streaming',
+        streamOptOn: 'On — read tokens live',
+        streamOptOff: 'Off — wait for the full reply',
+        streamFollowGlobal: 'Follow global setting',
+        streamOn: 'On',
+        streamOff: 'Off',
+        streamingHint: 'Streaming reads worker tokens as they arrive (visible in the status line). Applies to Connection-Profile and Saved-API transports; the Active SillyTavern API path relies on generateRaw() and ignores the flag.',
+        pendingAdviceBtn: 'Sync available',
+        pendingAdviceHint: 'A manual Scene Sync is waiting for this reply. Click to run it now.',
+        cycleModeHint: 'Click to cycle generation control: Auto → Manual → Off',
+        toastModeChanged: 'Generation mode: {mode}',
+        toastStaleDiscarded: 'Discarded: the chat or reply changed while the model was answering. Nothing was written.',
+        statusStreaming: 'streaming… {count} chars',
+        isolationNote: 'Chat isolation is always on: each chat file owns its own ledger, and any worker reply that returns after you switch character/chat or regenerate is discarded instead of saved.',
         fieldUiLang: 'Interface Language',
         fieldStateLang: 'Ledger & Notes Language',
         langOptEn: 'English',
@@ -725,6 +756,31 @@ const I18N = Object.freeze({
         chkAutoDirector: 'Авто-режиссура на смене сцен',
         chkAutoHooks: 'Разрешить Актаве закладывать скрытые арки',
         chkSyncVar: 'Синхронизировать переменную narrative_shape',
+        // v1.8.0: управление генерацией, стриминг и изоляция чатов
+        sectionGenerationControl: 'Управление генерацией',
+        sectionAutoCadence: 'Автоматический ритм',
+        fieldGenerationMode: 'Кто запускает генерацию',
+        mode_auto: '⚙ Авто',
+        mode_manual: '✎ Вручную',
+        mode_off: '⏸ Выкл',
+        mode_autoLong: 'Авто — воркеры запускаются сами',
+        mode_manualLong: 'Вручную — сначала спросить меня (подсказка в один клик)',
+        mode_offLong: 'Выкл — только мои кнопки и слэш-команды',
+        generationModeHint: 'Авто тратит токены после каждого ответа. В ручном режиме ничего не генерируется само: в шапке окна появляется подсказка «Сверка доступна», и вы решаете, когда её запустить (штамп [Дата · Время · Локация] всё равно считывается бесплатно). Выкл полностью отключает фоновые вызовы — кнопки в окне и /afa-pulse продолжают работать.',
+        fieldStreaming: 'Стриминг',
+        streamOptOn: 'Вкл — читать токены на лету',
+        streamOptOff: 'Выкл — ждать полный ответ',
+        streamFollowGlobal: 'Как в общих настройках',
+        streamOn: 'Вкл',
+        streamOff: 'Выкл',
+        streamingHint: 'Стриминг читает токены воркера по мере поступления (видно в строке статуса). Работает для Connection Profile и сохранённых API; путь «текущий API SillyTavern» использует generateRaw() и флаг игнорирует.',
+        pendingAdviceBtn: 'Сверка доступна',
+        pendingAdviceHint: 'Для этого ответа ждёт ручная сверка сцены. Нажмите, чтобы запустить.',
+        cycleModeHint: 'Клик переключает режим генерации по кругу: Авто → Вручную → Выкл',
+        toastModeChanged: 'Режим генерации: {mode}',
+        toastStaleDiscarded: 'Отменено: чат или ответ сменились, пока модель отвечала. Ничего не записано.',
+        statusStreaming: 'поток… {count} симв.',
+        isolationNote: 'Изоляция чатов работает всегда: у каждого файла чата своя хроника, а ответ воркера, пришедший уже после смены персонажа/чата или перегенерации, отбрасывается и не сохраняется.',
         fieldUiLang: 'Язык интерфейса',
         fieldStateLang: 'Язык записей хроники',
         langOptEn: 'English',
@@ -1069,6 +1125,22 @@ const HELP_TIPS = Object.freeze({
             title: 'Editable Worker System Prompts',
             body: 'Customize the exact instructions sent to the LLM for each background task. Chat history, current ledger state, and the required JSON output schema are appended automatically in the user message so JSON parsing stays intact.',
         },
+        generation_mode: {
+            title: 'Generation Control — Auto / Manual / Off',
+            body: 'Chooses who spends tokens on background workers:\n• Auto: Scene Sync runs after every Nth reply and Dramaturgy fires on scene transitions — fully hands-off.\n• Manual: nothing is generated silently. After a reply the header shows a "✦ Sync available" hint, and you click it only when you actually want the ledger advanced. Inline chronology stamps are still captured for free.\n• Off: no background calls at all; only your buttons (/afa-pulse, Sync Scene, Dramaturgy) and Desk generation run.\nTip: keep Manual + "every 2–3 replies" cadence to keep several fields under your own control.',
+        },
+        streaming: {
+            title: 'Streaming Worker Responses',
+            body: 'When ON, worker requests are read as a token stream instead of one blocking response — you see progress in the status line ("streaming… N chars").\nWhere it applies: Saved Custom API connections (own SSE reader) and SillyTavern Connection Profiles.\nWhere it does not: the "Active SillyTavern API" transport uses generateRaw(), which has no stream flag — the response is awaited whole.\nEvery worker can override the global switch individually.',
+        },
+        pending_advice: {
+            title: 'Pending Sync (Manual Mode)',
+            body: 'In Manual mode the extension never calls the API by itself. Instead, after an AI reply it raises this one-click hint. Running it performs exactly the same incremental Scene Sync that Auto mode would have done (plus the chronology stamp), and the hint clears once the ledger is up to date.',
+        },
+        chat_isolation: {
+            title: 'Chat & Regeneration Isolation',
+            body: 'Each chat file keeps its own ledger, stamped with the character and chat it belongs to.\n• Switching character/chat: the old ledger, outlet buffer and depth injection are cleared first, and any worker still answering for the previous chat is aborted — its result is discarded instead of being saved into the new chat.\n• Regenerating/swiping: the reply text is fingerprinted, so a new swipe, an in-place regeneration or an edit rolls the ledger back to the state from BEFORE that reply and re-syncs from the new text.\n• Nothing from a previous chat can survive into a fresh one.',
+        },
     },
     ru: {
         shield: {
@@ -1207,6 +1279,22 @@ const HELP_TIPS = Object.freeze({
             title: 'Редактируемые системные промпты воркеров',
             body: 'Позволяет менять инструкции, характер и правила для каждого из 4 генераторов расширения. Контекст чата, текущая хроника и обязательная JSON-схема ответа добавляются автоматически во втором сообщении (userPrompt), чтобы не сломать парсинг.',
         },
+        generation_mode: {
+            title: 'Управление генерацией — Авто / Вручную / Выкл',
+            body: 'Решает, кто тратит токены на фоновые воркеры:\n• Авто: сверка сцены идёт после каждого N-го ответа, а драматургия — на смене сцен. Полностью без участия рук.\n• Вручную: ничего не генерируется само. После ответа в шапке появляется подсказка «✦ Сверка доступна», и вы запускаете её только когда сами захотите. Штамп хронологии всё равно считывается бесплатно.\n• Выкл: фоновых вызовов нет вообще — работают только ваши кнопки (/afa-pulse, Сверка сцены, Драматургия) и генерация на Столе.\nСовет: «Вручную» + ритм «раз в 2–3 ответа» даёт полный контроль над каждым обновлением.',
+        },
+        streaming: {
+            title: 'Стриминг ответов воркеров',
+            body: 'Когда включено, запрос воркера читается как поток токенов, а не как один блокирующий ответ — прогресс виден в строке статуса («поток… N симв.»).\nГде работает: сохранённые свои API (собственный SSE-ридер) и Connection Profile SillyTavern.\nГде не работает: путь «текущий API SillyTavern» использует generateRaw(), у которого нет флага стриминга — ответ ожидается целиком.\nКаждый воркер может переопределить общий переключатель.',
+        },
+        pending_advice: {
+            title: 'Ожидающая сверка (ручной режим)',
+            body: 'В ручном режиме расширение никогда не обращается к API само. Вместо этого после ответа ИИ появляется подсказка в один клик. Она запускает ровно ту же инкрементальную сверку сцены, что сделал бы авто-режим (плюс штамп хронологии), и исчезает, когда хроника обновлена.',
+        },
+        chat_isolation: {
+            title: 'Изоляция чатов и перегенераций',
+            body: 'У каждого файла чата своя хроника с отметкой персонажа и чата, к которому она принадлежит.\n• Смена персонажа/чата: старая хроника, буфер аутлета и вставка на глубину чистятся ДО загрузки нового чата, а воркеры, ещё отвечающие за прошлый чат, прерываются — их результат отбрасывается и не записывается.\n• Перегенерация/свайп: текст ответа получает отпечаток, поэтому новый свайп, перегенерация на месте или правка откатывают хронику к состоянию ДО этого ответа и сверяют уже новый текст.\n• Данные из прошлого чата не могут просочиться в новый.',
+        },
     },
 });
 
@@ -1246,6 +1334,17 @@ function getMomentumLabel(momentum) {
 
 function getPacingLabel(pacing) {
     return tr(`pacing_${pacing}`) || PACING_LABELS[pacing] || pacing;
+}
+
+function getModeLabel(mode) {
+    const safe = ['auto', 'manual', 'off'].includes(mode) ? mode : 'auto';
+    return tr(`mode_${safe}`);
+}
+
+function getStreamingLabel(flag) {
+    if (flag === true) return tr('streamOn');
+    if (flag === false) return tr('streamOff');
+    return tr('streamFollowGlobal');
 }
 
 /* ================= State & Swipe-Safe Timeline Snapshots ================= */
@@ -1359,6 +1458,10 @@ function getSettings() {
     if (!s.outletName || !String(s.outletName).trim()) {
         s.outletName = DEFAULT_OUTLET_NAME;
     }
+    if (!['auto', 'manual', 'off'].includes(s.generationMode)) {
+        s.generationMode = 'auto';
+    }
+    s.streaming = Boolean(s.streaming);
 
     return s;
 }
@@ -1397,20 +1500,180 @@ function normalizeArcEntry(raw) {
     };
 }
 
+/**
+ * ================= Chat Isolation Layer (v1.8.0) =================
+ *
+ * Every ledger container carries an `owner` stamp (character + chat file). Because background
+ * workers are async (LLM latency can be 30s+), a reply from chat A can land after the user has
+ * already switched to chat B — the classic "old character's data leaked into the new chat" bug.
+ * Two guards prevent it:
+ *   1. Ownership: `ensureChatContainer()` purges a container whose owner stamp belongs to another chat.
+ *   2. Epoch tokens: every worker captures a token (epoch + signature) before awaiting; results whose
+ *      token is no longer live are discarded and never written to storage.
+ */
+let chatEpoch = 0;
+let chatEpochSignature = null;
+const activeWorkerAborts = new Set();
+
+function getChatIdentity() {
+    const context = SillyTavern.getContext();
+    const charId = context.characterId;
+    const groupId = context.groupId;
+    let characterKey;
+    if (groupId !== undefined && groupId !== null && String(groupId).trim() !== '') {
+        characterKey = `group:${String(groupId)}`;
+    } else if (charId !== undefined && charId !== null && String(charId).trim() !== '') {
+        characterKey = `char:${String(charId)}`;
+    } else {
+        characterKey = `name:${String(context.name2 || '').trim().toLowerCase()}`;
+    }
+    return {
+        chatId: String(context.chatId || ''),
+        characterKey,
+        charName: String(context.name2 || ''),
+    };
+}
+
+function getChatSignature(identity = null) {
+    const id = identity || getChatIdentity();
+    return `${id.characterKey}::${id.chatId}`;
+}
+
+function currentChatSignature() {
+    return getChatSignature();
+}
+
+function bumpChatEpoch(reason = 'chat-change') {
+    chatEpoch += 1;
+    chatEpochSignature = currentChatSignature();
+    abortActiveWorkerRequests(reason);
+    return chatEpoch;
+}
+
+function captureChatToken(extra = {}) {
+    // Self-healing: if the chat changed without us seeing CHAT_CHANGED, rotate the epoch here so
+    // every task started earlier is invalidated even before an event arrives.
+    const sig = currentChatSignature();
+    if (chatEpochSignature === null) {
+        chatEpochSignature = sig;
+    } else if (chatEpochSignature !== sig) {
+        chatEpoch += 1;
+        chatEpochSignature = sig;
+    }
+    return {
+        epoch: chatEpoch,
+        signature: chatEpochSignature,
+        chatId: getChatIdentity().chatId,
+        ...extra,
+    };
+}
+
+function isChatTokenLive(token) {
+    if (!token) return false;
+    if (token.epoch !== chatEpoch) return false;
+    return token.signature === currentChatSignature();
+}
+
+function createWorkerAbort() {
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    if (controller) activeWorkerAborts.add(controller);
+    return controller;
+}
+
+function releaseWorkerAbort(controller) {
+    if (controller) activeWorkerAborts.delete(controller);
+}
+
+function abortActiveWorkerRequests(reason = 'stale') {
+    if (activeWorkerAborts.size === 0) return 0;
+    let count = 0;
+    for (const controller of Array.from(activeWorkerAborts)) {
+        try {
+            controller.abort(new Error(`Aborted: ${reason}`));
+            count += 1;
+        } catch {
+            // Ignore
+        }
+        activeWorkerAborts.delete(controller);
+    }
+    return count;
+}
+
+function createEmptyStore(identity = null) {
+    const id = identity || getChatIdentity();
+    return {
+        version: 2,
+        owner: id.chatId
+            ? {
+                characterKey: id.characterKey,
+                chatId: id.chatId,
+                charName: id.charName,
+                signature: getChatSignature(id),
+                boundAt: new Date().toISOString(),
+            }
+            : null,
+        current: createEmptyStoryState(),
+        snapshots: [],
+        undoStack: [],
+    };
+}
+
+/**
+ * Returns true when the stored container belongs to the active chat. Legacy containers
+ * (pre-1.8, no owner stamp) are adopted instead of wiped, so upgrades keep existing state.
+ */
+function isStoreOwnedByCurrentChat(store) {
+    if (!store || typeof store !== 'object') return false;
+    const id = getChatIdentity();
+    if (!id.chatId) return true; // Chat not resolved yet (startup) — do not judge ownership
+    if (!store.owner || typeof store.owner !== 'object') return true;
+    const ownerSignature = store.owner.signature
+        || `${store.owner.characterKey || ''}::${store.owner.chatId || ''}`;
+    if (!ownerSignature || ownerSignature === '::') return true;
+    return ownerSignature === getChatSignature(id);
+}
+
 function ensureChatContainer() {
     const context = SillyTavern.getContext();
     const { chatMetadata } = context;
     if (!chatMetadata) return null;
 
+    const identity = getChatIdentity();
+    const existing = chatMetadata[METADATA_KEY];
+
+    if (existing && typeof existing === 'object' && !isStoreOwnedByCurrentChat(existing)) {
+        console.info(
+            "[Actave's Fiction Advise] Purged foreign ledger snapshot from a previous chat:",
+            existing?.owner || '(legacy)',
+        );
+        chatMetadata[METADATA_KEY] = createEmptyStore(identity);
+    }
+
     if (!chatMetadata[METADATA_KEY] || typeof chatMetadata[METADATA_KEY] !== 'object') {
-        chatMetadata[METADATA_KEY] = {
-            version: 1,
-            current: createEmptyStoryState(),
-            snapshots: [],
-        };
+        chatMetadata[METADATA_KEY] = createEmptyStore(identity);
     }
 
     const store = chatMetadata[METADATA_KEY];
+
+    // Stamp ownership on legacy containers and refresh the chat binding
+    if (identity.chatId) {
+        const sig = getChatSignature(identity);
+        if (!store.owner || typeof store.owner !== 'object') {
+            store.owner = {
+                characterKey: identity.characterKey,
+                chatId: identity.chatId,
+                charName: identity.charName,
+                signature: sig,
+                boundAt: new Date().toISOString(),
+            };
+        } else {
+            store.owner.characterKey = identity.characterKey;
+            store.owner.chatId = identity.chatId;
+            store.owner.charName = identity.charName;
+            store.owner.signature = sig;
+        }
+    }
+
     if (!store.current || typeof store.current !== 'object') {
         store.current = createEmptyStoryState();
     }
@@ -1454,10 +1717,17 @@ function getStoryState() {
     return store ? store.current : createEmptyStoryState();
 }
 
-async function saveStoryState(newState, { recordSnapshot = false, mesId = null, swipeId = null } = {}) {
+async function saveStoryState(newState, { recordSnapshot = false, mesId = null, swipeId = null, token = null } = {}) {
+    // Isolation guard: a background worker that started in another chat (or on another swipe)
+    // must never write its result into the currently open chat.
+    if (token && !isChatTokenLive(token)) {
+        console.info("[Actave's Fiction Advise] Discarded stale async result (chat/swipe changed).");
+        return false;
+    }
+
     const context = SillyTavern.getContext();
     const store = ensureChatContainer();
-    if (!store) return;
+    if (!store) return false;
 
     newState.updatedAt = new Date().toISOString();
     if (mesId !== null && mesId !== undefined) {
@@ -1477,11 +1747,13 @@ async function saveStoryState(newState, { recordSnapshot = false, mesId = null, 
         const sId = swipeId ?? 0;
         const snapKey = `${mesId}:${sId}`;
         const existingIdx = store.snapshots.findIndex((s) => s.key === snapKey);
+        const chatArr = Array.isArray(context.chat) ? context.chat : [];
         const entry = {
             key: snapKey,
             mesId,
             swipeId: sId,
             timestamp: Date.now(),
+            fingerprint: messageFingerprint(chatArr[mesId]?.mes || ''),
             state: deepClone(newState),
         };
         if (existingIdx !== -1) {
@@ -1500,6 +1772,19 @@ async function saveStoryState(newState, { recordSnapshot = false, mesId = null, 
     } else if (typeof context.saveMetadata === 'function') {
         await context.saveMetadata();
     }
+    return true;
+}
+
+/** Cheap structural fingerprint of a chat message, used to detect in-place regeneration/edits. */
+function messageFingerprint(text) {
+    const raw = String(text || '');
+    if (!raw) return '0:';
+    let hash = 0;
+    const sample = `${raw.slice(0, 160)}\u0001${raw.slice(-160)}\u0001${raw.length}`;
+    for (let i = 0; i < sample.length; i++) {
+        hash = (hash * 31 + sample.charCodeAt(i)) | 0;
+    }
+    return `${raw.length}:${hash.toString(36)}`;
 }
 
 function reconcileTimelineWithChat() {
@@ -1521,8 +1806,26 @@ function reconcileTimelineWithChat() {
 
     store.snapshots = store.snapshots.filter((s) => s.mesId <= lastIdx);
 
+    const liveFingerprint = messageFingerprint(lastMes?.mes || '');
+
+    const rollBackToEarlier = () => {
+        const earlier = [...store.snapshots]
+            .filter((s) => s.mesId < lastIdx)
+            .sort((a, b) => b.mesId - a.mesId)[0];
+        store.current = earlier ? deepClone(earlier.state) : createEmptyStoryState();
+        // Never let stale snapshots of the regenerated message resurrect old prose info
+        store.snapshots = store.snapshots.filter((s) => s.mesId < lastIdx);
+        store.undoStack = Array.isArray(store.undoStack) ? store.undoStack : [];
+        if (typeof context.saveMetadataDebounced === 'function') context.saveMetadataDebounced();
+        return true;
+    };
+
     const exactSnap = store.snapshots.find((s) => s.key === exactKey);
     if (exactSnap) {
+        // Same mesId:swipeId but different text = the reply was regenerated or edited in place
+        if (exactSnap.fingerprint && exactSnap.fingerprint !== liveFingerprint) {
+            return rollBackToEarlier();
+        }
         store.current = deepClone(exactSnap.state);
         if (typeof context.saveMetadataDebounced === 'function') context.saveMetadataDebounced();
         return true;
@@ -1532,17 +1835,7 @@ function reconcileTimelineWithChat() {
     const curSwipeId = store.current.lastProcessedSwipeId ?? 0;
 
     if (curMesId > lastIdx || (curMesId === lastIdx && curSwipeId !== activeSwipeId)) {
-        const earlier = [...store.snapshots]
-            .filter((s) => s.mesId < lastIdx)
-            .sort((a, b) => b.mesId - a.mesId)[0];
-
-        if (earlier) {
-            store.current = deepClone(earlier.state);
-        } else {
-            store.current = createEmptyStoryState();
-        }
-        if (typeof context.saveMetadataDebounced === 'function') context.saveMetadataDebounced();
-        return true;
+        return rollBackToEarlier();
     }
 
     return false;
@@ -2176,7 +2469,119 @@ async function fetchModelsForSavedConnection({ source, apiUrl, secretId, rawApiK
     }
 }
 
-async function sendSavedConnectionRequest(conn, messages, maxTokens, temperature, signal) {
+/* ================= Streaming Transport (v1.8.0) ================= */
+
+/** Per-worker streaming flag, falling back to the global switch when the worker says "follow global". */
+function resolveWorkerStreaming(role, settings = null) {
+    const flags = settings || getSettings();
+    const workerFlag = flags.workers?.[role]?.streaming;
+    if (workerFlag === true || workerFlag === false) return workerFlag;
+    return Boolean(flags.streaming);
+}
+
+/** Reads a Server-Sent-Events chat completion body and concatenates the deltas. */
+async function readSseCompletion(response, onDelta = null) {
+    if (!response || !response.body || typeof response.body.getReader !== 'function') {
+        const json = await response.json();
+        return extractTextFromResponse(json);
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let text = '';
+
+    const consumeLine = (rawLine) => {
+        const line = String(rawLine || '').trim();
+        if (!line || line.startsWith(':')) return;
+        const payload = line.startsWith('data:') ? line.slice(5).trim() : line;
+        if (!payload || payload === '[DONE]') return;
+        let json;
+        try {
+            json = JSON.parse(payload);
+        } catch {
+            return; // Partial or non-JSON keep-alive chunk
+        }
+        if (json?.error) {
+            throw new Error(json.error?.message || 'Streaming error');
+        }
+        const choice = json?.choices?.[0];
+        const delta = choice?.delta?.content ?? choice?.delta?.reasoning_content ?? choice?.text ?? '';
+        if (typeof delta === 'string' && delta) {
+            text += delta;
+            if (typeof onDelta === 'function') onDelta(text, delta);
+        }
+    };
+
+    try {
+        for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split('\n');
+            buffer = lines.pop() || '';
+            for (const line of lines) consumeLine(line);
+        }
+        if (buffer) consumeLine(buffer);
+    } finally {
+        try {
+            reader.releaseLock?.();
+        } catch {
+            // Ignore
+        }
+    }
+
+    return text;
+}
+
+/** Normalizes whatever a transport returns (string, SSE body, async iterable of chunks) into text. */
+async function coerceWorkerResponse(res) {
+    if (res == null) return '';
+    if (typeof res === 'string') return res;
+    if (typeof res.getReader === 'function') {
+        return readSseCompletion({ body: res });
+    }
+    if (typeof res[Symbol.asyncIterator] === 'function') {
+        let text = '';
+        for await (const chunk of res) {
+            if (typeof chunk === 'string') {
+                text += chunk;
+            } else {
+                try {
+                    text += extractTextFromResponse(chunk);
+                } catch {
+                    // Ignore non-text chunks
+                }
+            }
+        }
+        return text;
+    }
+    return extractTextFromResponse(res);
+}
+
+async function sendStreamingChatCompletion(payload, signal, onDelta = null) {
+    const context = SillyTavern.getContext();
+    const response = await fetch('/api/backends/chat-completions/generate', {
+        method: 'POST',
+        headers: context.getRequestHeaders(),
+        cache: 'no-cache',
+        body: JSON.stringify({ ...payload, stream: true }),
+        signal,
+    });
+    if (!response.ok) {
+        let detail = `HTTP ${response.status}`;
+        try {
+            const errJson = await response.json();
+            detail = errJson?.error?.message || errJson?.message || detail;
+        } catch {
+            // Ignore
+        }
+        throw new Error(detail);
+    }
+    return readSseCompletion(response, onDelta);
+}
+
+async function sendSavedConnectionRequest(conn, messages, maxTokens, temperature, signal, options = {}) {
     const context = SillyTavern.getContext();
     if (!conn) throw new Error('Saved connection not found');
     if (conn.source === 'custom' && !conn.apiUrl) {
@@ -2186,8 +2591,9 @@ async function sendSavedConnectionRequest(conn, messages, maxTokens, temperature
         throw new Error(`Connection "${conn.name}" is missing a Model ID`);
     }
 
+    const streaming = Boolean(options.streaming);
     const payload = {
-        stream: false,
+        stream: streaming,
         messages,
         model: conn.model,
         chat_completion_source: conn.source,
@@ -2204,6 +2610,11 @@ async function sendSavedConnectionRequest(conn, messages, maxTokens, temperature
     }
     if (conn.postProcessing) {
         payload.custom_prompt_post_processing = conn.postProcessing;
+    }
+
+    // Streaming is handled by our own SSE reader so the deltas can drive the live status label.
+    if (streaming) {
+        return await sendStreamingChatCompletion(payload, signal, options.onDelta || null);
     }
 
     if (context.ChatCompletionService && typeof context.ChatCompletionService.sendRequest === 'function') {
@@ -2236,6 +2647,20 @@ async function callWorkerLLM(role, { systemPrompt, userPrompt, signal = null }) 
     const maxTokens = Number(workerCfg.maxTokens) || 1600;
     const temperature = Number.isFinite(Number(workerCfg.temperature)) ? Number(workerCfg.temperature) : 0.4;
     const mode = workerCfg.connectionMode || 'active';
+    const streaming = resolveWorkerStreaming(role, settings);
+
+    const statusBase = engineStatus.label || tr('statusReady');
+    let lastStreamPaint = 0;
+    const onDelta = (accumulated) => {
+        const now = Date.now();
+        if (now - lastStreamPaint < 200) return;
+        lastStreamPaint = now;
+        setStatus({
+            busy: true,
+            worker: role,
+            label: `${statusBase} · ${tr('statusStreaming', { count: accumulated.length })}`,
+        });
+    };
 
     const messages = [];
     if (systemPrompt && systemPrompt.trim()) {
@@ -2260,7 +2685,7 @@ async function callWorkerLLM(role, { systemPrompt, userPrompt, signal = null }) 
                 messages,
                 maxTokens,
                 {
-                    stream: false,
+                    stream: streaming,
                     signal,
                     extractData: true,
                     includePreset: Boolean(workerCfg.includePreset),
@@ -2270,7 +2695,7 @@ async function callWorkerLLM(role, { systemPrompt, userPrompt, signal = null }) 
                     temperature,
                 },
             );
-            return extractTextFromResponse(res);
+            return await coerceWorkerResponse(res);
         }
 
         if (mode === 'saved') {
@@ -2278,16 +2703,22 @@ async function callWorkerLLM(role, { systemPrompt, userPrompt, signal = null }) 
             if (!conn) {
                 throw new Error(`Role "${role}" is set to Saved Connection mode, but the selected preset does not exist`);
             }
-            return await sendSavedConnectionRequest(conn, messages, maxTokens, temperature, signal);
+            return await sendSavedConnectionRequest(conn, messages, maxTokens, temperature, signal, {
+                streaming,
+                onDelta,
+            });
         }
 
         if (typeof context.generateRaw !== 'function') {
             throw new Error('generateRaw() is unavailable in SillyTavern context');
         }
+        // Active SillyTavern API: generateRaw() has no stream flag of its own, so the toggle
+        // applies to the Connection-Profile and Saved-API transports (documented in the help tip).
         const rawRes = await context.generateRaw({
             systemPrompt: systemPrompt || '',
             prompt: userPrompt,
             responseLength: maxTokens,
+            signal: signal || undefined,
         });
         return extractTextFromResponse(rawRes);
     } catch (err) {
@@ -3250,6 +3681,73 @@ function getEngineStatus() {
     };
 }
 
+/* ================= Manual / Auto Generation Control (v1.8.0) ================= */
+
+let pendingAutoAdvice = null; // { mesId, swipeId, signature, reason, at }
+let pendingPulseTimer = null;
+
+function getGenerationMode() {
+    const mode = getSettings().generationMode;
+    return ['auto', 'manual', 'off'].includes(mode) ? mode : 'auto';
+}
+
+function setPendingAdvice(payload) {
+    pendingAutoAdvice = payload || null;
+    refreshPendingAdviceUi();
+}
+
+function clearPendingAdvice() {
+    if (!pendingAutoAdvice) return;
+    pendingAutoAdvice = null;
+    refreshPendingAdviceUi();
+}
+
+function hasPendingAdvice() {
+    if (!pendingAutoAdvice) return false;
+    // A pending hint is only valid for the chat it was queued in
+    return pendingAutoAdvice.signature === currentChatSignature();
+}
+
+function clearPendingPulseTimer() {
+    if (pendingPulseTimer !== null) {
+        try {
+            clearTimeout(pendingPulseTimer);
+        } catch {
+            // Ignore
+        }
+        pendingPulseTimer = null;
+    }
+}
+
+function refreshPendingAdviceUi() {
+    try {
+        if (typeof renderDrawer === 'function') renderDrawer();
+        if (typeof updatePillContent === 'function') updatePillContent();
+    } catch {
+        // UI may not be mounted yet
+    }
+}
+
+function isStaleAbortError(err, token) {
+    if (token && !isChatTokenLive(token)) return true;
+    if (err?.name === 'AbortError') return true;
+    const reason = err?.cause?.message || err?.message || '';
+    return /Aborted:/.test(String(reason));
+}
+
+/**
+ * Called when an async worker result belongs to a chat/swipe that is no longer active.
+ * Nothing is written to storage — that is exactly what used to leak old-chat data.
+ */
+function discardStaleResult(token, state = null) {
+    console.info(
+        "[Actave's Fiction Advise] Discarded async result from a previous chat or swipe.",
+        token ? { chatId: token.chatId, mesId: token.mesId, swipeId: token.swipeId } : null,
+    );
+    setStatus({ busy: false, worker: null, label: tr('statusReady'), lastError: null });
+    return null;
+}
+
 function getRecentChatExcerpt(maxMessages = 6) {
     const context = SillyTavern.getContext();
     const chat = context.chat;
@@ -3720,6 +4218,9 @@ function applyDirectorResult(prevState, dir, settings) {
 }
 
 function shouldTriggerDirector(updatedState, settings) {
+    if (getGenerationMode() !== 'auto') {
+        return { shouldRun: false, reason: '' };
+    }
     if (!settings.autoDirector || !settings.workers?.director?.enabled) {
         return { shouldRun: false, reason: '' };
     }
@@ -4008,6 +4509,11 @@ async function runPulseCycle({ manual = false, forceDirector = false, scope = 'a
     let state = getStoryState();
     pushUndoSnapshot(state);
 
+    // Chat/swipe isolation: everything below must still belong to this exact chat + message when it returns
+    const token = captureChatToken({ mesId: lastMesIdx, swipeId });
+    const abortCtl = createWorkerAbort();
+    const signal = abortCtl?.signal || null;
+
     const busyKey = scope === 'cast'
         ? 'statusBusyPulseCast'
         : scope === 'scene'
@@ -4023,11 +4529,13 @@ async function runPulseCycle({ manual = false, forceDirector = false, scope = 'a
             scope,
         });
 
-        const rawReply = await callWorkerLLM('pulse', { systemPrompt, userPrompt });
+        const rawReply = await callWorkerLLM('pulse', { systemPrompt, userPrompt, signal });
+        if (!isChatTokenLive(token)) return discardStaleResult(token, state);
+
         const pulseJson = extractJsonObject(rawReply);
 
         state = applyPulseResult(state, pulseJson, lastMesIdx, { scope, inlineStamp });
-        await saveStoryState(state, { recordSnapshot: true, mesId: lastMesIdx, swipeId });
+        await saveStoryState(state, { recordSnapshot: true, mesId: lastMesIdx, swipeId, token });
 
         // Manual Scene Sync / targeted sync NEVER auto-runs Stage Director behind the user's back
         const dirDecision = forceDirector
@@ -4049,16 +4557,23 @@ async function runPulseCycle({ manual = false, forceDirector = false, scope = 'a
             const rawDirReply = await callWorkerLLM('director', {
                 systemPrompt: dirPrompts.systemPrompt,
                 userPrompt: dirPrompts.userPrompt,
+                signal,
             });
+            if (!isChatTokenLive(token)) return discardStaleResult(token, state);
             const dirJson = extractJsonObject(rawDirReply);
             state = applyDirectorResult(state, dirJson, settings);
-            await saveStoryState(state, { recordSnapshot: true, mesId: lastMesIdx, swipeId });
+            await saveStoryState(state, { recordSnapshot: true, mesId: lastMesIdx, swipeId, token });
         }
 
+        if (!isChatTokenLive(token)) return discardStaleResult(token, state);
         refreshPromptInjection();
+        if (!manual) clearPendingAdvice();
         setStatus({ busy: false, worker: null, label: tr('statusReady'), lastError: null });
         return state;
     } catch (err) {
+        if (signal?.aborted || !isChatTokenLive(token)) {
+            return discardStaleResult(token, null);
+        }
         const msg = err?.message || String(err);
         console.error("[Actave's Fiction Advise] Sync/Dramaturgy error:", err);
         setStatus({ busy: false, worker: null, label: tr('statusUpdateFailed'), lastError: msg });
@@ -4066,6 +4581,8 @@ async function runPulseCycle({ manual = false, forceDirector = false, scope = 'a
             toastr.error(msg, tr('brandTitle'));
         }
         return null;
+    } finally {
+        releaseWorkerAbort(abortCtl);
     }
 }
 
@@ -4083,6 +4600,9 @@ async function runDirectorOnly(reason = null) {
 
     let state = getStoryState();
     pushUndoSnapshot(state);
+    const token = captureChatToken({ mesId: lastMesIdx, swipeId });
+    const abortCtl = createWorkerAbort();
+    const signal = abortCtl?.signal || null;
     setStatus({ busy: true, worker: 'director', label: tr('statusBusyDirectorManual'), lastError: null });
 
     try {
@@ -4094,21 +4614,31 @@ async function runDirectorOnly(reason = null) {
             triggerReason: reason || tr('reasonManualDirector'),
         });
 
-        const rawReply = await callWorkerLLM('director', { systemPrompt, userPrompt });
+        const rawReply = await callWorkerLLM('director', { systemPrompt, userPrompt, signal });
+        if (!isChatTokenLive(token)) return discardStaleResult(token);
         const dirJson = extractJsonObject(rawReply);
 
         state = applyDirectorResult(state, dirJson, settings);
-        await saveStoryState(state, { recordSnapshot: lastMesIdx >= 0, mesId: Math.max(0, lastMesIdx), swipeId });
+        await saveStoryState(state, {
+            recordSnapshot: lastMesIdx >= 0,
+            mesId: Math.max(0, lastMesIdx),
+            swipeId,
+            token,
+        });
         refreshPromptInjection();
+        clearPendingAdvice();
 
         setStatus({ busy: false, worker: null, label: tr('statusReady'), lastError: null });
         return state;
     } catch (err) {
+        if (isStaleAbortError(err, token)) return discardStaleResult(token);
         const msg = err?.message || String(err);
         console.error("[Actave's Fiction Advise] Dramaturgy error:", err);
         setStatus({ busy: false, worker: null, label: tr('statusUpdateFailed'), lastError: msg });
         if (typeof toastr !== 'undefined') toastr.error(msg, tr('brandTitle'));
         return null;
+    } finally {
+        releaseWorkerAbort(abortCtl);
     }
 }
 
@@ -4124,6 +4654,9 @@ async function workshopCreateThreadFromIdea(arg1, arg2) {
     const context = SillyTavern.getContext();
     const settings = getSettings();
     const state = getStoryState();
+    const token = captureChatToken();
+    const abortCtl = createWorkerAbort();
+    const signal = abortCtl?.signal || null;
 
     setStatus({ busy: true, worker: 'workshop', label: tr('statusBusyDecompose'), lastError: null });
     try {
@@ -4141,7 +4674,8 @@ async function workshopCreateThreadFromIdea(arg1, arg2) {
             charName: context.name2 || 'Character',
         });
 
-        const rawReply = await callWorkerLLM('workshop', { systemPrompt, userPrompt });
+        const rawReply = await callWorkerLLM('workshop', { systemPrompt, userPrompt, signal });
+        if (!isChatTokenLive(token)) return discardStaleResult(token);
         const parsed = extractJsonObject(rawReply);
         const setupObj = parsed.currentSetup || parsed.currentBreadcrumb || {};
 
@@ -4177,14 +4711,17 @@ async function workshopCreateThreadFromIdea(arg1, arg2) {
             };
         }
 
-        await saveStoryState(state);
+        await saveStoryState(state, { token });
         refreshPromptInjection();
         setStatus({ busy: false, worker: null, label: tr('statusReady'), lastError: null });
         return newArc;
     } catch (err) {
+        if (isStaleAbortError(err, token)) return discardStaleResult(token);
         const msg = err?.message || String(err);
         setStatus({ busy: false, worker: null, label: tr('statusUpdateFailed'), lastError: msg });
         throw err;
+    } finally {
+        releaseWorkerAbort(abortCtl);
     }
 }
 
@@ -4195,6 +4732,9 @@ async function workshopBrainstorm({ blindTwist = false, blindInsert = false, use
     const context = SillyTavern.getContext();
     const settings = getSettings();
     const state = getStoryState();
+    const token = captureChatToken();
+    const abortCtl = createWorkerAbort();
+    const signal = abortCtl?.signal || null;
 
     setStatus({
         busy: true,
@@ -4218,7 +4758,8 @@ async function workshopBrainstorm({ blindTwist = false, blindInsert = false, use
             charName: context.name2 || 'Character',
         });
 
-        const rawReply = await callWorkerLLM('workshop', { systemPrompt, userPrompt });
+        const rawReply = await callWorkerLLM('workshop', { systemPrompt, userPrompt, signal });
+        if (!isChatTokenLive(token)) return discardStaleResult(token);
         const parsed = extractJsonObject(rawReply);
         const rawProposals = Array.isArray(parsed.proposals)
             ? parsed.proposals
@@ -4261,7 +4802,7 @@ async function workshopBrainstorm({ blindTwist = false, blindInsert = false, use
             };
             state.chronicle.threads.push(hiddenArc);
             settings.spoilerShield = true;
-            await saveStoryState(state);
+            await saveStoryState(state, { token });
             refreshPromptInjection();
             setStatus({ busy: false, worker: null, label: tr('statusReady'), lastError: null });
             return { blindThread: hiddenArc, proposals: [] };
@@ -4270,9 +4811,12 @@ async function workshopBrainstorm({ blindTwist = false, blindInsert = false, use
         setStatus({ busy: false, worker: null, label: tr('statusReady'), lastError: null });
         return { blindThread: null, proposals: normalizedProposals };
     } catch (err) {
+        if (isStaleAbortError(err, token)) return discardStaleResult(token);
         const msg = err?.message || String(err);
         setStatus({ busy: false, worker: null, label: tr('statusUpdateFailed'), lastError: msg });
         throw err;
+    } finally {
+        releaseWorkerAbort(abortCtl);
     }
 }
 
@@ -4628,6 +5172,14 @@ function renderExtensionsControlCenterHtml() {
                                         <input type="number" min="2" max="30" class="afa-input" data-pref-num="${rm.ctxKey}" value="${settings[rm.ctxKey] ?? 6}" />
                                     </div>
                                 ` : ''}
+                                <div class="afa-field">
+                                    <span class="afa-field-label">${escapeHtml(tr('fieldStreaming'))}</span>
+                                    <select class="afa-select" data-worker-stream="${rm.key}">
+                                        <option value="global" ${w.streaming === null || w.streaming === undefined ? 'selected' : ''}>${escapeHtml(tr('streamFollowGlobal'))}</option>
+                                        <option value="on" ${w.streaming === true ? 'selected' : ''}>${escapeHtml(tr('streamOn'))}</option>
+                                        <option value="off" ${w.streaming === false ? 'selected' : ''}>${escapeHtml(tr('streamOff'))}</option>
+                                    </select>
+                                </div>
                             </div>
                         </div>
                     `;
@@ -4705,6 +5257,32 @@ function renderExtensionsControlCenterHtml() {
             </summary>
             <div class="afa-ext-body">
                 <div class="afa-psyche-card">
+                    <div class="afa-section-bar" style="margin-top:0">
+                        <span class="afa-section-title">${escapeHtml(tr('sectionGenerationControl'))} ${helpIcon('generation_mode')}</span>
+                    </div>
+                    <div class="afa-ext-grid">
+                        <div class="afa-field">
+                            <span class="afa-field-label">${escapeHtml(tr('fieldGenerationMode'))}</span>
+                            <select class="afa-select" data-pref-select="generationMode">
+                                <option value="auto" ${getGenerationMode() === 'auto' ? 'selected' : ''}>${escapeHtml(tr('mode_autoLong'))}</option>
+                                <option value="manual" ${getGenerationMode() === 'manual' ? 'selected' : ''}>${escapeHtml(tr('mode_manualLong'))}</option>
+                                <option value="off" ${getGenerationMode() === 'off' ? 'selected' : ''}>${escapeHtml(tr('mode_offLong'))}</option>
+                            </select>
+                        </div>
+                        <div class="afa-field">
+                            <span class="afa-field-label">${escapeHtml(tr('fieldStreaming'))} ${helpIcon('streaming')}</span>
+                            <select class="afa-select" data-pref-select="streamingBool">
+                                <option value="false" ${!settings.streaming ? 'selected' : ''}>${escapeHtml(tr('streamOptOff'))}</option>
+                                <option value="true" ${settings.streaming ? 'selected' : ''}>${escapeHtml(tr('streamOptOn'))}</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="afa-sub-line" style="font-size:11.8px;opacity:0.78">${escapeHtml(tr('generationModeHint'))}</div>
+                    <div class="afa-sub-line" style="font-size:11.8px;opacity:0.78">${escapeHtml(tr('streamingHint'))}</div>
+
+                    <div class="afa-section-bar" style="margin-top:8px">
+                        <span class="afa-section-title">${escapeHtml(tr('sectionAutoCadence'))}</span>
+                    </div>
                     <div class="afa-ext-grid">
                         <label class="afa-check-row"><input type="checkbox" data-pref-check="autoPulse" ${settings.autoPulse ? 'checked' : ''} /><span>${escapeHtml(tr('chkAutoPulse'))} ${helpIcon('auto_pulse')}</span></label>
                         <label class="afa-check-row"><input type="checkbox" data-pref-check="autoDirector" ${settings.autoDirector ? 'checked' : ''} /><span>${escapeHtml(tr('chkAutoDirector'))} ${helpIcon('auto_director')}</span></label>
@@ -4765,6 +5343,9 @@ function renderExtensionsControlCenterHtml() {
                     </div>
                     <div class="afa-sub-line" style="font-size:11.8px;opacity:0.78">
                         ${escapeHtml(tr('outletHelp', { outlet: outletNameVal }))}
+                    </div>
+                    <div class="afa-sub-line" style="font-size:11.8px;opacity:0.78">
+                        🛡 ${escapeHtml(tr('isolationNote'))} ${helpIcon('chat_isolation')}
                     </div>
                 </div>
             </div>
@@ -4922,6 +5503,12 @@ function bindSettingsPanelEvents() {
             return;
         }
 
+        if (target.dataset?.prefSelect === 'streamingBool') {
+            settings.streaming = String(target.value) === 'true';
+            saveSettings();
+            return;
+        }
+
         if (target.dataset?.prefSelect) {
             const key = target.dataset.prefSelect;
             settings[key] = String(target.value);
@@ -4973,6 +5560,14 @@ function bindSettingsPanelEvents() {
         if (target.dataset?.workerSaved) {
             const role = target.dataset.workerSaved;
             settings.workers[role].savedConnectionId = target.value;
+            saveSettings();
+            return;
+        }
+
+        if (target.dataset?.workerStream) {
+            const role = target.dataset.workerStream;
+            const raw = String(target.value || 'global');
+            settings.workers[role].streaming = raw === 'on' ? true : raw === 'off' ? false : null;
             saveSettings();
             return;
         }
@@ -5528,7 +6123,12 @@ function updatePillContent() {
 
     pill.classList.toggle('is-busy', Boolean(st.busy));
     pill.title = tr('pillHint');
-    const subText = st.busy ? st.label.replace(/^✦\s*/, '') : `${sceneRoman} · ${pacingWord} · ⚡${outletTok}`;
+    const mode = getGenerationMode();
+    const modeMark = mode === 'auto' ? '' : mode === 'manual' ? ' · ✎' : ' · ⏸';
+    const pendingMark = hasPendingAdvice() ? ' · ✦⏳' : '';
+    const subText = st.busy
+        ? st.label.replace(/^✦\s*/, '')
+        : `${sceneRoman} · ${pacingWord} · ⚡${outletTok}${modeMark}${pendingMark}`;
 
     pill.innerHTML = `
         <span class="afa-pill-label"><span class="afa-pill-star">✦</span> ${escapeHtml(tr('brandShort'))} ── .✦</span>
@@ -5792,6 +6392,8 @@ function renderDrawer() {
     const state = getStoryState();
     const shield = Boolean(settings.spoilerShield);
     const langCode = getUiLang().toUpperCase();
+    const generationMode = getGenerationMode();
+    const pendingAdvice = hasPendingAdvice();
     const breakdown = getCurrentOutletBreakdown();
     const maxCap = Math.max(0, Number(settings.maxOutletTokens) || 0);
     const tokCount = breakdown.totalTokens || 0;
@@ -5820,6 +6422,16 @@ function renderDrawer() {
                         ${escapeHtml(tr('headerTokPill', { prefix: breakdown.exact ? '' : '~', count: tokCount }))}
                     </button>
                     ${helpIcon('token_budget')}
+                    <button type="button" class="afa-ctrl-pill ${generationMode === 'auto' ? 'is-author' : 'is-fog-on'}" data-action="cycle-generation-mode" title="${escapeHtml(tr('cycleModeHint'))}">
+                        ${escapeHtml(getModeLabel(generationMode))}
+                    </button>
+                    ${helpIcon('generation_mode')}
+                    ${pendingAdvice ? `
+                        <button type="button" class="afa-ghost-btn is-pending" data-action="run-pending-advice" title="${escapeHtml(tr('pendingAdviceHint'))}">
+                            ✦ ${escapeHtml(tr('pendingAdviceBtn'))}
+                        </button>
+                        ${helpIcon('pending_advice')}
+                    ` : ''}
                     <button type="button" class="afa-ctrl-pill ${shield ? 'is-fog-on' : 'is-author'}" data-action="toggle-shield" title="${escapeHtml(tr('shieldHint'))}">
                         ${escapeHtml(shield ? tr('shieldOn') : tr('shieldOff'))}
                     </button>
@@ -6514,6 +7126,24 @@ async function handleWindowClick(e) {
             break;
         }
 
+        case 'cycle-generation-mode': {
+            const order = ['auto', 'manual', 'off'];
+            const cur = getGenerationMode();
+            settings.generationMode = order[(order.indexOf(cur) + 1) % order.length];
+            saveSettings();
+            if (settings.generationMode !== 'manual') clearPendingAdvice();
+            renderDrawer();
+            notify('info', tr('toastModeChanged', { mode: getModeLabel(settings.generationMode) }));
+            break;
+        }
+
+        case 'run-pending-advice': {
+            await runPulseCycle({ manual: true, scope: 'all' });
+            clearPendingAdvice();
+            renderDrawer();
+            break;
+        }
+
         case 'run-pulse': {
             await runPulseCycle({ manual: true, scope: 'all' });
             renderDrawer();
@@ -6832,7 +7462,11 @@ async function handleWindowClick(e) {
         case 'ws-blind': {
             const guidance = document.getElementById('afa_ws_idea')?.value || '';
             try {
-                await workshopBrainstorm({ blindTwist: true, userGuidance: guidance });
+                const blindResult = await workshopBrainstorm({ blindTwist: true, userGuidance: guidance });
+                if (!blindResult?.blindThread) {
+                    notify('info', tr('toastStaleDiscarded'));
+                    break;
+                }
                 settings.spoilerShield = true;
                 saveSettings();
                 activeTab = 'threads';
@@ -7100,6 +7734,10 @@ async function handleWindowClick(e) {
                     surpriseMe,
                     requiredSeeds: seeds,
                 });
+                if (!created) {
+                    notify('info', tr('toastStaleDiscarded'));
+                    break;
+                }
                 if (surpriseMe) {
                     settings.spoilerShield = true;
                     saveSettings();
@@ -7345,7 +7983,7 @@ async function handleCharacterReplyFinished() {
     const lastMes = chat[lastIdx];
     if (!lastMes || lastMes.is_user || lastMes.is_system) return;
 
-    const key = `${context.chatId || 'chat'}:${lastIdx}:${lastMes.swipe_id ?? 0}`;
+    const key = `${currentChatSignature()}:${lastIdx}:${lastMes.swipe_id ?? 0}`;
     if (lastAutoProcessedKey === key) return;
     lastAutoProcessedKey = key;
 
@@ -7353,8 +7991,12 @@ async function handleCharacterReplyFinished() {
     const cadence = Math.max(1, Number(settings.autoPulseInterval) || 1);
     const shouldSkipForCadence = (aiRepliesSinceLastPulse % cadence) !== 0;
 
-    // Zero-cost immediate timeline stamp capture if autoPulse is disabled or skipped by cadence
-    if (!settings.autoPulse || !settings.workers?.pulse?.enabled || shouldSkipForCadence) {
+    const mode = getGenerationMode();
+    const workerReady = Boolean(settings.workers?.pulse?.enabled);
+
+    // Auto mode turned off by the user: keep the free 0-token chronology stamp, but never
+    // spend API tokens on a background worker behind their back.
+    if (mode !== 'auto' || !settings.autoPulse || !workerReady || shouldSkipForCadence) {
         reconcileTimelineWithChat();
         const stamp = extractInlineTimelineStamp(lastMes.mes || '');
         if (stamp) {
@@ -7365,11 +8007,25 @@ async function handleCharacterReplyFinished() {
             refreshPromptInjection();
             syncFloatingVisibility();
         }
+        // Manual mode: surface a one-click hint instead of generating silently
+        if (mode === 'manual' && settings.autoPulse && workerReady) {
+            setPendingAdvice({
+                mesId: lastIdx,
+                swipeId: lastMes.swipe_id ?? 0,
+                signature: currentChatSignature(),
+                at: Date.now(),
+                scope: 'all',
+            });
+        }
         return;
     }
 
     aiRepliesSinceLastPulse = 0;
-    setTimeout(async () => {
+    clearPendingPulseTimer();
+    const queuedKey = key;
+    pendingPulseTimer = setTimeout(async () => {
+        pendingPulseTimer = null;
+        if (lastAutoProcessedKey !== queuedKey) return;
         await runPulseCycle({ manual: false, scope: 'all' });
         syncFloatingVisibility();
     }, 150);
@@ -7389,12 +8045,24 @@ function wireEvents() {
 
     if (eventTypes.CHAT_CHANGED) {
         eventSource.on(eventTypes.CHAT_CHANGED, () => {
-            lastAutoProcessedKey = '';
+            // 1. Invalidate every in-flight worker and queued auto-sync of the previous chat
+            clearPendingPulseTimer();
+            pendingAutoAdvice = null;
             aiRepliesSinceLastPulse = 0;
+            lastAutoProcessedKey = '';
+            bumpChatEpoch('chat-changed');
+            setStatus({ busy: false, worker: null, label: tr('statusReady'), lastError: null });
+
+            // 2. Drop every trace of the old chat from the prompt path before the new one loads
             clearWiOutletBuffer();
+            clearDepthExtensionPrompt();
+
+            // 3. Bind/verify the ledger container of the NEW chat
             getStoryState();
             reconcileTimelineWithChat();
             refreshPromptInjection();
+            renderDrawer();
+            updatePillContent();
             syncFloatingVisibility();
         });
     }
@@ -7411,19 +8079,47 @@ function wireEvents() {
         });
     }
 
+    // A new generation (regenerate / swipe / edit-then-regen) makes any running worker stale:
+    // its result would describe the OLD version of the reply. Kill it before it can be saved.
+    if (eventTypes.GENERATION_STARTED) {
+        eventSource.on(eventTypes.GENERATION_STARTED, () => {
+            if (isInternalAdviseCall()) return;
+            clearPendingPulseTimer();
+            if (engineStatus.busy) {
+                abortActiveWorkerRequests('generation-started');
+                setStatus({ busy: false, worker: null, label: tr('statusReady'), lastError: null });
+            }
+        });
+    }
+
     if (eventTypes.MESSAGE_SWIPED) {
         eventSource.on(eventTypes.MESSAGE_SWIPED, () => {
+            abortActiveWorkerRequests('message-swiped');
+            pendingAutoAdvice = null;
+            lastAutoProcessedKey = '';
             reconcileTimelineWithChat();
             refreshPromptInjection();
+            renderDrawer();
             syncFloatingVisibility();
         });
     }
 
     if (eventTypes.MESSAGE_DELETED) {
         eventSource.on(eventTypes.MESSAGE_DELETED, () => {
+            abortActiveWorkerRequests('message-deleted');
+            pendingAutoAdvice = null;
+            lastAutoProcessedKey = '';
             reconcileTimelineWithChat();
             refreshPromptInjection();
+            renderDrawer();
             syncFloatingVisibility();
+        });
+    }
+
+    if (eventTypes.MESSAGE_UPDATED) {
+        eventSource.on(eventTypes.MESSAGE_UPDATED, () => {
+            reconcileTimelineWithChat();
+            refreshPromptInjection();
         });
     }
 
@@ -7478,13 +8174,15 @@ async function initActaveFictionAdvise() {
     }
 
     try {
+        captureChatToken();
+        bumpChatEpoch('init');
         reconcileTimelineWithChat();
         refreshPromptInjection();
     } catch (err) {
         console.error("[Actave's Fiction Advise] Initial prompt sync error:", err);
     }
 
-    console.log("[Actave's Fiction Advise] v1.7.0 Ready — live outlet & per-field token counters, Lean Mode (~40% fewer tokens), token cap, delta sync, and MemoryBooks chronology active.");
+    console.log("[Actave's Fiction Advise] v1.8.0 Ready — strict chat/regeneration isolation, Auto·Manual·Off generation control, and per-worker streaming toggles active.");
 }
 
 if (typeof jQuery !== 'undefined') {

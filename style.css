@@ -1134,3 +1134,16 @@
     line-height: 1.4;
 }
 
+/* ================= v1.8.0: Manual/Auto generation control ================= */
+
+.afa-ghost-btn.is-pending {
+    border-color: rgba(240, 206, 142, 0.62);
+    color: rgba(248, 224, 178, 0.98);
+    background: rgba(240, 206, 142, 0.12);
+    animation: afa-pending-pulse 2.1s ease-in-out infinite;
+}
+
+@keyframes afa-pending-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(240, 206, 142, 0.0); }
+    50% { box-shadow: 0 0 0 3px rgba(240, 206, 142, 0.16); }
+}
