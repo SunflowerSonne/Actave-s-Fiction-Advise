@@ -386,6 +386,30 @@
     position: relative;
 }
 
+/* Flex children keep their natural height: without this a card shrinks inside the
+   scrollable body and clips the last line of its textareas (v1.11.0). */
+.afa-win-body > *,
+.afa-sheet-body > * {
+    flex: 0 0 auto;
+    min-height: 0;
+}
+
+/* --- Read-only display rows (v1.11.0) --- */
+.afa-display-value {
+    font-family: 'Literata', Georgia, serif;
+    font-size: 13.6px;
+    line-height: 1.5;
+    color: rgba(228, 232, 244, 0.87);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding: 3px 0 1px;
+}
+
+.afa-display-empty {
+    opacity: 0.4;
+    font-style: italic;
+}
+
 .afa-win-body::-webkit-scrollbar {
     width: 5px;
 }
@@ -612,13 +636,21 @@
 
 .afa-textarea {
     resize: vertical !important;
-    min-height: 68px;
+    min-height: 46px;
+    max-height: 70vh;
     overflow-y: auto;
+    /* the JS auto-fit writes an explicit height; never let a container clip it */
+    height: auto;
 }
 
 .afa-textarea.afa-textarea-compact {
-    min-height: 40px;
+    min-height: 42px;
     rows: 1;
+}
+
+/* Modal sheet bodies scroll themselves, so a tall textarea never cuts off */
+.afa-sheet-body .afa-textarea {
+    max-height: 46vh;
 }
 
 /* Visible subtle corner grip on all resizable textareas */
@@ -1288,4 +1320,23 @@
 
 .afa-scene-number-row .afa-input {
     width: 84px;
+}
+
+/* ================= v1.12.0 — Lorebook multi-select ================= */
+.afa-select[multiple] {
+    height: auto;
+    min-height: 134px;
+    padding: 4px !important;
+    line-height: 1.32 !important;
+    overflow-y: auto;
+}
+
+.afa-select[multiple] option {
+    padding: 4px 7px;
+    border-radius: 4px;
+}
+
+.afa-select[multiple] option:checked {
+    background: rgba(186, 210, 198, 0.18) !important;
+    color: rgba(238, 244, 252, 0.96);
 }

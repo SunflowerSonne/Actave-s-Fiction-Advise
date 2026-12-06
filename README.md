@@ -1,8 +1,25 @@
-# ✦ Actave's Fiction Advise `v1.10.0` ── .✦
+# ✦ Actave's Fiction Advise `v1.12.0` ── .✦
 
 Backstage dramaturgy, epistemic firewall, concrete chronology, and scene-paced Chekhov's mechanisms for **SillyTavern** — styled after the `Character Psyche` aesthetic.
 
 * **Default Language:** English (`EN`), with instant toggle to crisp, grounded Russian (`RU`) in the window header or Extensions drawer.
+* **Lorebook Bridge for Background Workers (`v1.12.0`):** World Info used to reach only the prose model, so worker-written dossiers, MemoryBook summaries and world lore drifted apart from each other.
+  * **Every background run now reads the books bound to the chat** — the global World Info selection, the chat book and the character's own lorebook — and attaches a relevance-ranked digest of their live entries (world lore, NPC dossiers, MemoryBook summaries). Works with all three binding styles at once.
+  * **Cheap and on-topic by design:** entries are ranked by key/title hits against the current location, atmosphere, date, cast and open questions, then by `constant`/order; each entry is trimmed to 900 characters and the whole digest is capped by a **token budget** (700 by default, `0` = digest off) so a big MemoryBook never floods a worker request.
+  * **The digest carries a canon rule:** the header tells the worker to treat the lore as established background — never contradict it, never reveal a fact that has not surfaced on stage. Workers therefore stop inventing facts that the lorebook already answers differently.
+  * **Manual override or auto:** the new *Extensions → Lorebooks & World Info* section has an on/off switch, a multi-select of every installed book (empty = auto-detect) and the budget field. The **Context Monitor** shows which books, how many entries and how many tokens the last run actually used.
+  * **Degrades silently:** no books, empty books or lore switched off simply produce no lore block — the worker prompt stays byte-identical to `v1.11.0`, and the main chat prompt is never touched.
+* **Display-First Scene Tab & Cleaner Fields (`v1.11.0`):**
+  * **Scene & Chronicle now reads like Cast & Knowledge:** values are shown as text and nothing is editable until you press a button. `✎ edit scene` opens a single dialog for scene number / location / atmosphere / genre focus / extra note; each cast member, off-stage move, fact and open question has its own `edit` button; chronology keeps its structured editor plus the quick `−1ч / +1ч / +15мин / +1день` buttons.
+  * **Locks stay one click away:** 🔒 on date/time and location is still in the row; a locked field is disabled in the editor with an explicit note instead of silently discarding your typing.
+  * **Text is never clipped any more:** cards inside the scrollable window body can no longer be squeezed by flex, every textarea auto-grows to fit its whole value (with a visible corner grip for manual resizing), and modal textareas scroll instead of cutting off the last line.
+  * **Dead switch removed:** the `Sync narrative_shape variable` toggle is gone together with the preset block it was written for.
+* **Ledger Language Lock (`v1.10.1`):** the *Ledger / State Language* setting now **overrides the language of the chat** in every worker call.
+  * The rule ships twice per request — in the worker's system prompt and as a **`FINAL LANGUAGE LOCK`** at the very end of the user message, where models weight it most.
+  * The administration is explicit: *"the chat excerpt may be in another language — that is the story, not the output language; do not copy its language"*, and every field to which it applies is named (scene, cast, knowledge, intel, clues, instructions).
+  * **No more hidden Russian:** the chronology example in the worker schema used to be Russian-only (`14 ноября 1894, среда · 21:45`), quietly pulling the model toward Russian even with English selected. It is now generated in the selected language (English / Русский / Match chat).
+  * **Stale entries are migrated:** if a ledger value is written in another language, the next sync restates that field in the selected language instead of preserving it.
+  * **Inline stamps are localised at 0 tokens:** the `﹝ Date · Time · Location ﹞` header always arrives in the language of the prose, so it is now translated deterministically before it enters the ledger (months, weekdays, day parts, `Day N` ↔ `День N`) — a Russian story keeps an English chronology, and vice versa. Place names stay verbatim on purpose: they are in-world proper nouns.
 * **Strict Chat & Regeneration Isolation (`v1.8.0`):**
   * Every ledger container is stamped with its owning character + chat file. Switching character/chat purges any foreign snapshot, clears the outlet buffer and depth injection **before** the new chat loads.
   * Background workers capture a chat/swipe **epoch token**; anything that returns after you switch chat, regenerate, swipe, edit or delete a reply is **aborted and discarded** — never written into the wrong chat (this fixes "old character's data appears in the new chat").

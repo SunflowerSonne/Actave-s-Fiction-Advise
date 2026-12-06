@@ -109,12 +109,15 @@ const DEFAULT_SETTINGS = Object.freeze({
     maxActiveThreads: 4,
     defaultRequiredSeeds: 2,
     stateLanguage: 'en', // 'en' (default) | 'ru' | 'match'
+    // Lorebooks / World Info access for background workers (v1.12.0)
+    loreEnabled: true,
+    loreBooks: [],              // explicit picks; empty = auto-detect the books active in this chat
+    loreMaxTokens: 700,
     injectionMode: 'auto', // 'auto' | 'extension_prompt' | 'macro_only'
     outletName: DEFAULT_OUTLET_NAME,
     injectionPosition: 1, // 1 = IN_CHAT, 0 = IN_PROMPT, 2 = BEFORE_PROMPT
     injectionDepth: 2,
     injectionRole: 0, // 0 = SYSTEM
-    syncPresetNarrativeVar: false,
     customInjection: '', // Your own instructions, appended verbatim inside <actave_fiction_advise>
     compactInjection: true, // Lean format (~40% fewer tokens in outlet)
     maxOutletTokens: 650, // 0 = unlimited; caps <actave_fiction_advise> token footprint
@@ -247,6 +250,29 @@ const I18N = Object.freeze({
         maskedArcBody: 'Payoff details are hidden behind Spoiler Shield while setups accumulate across scenes.',
 
         actEdit: 'edit',
+        btnEditScene: 'edit scene',
+        modalEditScene: 'Edit Scene Fields',
+        modalNewCast: 'Add Cast Member',
+        modalEditCast: 'Edit {name}',
+        modalNewOffStage: 'Add Off-Stage Move',
+        modalEditOffStage: 'Edit Off-Stage Move',
+        modalEditFact: 'Edit Established Fact',
+        modalEditQuestion: 'Edit Open Question',
+        sceneEditorHint: 'Everything in this tab is display-only — edits happen in this dialog. Fields marked 🔒 are left untouched by background workers.',
+        lockedFieldNote: 'Locked: background workers will not overwrite this field.',
+        toastSceneUpdated: 'Scene fields saved.',
+        extSecLore: 'Lorebooks & World Info',
+        chkLoreEnabled: 'Feed active lorebooks to workers',
+        fieldLoreBooks: 'Books to read',
+        loreBooksHint: 'Leave empty for auto: global selection + chat book + the character\'s book. Pick books here to override that.',
+        fieldLoreBudget: 'Lore budget (tokens)',
+        fieldLoreStatus: 'Last digest',
+        loreHelp: 'Workers never see World Info on their own — it is delivered to the prose model only. With this enabled, every background run gets a relevance-ranked digest of the active books (world lore, NPC dossiers, MemoryBook summaries), capped by the budget above, so worker deltas stop contradicting established canon.',
+        loreStatusOff: 'off',
+        loreStatusNone: 'no books found',
+        loreStatusLine: '{books} · {entries} entries · ⚡ {tokens} tok',
+        loreNoBooks: 'No lorebooks found',
+        ctxLore: 'Lore context',
         actPause: 'pause',
         actResume: 'resume',
         actMarkSetup: '+ setup',
@@ -335,7 +361,6 @@ const I18N = Object.freeze({
         chkAutoPulse: 'Auto-sync scene after AI replies',
         chkAutoDirector: 'Auto-direct on scene transitions',
         chkAutoHooks: 'Allow Actave to introduce hidden arcs',
-        chkSyncVar: 'Sync {{getvar::narrative_shape}} variable',
         // v1.8.0: generation control, streaming & chat isolation
         sectionGenerationControl: 'Generation Control',
         sectionAutoCadence: 'Automatic Cadence',
@@ -804,6 +829,29 @@ const I18N = Object.freeze({
         maskedArcBody: 'Детали развязки скрыты защитой от спойлеров, пока по сценам набираются предпосылки.',
 
         actEdit: 'править',
+        btnEditScene: 'править сцену',
+        modalEditScene: 'Правка полей сцены',
+        modalNewCast: 'Добавить персонажа в сцену',
+        modalEditCast: 'Правка: {name}',
+        modalNewOffStage: 'Добавить ход за сценой',
+        modalEditOffStage: 'Правка хода за сценой',
+        modalEditFact: 'Правка установленного факта',
+        modalEditQuestion: 'Правка открытого вопроса',
+        sceneEditorHint: 'В этой вкладке всё только для чтения — правки идут через это окно. Поля с 🔒 фоновые воркеры не перезаписывают.',
+        lockedFieldNote: 'Поле закреплено: фоновые воркеры его не перезаписывают.',
+        toastSceneUpdated: 'Поля сцены сохранены.',
+        extSecLore: 'Лорбуки и World Info',
+        chkLoreEnabled: 'Передавать воркерам активные лорбуки',
+        fieldLoreBooks: 'Какие книги читать',
+        loreBooksHint: 'Пусто — авто: глобальный выбор + книга чата + книга персонажа. Выберите книги, чтобы переопределить.',
+        fieldLoreBudget: 'Бюджет лора (токенов)',
+        fieldLoreStatus: 'Последний дайджест',
+        loreHelp: 'Сами по себе воркеры World Info не видят — он уходит только писательской модели. Когда включено, каждый фоновый запуск получает дайджест активных книг (лор мира, досье NPC, сводки MemoryBook), отсортированный по релевантности и ограниченный бюджетом. Именно это не даёт дельтам воркеров противоречить устоявшемуся канону.',
+        loreStatusOff: 'выключено',
+        loreStatusNone: 'книги не найдены',
+        loreStatusLine: '{books} · записей: {entries} · ⚡ {tokens} ток.',
+        loreNoBooks: 'Лорбуков не найдено',
+        ctxLore: 'Лор-контекст',
         actPause: 'пауза',
         actResume: 'возобновить',
         actMarkSetup: '+ предпосылка',
@@ -892,7 +940,6 @@ const I18N = Object.freeze({
         chkAutoPulse: 'Авто-сверка сцены после ответа ИИ',
         chkAutoDirector: 'Авто-режиссура на смене сцен',
         chkAutoHooks: 'Разрешить Актаве закладывать скрытые арки',
-        chkSyncVar: 'Синхронизировать переменную narrative_shape',
         // v1.8.0: управление генерацией, стриминг и изоляция чатов
         sectionGenerationControl: 'Управление генерацией',
         sectionAutoCadence: 'Автоматический ритм',
@@ -1337,6 +1384,18 @@ const HELP_TIPS = Object.freeze({
             title: 'Character Web',
             body: 'Tracks directional interpersonal ties (From → To: role, current attitude, trust/tension) and recent emotional shifts so dialogue reflects earned history.',
         },
+        lore: {
+            title: 'Lorebooks for background workers',
+            body: 'World Info goes to the prose model only — the workers that maintain your ledger never see it, which is how a dossier or a MemoryBook summary ends up contradicted by the scene state.\n• Enabled: before every run the extension reads the books bound to this chat (global selection, chat book, character book) and attaches a relevance-ranked digest of their entries.\n• Ranking prefers entries whose triggers or titles match the current location, atmosphere and cast, then constant entries — so the digest stays small and on-topic.\n• The budget below caps how many tokens of lore go into a worker request; 0 disables the digest without turning the feature off.\n• Everything happens in a background request: your main chat prompt is not touched and pays no tokens.',
+        },
+        lore_books: {
+            title: 'Which books to read',
+            body: 'Empty selection = auto-detect: the books selected globally in World Info, the book bound to the chat, and the character\'s own lorebook.\nPick one or more books to override that — useful when a MemoryBook or a world book is not selected globally but still matters to the scene.\nThe list is read live from SillyTavern, so a book created while the panel is open appears after a reload of the Extensions panel.',
+        },
+        scene_edit: {
+            title: 'Display-first scene view',
+            body: 'The Scene & Chronicle tab works like Cast & Knowledge: entries are shown as text, and nothing is editable until you press a button.\n• ✎ edit scene — scene number, location, atmosphere, genre focus and the extra note in one dialog.\n• ✎ edit inside a cast / off-stage / evidence card — one entry at a time.\n• ⏱ chronology keeps its own structured editor and the quick −1ч / +1ч / +15мин / +1день buttons.\nLocked fields (🔒) stay under your hand and are never overwritten by background workers.',
+        },
         scene_protocol: {
             title: 'Scene Protocol & Scene Number',
             body: 'Tracks current time, place, mood, and cast on stage.\nWhy Scene Number matters: Plot arcs are paced by Scene Number, not turn count. Clicking "+ Next Scene →" (or letting Scene Sync detect a Scene Shift/Timeskip) increments the scene counter and unlocks the next setup step.',
@@ -1369,13 +1428,9 @@ const HELP_TIPS = Object.freeze({
             title: 'Allow AI Hidden Arcs',
             body: 'When enabled, Stage Director may introduce at most 1 hidden plot arc if active arcs are below the limit and story tensions warrant it. Turn OFF if you only want manually created or Desk-approved arcs.',
         },
-        sync_var: {
-            title: 'Sync narrative_shape Variable',
-            body: 'Writes the active pacing mode (Drift / Arc / Aftermath) into the local chat variable {{getvar::narrative_shape}} used by Sunflower\'s Jumble presets.',
-        },
         state_lang: {
             title: 'Ledger / State Language',
-            body: 'Controls the language in which background workers write scene descriptions, character knowledge, and writer instructions (English, Russian, or Match Chat).',
+            body: 'Controls the language in which background workers write scene descriptions, character knowledge, and writer instructions (English, Russian, or Match Chat).\nThis setting WINS over the language of the chat: with English selected the ledger stays English even when the story itself is written in Russian. Every worker prompt carries the rule twice — in the system prompt and as a final lock at the end of the request — and stale ledger entries in another language are rewritten on the next sync.',
         },
         injection_mode: {
             title: 'Prompt Injection Mode',
@@ -1523,6 +1578,18 @@ const HELP_TIPS = Object.freeze({
             title: 'Сеть отношений (Character Web)',
             body: 'Хранит направленные связи (От кого → К кому: кем приходятся, текущее отношение, уровень доверия/напряжения) и недавние эмоциональные сдвиги.',
         },
+        lore: {
+            title: 'Лорбуки для фоновых воркеров',
+            body: 'World Info уходит только писательской модели — воркеры, которые ведут хронику, его не видят. Отсюда и берутся противоречия: досье или сводка MemoryBook говорят одно, а состояние сцены — другое.\n• Включено: перед каждым запуском расширение читает книги, привязанные к этому чату (глобальный выбор, книга чата, книга персонажа), и прикладывает дайджест их записей, отсортированный по релевантности.\n• Сортировка отдаёт приоритет записям, чьи триггеры или заголовки совпадают с текущей локацией, обстановкой и составом сцены, затем — постоянным записям. Так дайджест остаётся коротким и по делу.\n• Бюджет ниже ограничивает, сколько токенов лора попадает в запрос воркера; 0 отключает дайджест, не выключая саму функцию.\n• Всё происходит в фоновом запросе: основной промпт чата не трогается и токенов не платит.',
+        },
+        lore_books: {
+            title: 'Какие книги читать',
+            body: 'Пустой выбор = автоопределение: книги, выбранные глобально в World Info, книга, привязанная к чату, и лорбук персонажа.\nВыберите одну или несколько книг, чтобы переопределить это — полезно, когда MemoryBook или мировая книга не выбраны глобально, но важны для сцены.\nСписок читается из SillyTavern на лету: книга, созданная при открытой панели, появится после повторного открытия панели Extensions.',
+        },
+        scene_edit: {
+            title: 'Вкладка сцены: сначала чтение',
+            body: '«Сцена и хроника» работает как «Персонажи и знания»: записи показываются текстом, и ничего не редактируется, пока вы не нажмёте кнопку.\n• ✎ править сцену — номер сцены, локация, обстановка, жанровый фокус и дополнительная заметка в одном окне.\n• ✎ править внутри карточки персонажа / хода за сценой / факта — по одной записи за раз.\n• ⏱ у хронологии свой структурный редактор и быстрые кнопки −1ч / +1ч / +15мин / +1день.\nПоля с 🔒 остаются под вашим контролем: фоновые воркеры их не перезаписывают.',
+        },
         scene_protocol: {
             title: 'Протокол сцены и номер сцены',
             body: 'Фиксирует дату/время, локацию, атмосферу и список лиц в кадре.\nЗачем нужен номер сцены: прогресс сюжетных арок привязан к смене сцен, а не к числу сообщений. Переход к новой сцене (автоматически через Scene Sync или кнопкой «+ Новая сцена →») разблокирует следующий шаг подготовки арок.',
@@ -1555,13 +1622,9 @@ const HELP_TIPS = Object.freeze({
             title: 'Разрешить ИИ заводить скрытые арки',
             body: 'Если включено, Stage Director может сам добавить не более 1 скрытой арки, когда активных линий мало и контекст истории к этому располагает. Выключите, если хотите вести только свои арки.',
         },
-        sync_var: {
-            title: 'Синхронизация переменной narrative_shape',
-            body: 'Записывает активный режим темпа (Drift / Arc / Aftermath) в локальную переменную чата {{getvar::narrative_shape}} для связки с пресетами Sunflower\'s Jumble.',
-        },
         state_lang: {
             title: 'Язык хроники и ремарок',
-            body: 'На каком языке фоновые воркеры будут заполнять поля сцены, знаний NPC и инструкции для писательской модели (English, Русский или под язык последних сообщений чата).',
+            body: 'На каком языке фоновые воркеры будут заполнять поля сцены, знаний NPC и инструкции для писательской модели (English, Русский или под язык последних сообщений чата).\nНастройка ПЕРЕБИВАЕТ язык чата: при выбранном English хроника остаётся английской, даже если сама история пишется по-русски. Правило дублируется в каждом запросе воркера — в системном промпте и финальным замком в конце, а старые записи на другом языке переписываются при следующей синхронизации.',
         },
         injection_mode: {
             title: 'Режим вставки в промпт',
@@ -2542,6 +2605,70 @@ function extractInlineTimelineStamp(rawText) {
     return null;
 }
 
+/* ---- Chronology localisation (v1.10.1) --------------------------------------
+ * The inline ﹝ Date · Time · Location ﹞ stamp always arrives in the language of the
+ * prose, and the ledger language may be a different one. Dates are therefore
+ * localised deterministically (months / weekdays / day parts / "Day N") at zero
+ * token cost, so a Russian story can keep an English ledger. Location strings are
+ * left untouched on purpose: they are in-world proper nouns.
+ */
+const CHRONO_RU_TO_EN = Object.freeze({
+    'января': 'January', 'февраля': 'February', 'марта': 'March', 'апреля': 'April', 'мая': 'May',
+    'июня': 'June', 'июля': 'July', 'августа': 'August', 'сентября': 'September', 'октября': 'October',
+    'ноября': 'November', 'декабря': 'December',
+    'январь': 'January', 'февраль': 'February', 'март': 'March', 'апрель': 'April', 'май': 'May',
+    'июнь': 'June', 'июль': 'July', 'август': 'August', 'сентябрь': 'September', 'октябрь': 'October',
+    'ноябрь': 'November', 'декабрь': 'December',
+    'понедельник': 'Monday', 'вторник': 'Tuesday', 'среда': 'Wednesday', 'среду': 'Wednesday',
+    'четверг': 'Thursday', 'пятница': 'Friday', 'пятницу': 'Friday', 'суббота': 'Saturday',
+    'субботу': 'Saturday', 'воскресенье': 'Sunday',
+    'утро': 'morning', 'утром': 'morning', 'утра': 'morning', 'вечер': 'evening', 'вечером': 'evening',
+    'вечера': 'evening', 'ночь': 'night', 'ночью': 'night', 'ночи': 'night',
+});
+
+const CHRONO_EN_TO_RU = Object.freeze({
+    'january': 'января', 'february': 'февраля', 'march': 'марта', 'april': 'апреля', 'may': 'мая',
+    'june': 'июня', 'july': 'июля', 'august': 'августа', 'september': 'сентября', 'october': 'октября',
+    'november': 'ноября', 'december': 'декабря',
+    'monday': 'понедельник', 'tuesday': 'вторник', 'wednesday': 'среда', 'thursday': 'четверг',
+    'friday': 'пятница', 'saturday': 'суббота', 'sunday': 'воскресенье',
+    'morning': 'утро', 'afternoon': 'день', 'evening': 'вечер', 'night': 'ночь',
+});
+
+function localizeChronologyText(text, target = null) {
+    if (!text || typeof text !== 'string') return text;
+    let lang = target;
+    if (!lang) {
+        try {
+            lang = getSettings().stateLanguage || 'en';
+        } catch {
+            lang = 'match';
+        }
+    }
+    if (lang === 'match') return text;
+
+    let out = String(text);
+    if (lang === 'en') {
+        out = out.replace(/(^|[^\p{L}])День\s+(\d+)/giu, '$1Day $2');
+    } else {
+        out = out.replace(/(^|[^\p{L}])Day\s+(\d+)/giu, '$1День $2');
+    }
+
+    const dict = lang === 'en' ? CHRONO_RU_TO_EN : CHRONO_EN_TO_RU;
+    const words = Object.keys(dict);
+    if (!words.length) return out;
+    const pattern = new RegExp(`(^|[^\\p{L}])(${words.join('|')})(?=$|[^\\p{L}])`, 'giu');
+    try {
+        out = out.replace(pattern, (match, lead, word) => {
+            const hit = dict[String(word).toLowerCase()];
+            return hit ? `${lead}${hit}` : match;
+        });
+    } catch {
+        // Older engines without \p{L}: leave the stamp verbatim rather than break the ledger
+    }
+    return out;
+}
+
 function formatMemoryBookDigest(state) {
     const sc = state?.scene || {};
     const intel = state?.chronicle?.keyIntel || [];
@@ -3382,16 +3509,236 @@ async function testSavedConnection(connOrId) {
     }
 }
 
+/* ================= Lorebooks / World Info Bridge (v1.12.0) =================
+ * SillyTavern hands World Info to the prose model only — background workers never see it,
+ * so their deltas can contradict a dossier, an NPC sheet, or a MemoryBook summary.
+ * This module loads the books that are active for the current chat, ranks their entries
+ * against the live scene, and hands the workers a token-capped digest.
+ */
+const LORE_CACHE_TTL = 45000;
+const LORE_ENTRY_CHAR_CAP = 900;
+const loreBookCache = new Map();   // book name -> { at, entries }
+let loreSnapshot = { text: '', tokens: 0, books: [], entries: 0, at: 0 };
+
+function getLoreBookNames() {
+    try {
+        const names = SillyTavern.getContext()?.getWorldInfoNames?.();
+        return Array.isArray(names) ? names.map(String) : [];
+    } catch {
+        return [];
+    }
+}
+
+/** Books that are actually bound to this chat: global select + chat book + character book. */
+function detectActiveLoreBooks() {
+    const names = new Set();
+    try {
+        const ctx = SillyTavern.getContext();
+        const globalSelect = ctx?.powerUserSettings?.world_info?.globalSelect;
+        if (Array.isArray(globalSelect)) globalSelect.forEach((n) => n && names.add(String(n)));
+
+        const chatBook = ctx?.chatMetadata?.world_info;
+        if (chatBook) names.add(String(chatBook));
+
+        const chid = ctx?.characterId;
+        let character = null;
+        if (chid !== undefined && chid !== null && chid !== '') {
+            character = typeof ctx?.getOneCharacter === 'function'
+                ? ctx.getOneCharacter(chid)
+                : ctx?.characters?.[chid];
+        }
+        const charBook = character?.data?.extensions?.world || character?.world;
+        if (charBook) names.add(String(charBook));
+    } catch {
+        // Non-fatal: an empty list simply means "no lore context"
+    }
+    return [...names].filter(Boolean);
+}
+
+async function loadLoreBookEntries(name) {
+    if (!name) return [];
+    const now = Date.now();
+    const cached = loreBookCache.get(name);
+    if (cached && now - cached.at < LORE_CACHE_TTL) return cached.entries;
+
+    let entries = [];
+    try {
+        const ctx = SillyTavern.getContext();
+        if (typeof ctx?.loadWorldInfo === 'function') {
+            const data = await ctx.loadWorldInfo(name);
+            const raw = (data && typeof data === 'object' && data.entries) ? data.entries : {};
+            entries = Object.entries(raw).map(([uid, e]) => {
+                const keys = Array.isArray(e?.key) ? e.key.filter(Boolean).map(String) : [];
+                const title = String(e?.comment || keys[0] || `#${uid}`).trim();
+                return {
+                    uid: String(uid),
+                    book: name,
+                    title,
+                    content: String(e?.content || '').trim(),
+                    keys,
+                    constant: Boolean(e?.constant),
+                    order: Number(e?.order) || 100,
+                    disabled: Boolean(e?.disable),
+                };
+            }).filter((e) => e.content && !e.disabled);
+        }
+    } catch (err) {
+        console.warn(`[Actave's Fiction Advise] Lorebook "${name}" unavailable:`, err);
+        entries = [];
+    }
+    loreBookCache.set(name, { at: now, entries });
+    return entries;
+}
+
+/**
+ * Relevance ranking. Deliberately dumb and cheap: substring hits of entry keys against the
+ * recent scene + the names currently on stage, with constant entries as a fallback.
+ */
+function rankLoreEntries(entries, { haystack = '', focusNames = new Set() } = {}) {
+    const hay = String(haystack || '').toLowerCase();
+    const focus = [...focusNames].map((n) => String(n || '').toLowerCase()).filter((n) => n.length >= 2);
+
+    return entries.map((e) => {
+        let score = 0;
+        if (e.constant) score += 4;
+        for (const key of e.keys) {
+            const k = String(key || '').toLowerCase().trim();
+            if (k.length < 3) continue;
+            if (hay.includes(k)) score += 6;
+            if (focus.some((f) => f === k || f.includes(k) || k.includes(f))) score += 8;
+        }
+        const title = e.title.toLowerCase();
+        if (focus.some((f) => title.includes(f))) score += 5;
+        return { entry: e, score };
+    }).sort((a, b) => (b.score - a.score) || (a.entry.order - b.entry.order));
+}
+
+function buildLoreDigest(entries, options = {}) {
+    const maxTokens = Math.max(0, Number(options.maxTokens) || 0);
+    if (!entries.length || maxTokens <= 0) return { text: '', tokens: 0, used: [], entries: 0 };
+
+    const header = options.header || '[LORE CONTEXT — WORLD INFO / MEMORYBOOKS]\nCanonical background the prose already knows. Never contradict it, never invent against it, and never reveal a fact that has not surfaced on stage yet.';
+    const lines = [];
+    const used = [];
+    let tokens = 0;
+    let count = 0;
+
+    for (const { entry } of entries) {
+        let body = entry.content.replace(/\s+/g, ' ').trim();
+        if (body.length > LORE_ENTRY_CHAR_CAP) body = `${body.slice(0, LORE_ENTRY_CHAR_CAP - 1).trimEnd()}…`;
+        const line = `• ${entry.book} › ${entry.title}: ${body}`;
+        const lineTokens = estimateTokensSync(line) + 1;
+        if (count > 0 && tokens + lineTokens > maxTokens) break;
+        lines.push(line);
+        if (!used.includes(entry.book)) used.push(entry.book);
+        tokens += lineTokens;
+        count += 1;
+    }
+
+    if (!lines.length) return { text: '', tokens: 0, used: [], entries: 0 };
+    return { text: `${header}\n${lines.join('\n')}`, tokens, used, entries: count };
+}
+
+/** Builds the digest snapshot the (synchronous) prompt builders read. */
+async function refreshLoreContext(settings = null, state = null) {
+    const cfg = settings || getSettings();
+    if (!cfg.loreEnabled) {
+        loreSnapshot = { text: '', tokens: 0, books: [], entries: 0, at: Date.now() };
+        return loreSnapshot;
+    }
+
+    const chosen = Array.isArray(cfg.loreBooks) ? cfg.loreBooks.filter(Boolean) : [];
+    const available = getLoreBookNames();
+    const names = (chosen.length ? chosen : detectActiveLoreBooks())
+        .filter((n) => !available.length || available.includes(n) || chosen.includes(n));
+
+    if (!names.length) {
+        loreSnapshot = { text: '', tokens: 0, books: [], entries: 0, at: Date.now() };
+        return loreSnapshot;
+    }
+
+    const all = [];
+    for (const name of names) {
+        const entries = await loadLoreBookEntries(name);
+        entries.forEach((e) => all.push(e));
+    }
+
+    const st = state || getStoryState();
+    const focusNames = new Set();
+    try {
+        const ctx = SillyTavern.getContext();
+        if (ctx?.name1) focusNames.add(ctx.name1);
+        if (ctx?.name2) focusNames.add(ctx.name2);
+    } catch { /* ignore */ }
+    (st?.scene?.presentCharacters || []).forEach((c) => c?.name && focusNames.add(c.name));
+    (st?.knowledgeState?.characters || []).forEach((c) => c?.name && focusNames.add(c.name));
+    if (st?.scene?.location) focusNames.add(String(st.scene.location).split(/[,.(]/)[0]);
+
+    const recentText = typeof getRecentChatExcerpt === 'function'
+        ? getRecentChatExcerpt(Math.max(4, Number(cfg.contextMessagesForPulse) || 6))
+        : '';
+    const keywords = [
+        st?.scene?.location, st?.scene?.atmosphere, st?.scene?.dateTime,
+        ...(st?.scene?.presentCharacters || []).map((c) => c?.name),
+        ...(st?.chronicle?.unresolved || []).map((u) => u?.question),
+    ].filter(Boolean).join(' \n ');
+
+    const ranked = rankLoreEntries(all, { haystack: `${keywords}\n${recentText}`, focusNames });
+    const digest = buildLoreDigest(ranked, { maxTokens: Number(cfg.loreMaxTokens) || 700 });
+
+    loreSnapshot = {
+        text: digest.text,
+        tokens: digest.tokens,
+        books: digest.used,
+        entries: digest.entries,
+        at: Date.now(),
+    };
+    return loreSnapshot;
+}
+
+function getLoreBlock() {
+    return loreSnapshot.text || '';
+}
+
+function getLoreStats() {
+    return { ...loreSnapshot };
+}
+
 /* ================= Prompts — Actave's Backstage Mechanism ================= */
 
+function langTargetName(stateLanguage) {
+    if (stateLanguage === 'ru') return 'Russian';
+    if (stateLanguage === 'match') return 'the primary prose language of the recent chat messages';
+    return 'English';
+}
+
 function langInstruction(stateLanguage) {
-    if (stateLanguage === 'ru') {
-        return 'Write all descriptive fields, notes, setup cues, relationships, and summaries in Russian (keep proper character names in their established story form).';
-    }
     if (stateLanguage === 'match') {
-        return 'Write all descriptive fields, notes, setup cues, relationships, and summaries in the primary prose language of the recent chat messages.';
+        return 'Language law: every string value must be written in the primary prose language of the recent chat messages. Never switch language inside one field and never copy a ledger value in another language.';
     }
-    return 'Write all descriptive fields, notes, setup cues, relationships, and summaries in crisp, precise English.';
+    return `Language law: every string value must be written in ${langTargetName(stateLanguage)}. This is a fixed output setting and it OVERRIDES the language of the chat messages and of the existing ledger — the scene may be written in another language, but your JSON is not. Never mirror the chat language. Keep character names, place names and in-world proper nouns exactly as they appear in the story.`;
+}
+
+/**
+ * Recency-weighted lock appended to the very end of every worker user prompt.
+ * Models weight the last instruction of a long English prompt heavily, so the rule is
+ * repeated there — and it outranks both the chat language and stale ledger wording.
+ */
+function langLock(stateLanguage) {
+    const name = langTargetName(stateLanguage);
+    return `FINAL LANGUAGE LOCK — applies to the JSON you are about to emit:
+- Every string value must be in ${name}: dateTime, location, atmosphere, status, condition, notes, relationship, attitude, tensionTrust, recentShift, secretAgenda, knows / blind / misbelief items, intel items, unresolved questions, clue, opportunityWindow, payoffWindow, writerInstruction, titles, pitches — everything.
+- The chat excerpt above may be in another language. That is the story, not the output language: do NOT copy its language, do NOT answer in it.
+- EXCEPTION to the delta law: if a value in the CURRENT LEDGER is written in another language, restate that field in ${name} now instead of preserving it.
+- Keep character names, place names and in-world proper nouns as they appear in the story. Keep JSON keys, enum values (continuous, scene_shift, seed, ready, …) and ids in English.`;
+}
+
+function langDateExample(stateLanguage) {
+    const en = '14 November 1894, Wednesday · 21:45 (evening)';
+    const ru = '14 ноября 1894, среда · 21:45 (вечер)';
+    if (stateLanguage === 'ru') return `'${ru}'`;
+    if (stateLanguage === 'match') return `'${en}' or '${ru}' — whichever language the chat prose uses`;
+    return `'${en}'`;
 }
 
 function replaceBasicEntityMacros(str, userName, charName) {
@@ -3821,7 +4168,7 @@ INCREMENTAL / DELTA PRESERVATION LAW (CRITICAL):
 
 CONCRETE CHRONOLOGY & PLACE LAW:
 - NEVER use vague poetic timestamps like "Late autumn evening" alone.
-- Always maintain a concrete calendar date (or Day # if non-Earth calendar), day of week, and approximate 24h clock time, e.g.: "14 ноября 1894, среда · 21:45 (вечер)" or "Nov 14, 1894, Wednesday · 21:45".
+- Always maintain a concrete calendar date (or Day # if non-Earth calendar), day of week, and approximate 24h clock time, e.g.: {{date_example}}.
 - Advance clock time realistically from CURRENT LEDGER (+3–10 min for brief dialogue, +hours/next date for travel or sleep). If an inline [Date · Time · Location] header appears in the latest reply, adopt its exact date, clock time, and specific location.
 
 RULES FOR SCENE MOMENTUM ("momentum"):
@@ -3944,12 +4291,17 @@ function resolveWorkerSystemPrompt(roleKey, settings, vars = {}) {
         .replaceAll('{{auto_arcs_rule}}', String(vars.autoArcsRule ?? ''))
         .replaceAll('{{mode_rule}}', String(vars.modeRule ?? ''))
         .replaceAll('{{count}}', String(vars.count ?? 3))
+        .replaceAll('{{date_example}}', String(vars.dateExample ?? ''))
+        .replaceAll('{{lore_block}}', String(vars.loreBlock ?? ''))
         .replaceAll('{{blind_note}}', String(vars.blindNote ?? ''))
         .replace(/\n{3,}/g, '\n\n')
         .trim();
 
     if (!hasLangToken && vars.langRule) {
         resolved += `\n\nOutput ONLY a valid JSON object matching the requested schema. ${vars.langRule}`;
+    }
+    if (!rawTemplate.includes('{{lore_block}}') && vars.loreBlock) {
+        resolved += `\n\n${vars.loreBlock}`;
     }
     return resolved;
 }
@@ -3960,6 +4312,7 @@ function resolveWorkerSystemPrompt(roleKey, settings, vars = {}) {
  */
 function buildPulsePrompts(state, recentMessages, settings, { userName, charName, scope = 'all' }) {
     const langRule = langInstruction(settings.stateLanguage);
+    const dtExample = langDateExample(settings.stateLanguage);
 
     const activeBriefInfo = scope !== 'cast' && state.activeBrief?.targetThreadId
         ? {
@@ -4002,6 +4355,8 @@ function buildPulsePrompts(state, recentMessages, settings, { userName, charName
         userName,
         charName,
         langRule,
+        dateExample: dtExample,
+        loreBlock: getLoreBlock(),
     });
 
     const scopeBanner = scope === 'cast'
@@ -4026,7 +4381,7 @@ Return a single JSON object matching this exact delta schema:
   "momentum": "continuous | scene_shift | timeskip | climax | stagnation",
   "momentumReason": "1 concise sentence explaining why",
   "scene": {
-    "dateTime": "Concrete Date, Weekday · HH:MM (time of day) — e.g. '14 ноября 1894, среда · 21:45 (вечер)' — or null if scope=cast",
+    "dateTime": "Concrete Date, Weekday · HH:MM (time of day) — e.g. ${dtExample} — or null if scope=cast",
     "location": "Specific building/room/place, or null if unchanged since CURRENT LEDGER",
     "atmosphere": "Concise mood/lighting note, or null if unchanged since CURRENT LEDGER",
     "presentCharacters": [
@@ -4064,7 +4419,9 @@ Return a single JSON object matching this exact delta schema:
     "plantedDetail": "concise note of how the setup appeared on-stage, or empty string",
     "wasPayoffResolved": false
   }
-}`;
+}
+
+${langLock(settings.stateLanguage)}`;
 
     return { systemPrompt, userPrompt };
 }
@@ -4109,6 +4466,7 @@ function buildDirectorPrompts(state, recentMessages, charContext, settings, { us
         charName,
         langRule,
         autoArcsRule,
+        loreBlock: getLoreBlock(),
     });
 
     const userPrompt = `STAGE DIRECTION TRIGGER: ${triggerReason}
@@ -4168,7 +4526,9 @@ If proposing "newArc" (only when permitted and warranted), use:
     "opportunityWindow": "When it fits naturally on stage"
   },
   "payoffWindow": "Dramatic condition when the mechanism should fire"
-}`;
+}
+
+${langLock(settings.stateLanguage)}`;
 
     return { systemPrompt, userPrompt };
 }
@@ -4187,6 +4547,7 @@ function buildWorkshopDecomposePrompts({ rawIdea, surpriseMe, requiredSeeds, sta
         charName,
         langRule,
         modeRule,
+        loreBlock: getLoreBlock(),
     });
 
     const userPrompt = `PROTAGONIST: ${userName} | MAIN CHARACTER: ${charName}
@@ -4218,7 +4579,9 @@ Return ONLY a valid JSON object:
     "opportunityWindow": "Semantic moment on stage when this detail fits without forcing"
   },
   "payoffWindow": "Semantic dramatic condition when the final reveal/turn should fire"
-}`;
+}
+
+${langLock(settings.stateLanguage)}`;
 
     return { systemPrompt, userPrompt };
 }
@@ -4238,6 +4601,7 @@ function buildWorkshopBrainstormPrompts({ count = 3, blindMode = false, userGuid
         langRule,
         count,
         blindNote,
+        loreBlock: getLoreBlock(),
     });
 
     const guidanceBlock = userGuidance && userGuidance.trim()
@@ -4273,7 +4637,9 @@ Return ONLY a valid JSON object:
       "payoffWindow": "When the mechanism should fire"
     }
   ]
-}`;
+}
+
+${langLock(settings.stateLanguage)}`;
 
     return { systemPrompt, userPrompt };
 }
@@ -4591,7 +4957,7 @@ function applyPulseResult(prevState, pulse, mesId = null, { scope = 'all', inlin
     const next = deepClone(prevState);
     if (!pulse || typeof pulse !== 'object') {
         if (scope !== 'cast' && inlineStamp) {
-            if (!next.scene.lockDateTime && inlineStamp.dateTime) next.scene.dateTime = inlineStamp.dateTime;
+            if (!next.scene.lockDateTime && inlineStamp.dateTime) next.scene.dateTime = localizeChronologyText(inlineStamp.dateTime);
             if (!next.scene.lockLocation && inlineStamp.location) next.scene.location = inlineStamp.location;
         }
         return next;
@@ -4622,7 +4988,7 @@ function applyPulseResult(prevState, pulse, mesId = null, { scope = 'all', inlin
 
         if (pulse.scene && typeof pulse.scene === 'object') {
             if (!next.scene.lockDateTime && typeof pulse.scene.dateTime === 'string' && pulse.scene.dateTime.trim()) {
-                next.scene.dateTime = pulse.scene.dateTime.trim();
+                next.scene.dateTime = localizeChronologyText(pulse.scene.dateTime.trim());
             }
             if (!next.scene.lockLocation && typeof pulse.scene.location === 'string' && pulse.scene.location.trim()) {
                 next.scene.location = pulse.scene.location.trim();
@@ -4645,7 +5011,7 @@ function applyPulseResult(prevState, pulse, mesId = null, { scope = 'all', inlin
         // Authoritative inline [Date · Time · Location] stamp from chat prose overrides worker drift unless pinned
         if (inlineStamp) {
             if (!next.scene.lockDateTime && inlineStamp.dateTime) {
-                next.scene.dateTime = inlineStamp.dateTime;
+                next.scene.dateTime = localizeChronologyText(inlineStamp.dateTime);
             }
             if (!next.scene.lockLocation && inlineStamp.location) {
                 next.scene.location = inlineStamp.location;
@@ -5213,24 +5579,6 @@ function refreshPromptInjection({ clearOnly = false } = {}) {
 
     const state = getStoryState();
 
-    if (settings.syncPresetNarrativeVar) {
-        const effectivePacing = state.scene?.pacingOverride || state.scene?.pacingMode || 'drift';
-        const shapeText = effectivePacing === 'arc'
-            ? "Arc (via Actave's Fiction Advise). Stakes and consequences shift deliberately."
-            : effectivePacing === 'aftermath'
-                ? "Aftermath Drift (via Actave's Fiction Advise). Quiet emotional aftermath; zero forced turning points."
-                : "Drift (via Actave's Fiction Advise). Atmosphere over destination; let mood and subtext breathe.";
-        try {
-            if (context.variables?.local?.set) {
-                context.variables.local.set('narrative_shape', shapeText);
-            } else if (typeof context.chatMetadata?.variables === 'object') {
-                context.chatMetadata.variables.narrative_shape = shapeText;
-            }
-        } catch {
-            // Non-fatal
-        }
-    }
-
     const mode = settings.injectionMode || 'auto';
     if (mode === 'macro_only' || (mode === 'auto' && isMacroActiveInCurrentPreset())) {
         clearDepthExtensionPrompt();
@@ -5291,6 +5639,7 @@ async function runPulseCycle({ manual = false, forceDirector = false, scope = 'a
     setStatus({ busy: true, worker: 'pulse', label: tr(busyKey), lastError: null });
     try {
         const recent = getRecentChatExcerpt(settings.contextMessagesForPulse || 4);
+        await refreshLoreContext(settings, state);
         const { systemPrompt, userPrompt } = buildPulsePrompts(state, recent, settings, {
             userName: context.name1 || 'User',
             charName: context.name2 || 'Character',
@@ -5316,6 +5665,7 @@ async function runPulseCycle({ manual = false, forceDirector = false, scope = 'a
             setStatus({ busy: true, worker: 'director', label: tr('statusBusyDirector', { reason: dirDecision.reason }), lastError: null });
             const dirRecent = getRecentChatExcerpt(settings.contextMessagesForDirector || 8);
             const charSummary = getCharacterSummary();
+            await refreshLoreContext(settings, state);
             const dirPrompts = buildDirectorPrompts(state, dirRecent, charSummary, settings, {
                 userName: context.name1 || 'User',
                 charName: context.name2 || 'Character',
@@ -5391,6 +5741,7 @@ async function runDirectorOnly(reason = null) {
     try {
         const recent = getRecentChatExcerpt(settings.contextMessagesForDirector || 8);
         const charSummary = getCharacterSummary();
+        await refreshLoreContext(settings, state);
         const { systemPrompt, userPrompt } = buildDirectorPrompts(state, recent, charSummary, settings, {
             userName: context.name1 || 'User',
             charName: context.name2 || 'Character',
@@ -5467,6 +5818,7 @@ async function runStageCueOnly(reason = null) {
     try {
         const recent = getRecentChatExcerpt(settings.contextMessagesForDirector || 8);
         const charSummary = getCharacterSummary();
+        await refreshLoreContext(settings, state);
         const { systemPrompt, userPrompt } = buildDirectorPrompts(state, recent, charSummary, settings, {
             userName: context.name1 || 'User',
             charName: context.name2 || 'Character',
@@ -5563,6 +5915,7 @@ async function workshopCreateThreadFromIdea(arg1, arg2) {
     try {
         const recent = getRecentChatExcerpt(6);
         const charContext = getCharacterSummary();
+        await refreshLoreContext(settings, state);
         const { systemPrompt, userPrompt } = buildWorkshopDecomposePrompts({
             rawIdea: String(rawIdea).trim(),
             surpriseMe: Boolean(surpriseMe),
@@ -5647,6 +6000,7 @@ async function workshopBrainstorm({ blindTwist = false, blindInsert = false, use
     try {
         const recent = getRecentChatExcerpt(8);
         const charContext = getCharacterSummary();
+        await refreshLoreContext(settings, state);
         const { systemPrompt, userPrompt } = buildWorkshopBrainstormPrompts({
             count: isBlind ? 1 : 3,
             blindMode: isBlind,
@@ -5736,6 +6090,7 @@ const extOpenSections = {
     api: true,
     prompts: false,
     general: false,
+    lore: false,
     how: false,
 };
 
@@ -5968,6 +6323,14 @@ function renderConnectionEditorCard(conn) {
 }
 
 function renderExtensionsControlCenterHtml() {
+    const loreBookNames = getLoreBookNames();
+    const loreStats = getLoreStats();
+    const loreStatusText = !getSettings().loreEnabled
+        ? tr('loreStatusOff')
+        : (loreStats.books?.length
+            ? tr('loreStatusLine', { books: loreStats.books.join(', '), entries: loreStats.entries, tokens: loreStats.tokens })
+            : tr('loreStatusNone'));
+
     const settings = getSettings();
     const outletNameVal = settings.outletName || DEFAULT_OUTLET_NAME;
     const profileLookup = getAvailableConnectionProfiles();
@@ -6189,7 +6552,6 @@ function renderExtensionsControlCenterHtml() {
                         <label class="afa-check-row"><input type="checkbox" data-pref-check="autoDirector" ${settings.autoDirector ? 'checked' : ''} /><span>${escapeHtml(tr('chkAutoDirector'))} ${helpIcon('auto_director')}</span></label>
                         <label class="afa-check-row"><input type="checkbox" data-pref-check="autoGenerateHooks" ${settings.autoGenerateHooks ? 'checked' : ''} /><span>${escapeHtml(tr('chkAutoHooks'))} ${helpIcon('auto_hooks')}</span></label>
                         <label class="afa-check-row"><input type="checkbox" data-pref-check="compactInjection" ${settings.compactInjection !== false ? 'checked' : ''} /><span>${escapeHtml(tr('chkCompactMode'))} ${helpIcon('token_budget')}</span></label>
-                        <label class="afa-check-row"><input type="checkbox" data-pref-check="syncPresetNarrativeVar" ${settings.syncPresetNarrativeVar ? 'checked' : ''} /><span>${escapeHtml(tr('chkSyncVar'))} ${helpIcon('sync_var')}</span></label>
                     </div>
                     <div class="afa-ext-grid" style="margin-top:6px">
                         <div class="afa-field">
@@ -6254,6 +6616,36 @@ function renderExtensionsControlCenterHtml() {
                         🛡 ${escapeHtml(tr('isolationNote'))} ${helpIcon('chat_isolation')}
                     </div>
                 </div>
+            </div>
+        </details>
+
+        <!-- 3b. Lorebooks / World Info -->
+        <details id="afa_ext_sec_lore" class="afa-ext-section" data-ext-sec="lore" ${extOpenSections.lore ? 'open' : ''}>
+            <summary class="afa-ext-summary">
+                <span>✦ ${escapeHtml(tr('extSecLore'))}</span>
+            </summary>
+            <div class="afa-ext-body">
+                <label class="afa-check-row"><input type="checkbox" data-pref-check="loreEnabled" ${settings.loreEnabled ? 'checked' : ''} /><span>${escapeHtml(tr('chkLoreEnabled'))} ${helpIcon('lore')}</span></label>
+                <div class="afa-field">
+                    <span class="afa-field-label">${escapeHtml(tr('fieldLoreBooks'))} ${helpIcon('lore_books')}</span>
+                    <select multiple size="6" class="afa-select" data-pref-multi="loreBooks">
+                        ${loreBookNames.length === 0
+                            ? `<option value="" disabled>${escapeHtml(tr('loreNoBooks'))}</option>`
+                            : loreBookNames.map((n) => `<option value="${escapeHtml(n)}" ${(settings.loreBooks || []).includes(n) ? 'selected' : ''}>${escapeHtml(n)}</option>`).join('')}
+                    </select>
+                    <div class="afa-sub-line" style="font-size:11.5px;opacity:0.72">${escapeHtml(tr('loreBooksHint'))}</div>
+                </div>
+                <div class="afa-ext-grid">
+                    <div class="afa-field">
+                        <span class="afa-field-label">${escapeHtml(tr('fieldLoreBudget'))}</span>
+                        <input type="number" min="0" max="4000" step="50" class="afa-input" data-pref-num="loreMaxTokens" value="${settings.loreMaxTokens ?? 700}" />
+                    </div>
+                    <div class="afa-field">
+                        <span class="afa-field-label">${escapeHtml(tr('fieldLoreStatus'))}</span>
+                        <div class="afa-sub-line" style="font-size:11.8px;opacity:0.82">${escapeHtml(loreStatusText)}</div>
+                    </div>
+                </div>
+                <div class="afa-sub-line" style="font-size:11.8px;opacity:0.78">${escapeHtml(tr('loreHelp'))}</div>
             </div>
         </details>
 
@@ -6414,6 +6806,17 @@ function bindSettingsPanelEvents() {
             settings[key] = Boolean(target.checked);
             saveSettings();
             refreshPromptInjection();
+            return;
+        }
+
+        if (target.dataset?.prefMulti) {
+            const key = target.dataset.prefMulti;
+            const picked = target.selectedOptions
+                ? Array.from(target.selectedOptions).map((o) => o.value)
+                : Array.from(target.options || []).filter((o) => o.selected).map((o) => o.value);
+            settings[key] = picked.filter(Boolean);
+            saveSettings();
+            loreBookCache.clear();
             return;
         }
 
@@ -6900,21 +7303,25 @@ function attachResizable(win) {
 
 function autoFitSingleTextarea(ta, isInitial = false) {
     if (!ta || !ta.style) return;
+    const maxH = Math.max(320, Math.round((window.innerHeight || 900) * 0.7));
     if (isInitial) {
         ta.style.height = 'auto';
-        const targetH = Math.max(44, Math.min(260, (ta.scrollHeight || 44) + 2));
+        // Grow to fit the whole value. The floor keeps a comfortable hit area; the ceiling
+        // only kicks in for very long text, and even then the field scrolls instead of clipping.
+        const targetH = Math.max(44, Math.min(maxH, (ta.scrollHeight || 44) + 2));
         ta.style.height = `${targetH}px`;
         return;
     }
     if (ta.scrollHeight && ta.clientHeight && ta.scrollHeight > ta.clientHeight + 2) {
-        const grown = Math.min(320, ta.scrollHeight + 2);
+        const grown = Math.min(maxH, ta.scrollHeight + 2);
         ta.style.height = `${grown}px`;
     }
 }
 
+/** Auto-fit every textarea inside our own containers (window body + modal sheet). */
 function autoFitCompactTextareas(root) {
     if (!root || typeof root.querySelectorAll !== 'function') return;
-    root.querySelectorAll('textarea.afa-textarea-compact').forEach((ta) => {
+    root.querySelectorAll('textarea.afa-textarea, textarea.afa-prompt-textarea').forEach((ta) => {
         autoFitSingleTextarea(ta, true);
     });
 }
@@ -7199,7 +7606,7 @@ function mountGlobalUI() {
             win.addEventListener('input', (e) => {
                 const t = e.target;
                 if (!t) return;
-                if (t.classList?.contains?.('afa-textarea-compact')) {
+                if (String(t.tagName || '').toUpperCase() === 'TEXTAREA') {
                     autoFitSingleTextarea(t);
                 }
                 updateSingleFieldTokenCounter(t);
@@ -7748,20 +8155,30 @@ function renderKnowledgeTab(state, settings, breakdown = null) {
 
 /* ================= Tab 3: Scene & Ledger ================= */
 
-function renderChronologyField(sc, state) {
+/* ---- Read-only display primitives (v1.11.0) --------------------------------
+ * Scene & Chronicle now mirrors Cast & Knowledge: entries are shown as prose and
+ * every edit happens in a modal opened by an explicit button.
+ */
+function renderDisplayValue(text, opts = {}) {
+    const val = String(text ?? '').trim();
+    if (!val) return '<span class="afa-display-empty">—</span>';
+    return opts.prose
+        ? `<div class="afa-psyche-prose" style="font-size:13.6px">${escapeHtml(val)}</div>`
+        : escapeHtml(val);
+}
+
+function renderChronologyRow(sc) {
     const chip = getChronologyChip(sc.dateTime);
     return `
         <div class="afa-field">
             <span class="afa-field-label" style="display:flex;align-items:center;justify-content:space-between">
                 <span>${escapeHtml(tr('fieldDateTime'))} ${helpIcon('chronology')}</span>
-                <span style="display:inline-flex;align-items:center;gap:4px">
-                    <button type="button" class="afa-lock-btn ${sc.lockDateTime ? 'is-locked' : ''}" data-action="toggle-lock-datetime" title="${escapeHtml(tr('lockFieldHint'))}">
-                        ${sc.lockDateTime ? '🔒' : '🔓'}
-                    </button>
-                </span>
+                <button type="button" class="afa-lock-btn ${sc.lockDateTime ? 'is-locked' : ''}" data-action="toggle-lock-datetime" title="${escapeHtml(tr('lockFieldHint'))}">
+                    ${sc.lockDateTime ? '🔒' : '🔓'}
+                </button>
             </span>
+            <div class="afa-display-value">${renderDisplayValue(sc.dateTime)}</div>
             ${chip ? `<div class="afa-chrono-chip" title="${escapeHtml(tr('chronoChipHint'))}">🕰 ${escapeHtml(chip)}</div>` : ''}
-            <textarea class="afa-textarea afa-textarea-compact ${sc.lockDateTime ? 'is-locked-field' : ''}" rows="2" data-scene-field="dateTime" placeholder="${escapeHtml(tr('phDateTime'))}">${escapeHtml(sc.dateTime || '')}</textarea>
             <div class="afa-chrono-actions">
                 <button type="button" class="afa-text-action" data-action="chrono-shift" data-shift="-60" title="${escapeHtml(tr('chronoMinusHour'))}">−1 ${escapeHtml(tr('chronoHourShort'))}</button>
                 <button type="button" class="afa-text-action" data-action="chrono-shift" data-shift="60" title="${escapeHtml(tr('chronoPlusHour'))}">+1 ${escapeHtml(tr('chronoHourShort'))}</button>
@@ -7774,96 +8191,93 @@ function renderChronologyField(sc, state) {
     `;
 }
 
-function renderPresentCastEditor(sc) {
+function renderCastList(sc) {
     const cast = sc.presentCharacters || [];
-    const rows = cast.map((c, idx) => `
-        <div class="afa-psyche-card is-edit" data-cast-row="${idx}">
+    if (cast.length === 0) {
+        return `<div class="afa-empty-state">${escapeHtml(tr('emptyPresentCast'))}</div>`;
+    }
+    return cast.map((c, idx) => `
+        <div class="afa-psyche-card">
             <div class="afa-entry-top">
                 <span class="afa-psyche-tag">✦ ${escapeHtml(c.name || tr('castUnnamed'))} ── .✦</span>
-                <button type="button" class="afa-text-action is-danger" data-action="del-cast" data-idx="${idx}">✕</button>
-            </div>
-            <div class="afa-grid-2">
-                <div class="afa-field">
-                    <span class="afa-field-label">${escapeHtml(tr('fieldCastName'))}</span>
-                    <input class="afa-input" type="text" data-cast-field="name" data-idx="${idx}" value="${escapeHtml(c.name || '')}" placeholder="${escapeHtml(tr('phCastName'))}" />
-                </div>
-                <div class="afa-field">
-                    <span class="afa-field-label">${escapeHtml(tr('fieldCastCondition'))}</span>
-                    <input class="afa-input" type="text" data-cast-field="condition" data-idx="${idx}" value="${escapeHtml(c.condition || '')}" placeholder="${escapeHtml(tr('phCastCondition'))}" />
+                <div class="afa-entry-meta">
+                    <button type="button" class="afa-text-action" data-action="edit-cast-item" data-idx="${idx}">${escapeHtml(tr('actEdit'))}</button>
+                    <button type="button" class="afa-text-action is-danger" data-action="del-cast" data-idx="${idx}">✕</button>
                 </div>
             </div>
-            <div class="afa-field">
-                <span class="afa-field-label">${escapeHtml(tr('fieldCastStatus'))}</span>
-                <textarea class="afa-textarea afa-textarea-compact" rows="2" data-cast-field="status" data-idx="${idx}" placeholder="${escapeHtml(tr('phCastStatus'))}">${escapeHtml(c.status || '')}</textarea>
-            </div>
-            <div class="afa-field">
-                <span class="afa-field-label">${escapeHtml(tr('fieldCastNotes'))}</span>
-                <input class="afa-input" type="text" data-cast-field="notes" data-idx="${idx}" value="${escapeHtml(c.notes || '')}" placeholder="${escapeHtml(tr('phCastNotes'))}" />
-            </div>
+            ${String(c.status || '').trim() ? `<div class="afa-sub-line"><span class="afa-sub-label">${escapeHtml(tr('fieldCastStatus'))}</span><span class="afa-psyche-prose" style="font-size:13.6px">${escapeHtml(String(c.status).trim())}</span></div>` : ''}
+            ${String(c.condition || '').trim() ? `<div class="afa-sub-line"><span class="afa-sub-label">${escapeHtml(tr('fieldCastCondition'))}</span><span class="afa-psyche-prose" style="font-size:13.6px">${escapeHtml(String(c.condition).trim())}</span></div>` : ''}
+            ${String(c.notes || '').trim() ? `<div class="afa-sub-line"><span class="afa-sub-label">${escapeHtml(tr('fieldCastNotes'))}</span><span class="afa-psyche-prose" style="font-size:13.6px">${escapeHtml(String(c.notes).trim())}</span></div>` : ''}
         </div>
     `).join('');
-
-    return `
-        <div class="afa-section-bar" style="margin-top:4px">
-            <span class="afa-section-title">${escapeHtml(tr('fieldPresentCast'))} ${helpIcon('present_cast')}</span>
-            <button type="button" class="afa-text-action is-accent" data-action="add-cast">+ ${escapeHtml(tr('btnAddCast'))}</button>
-        </div>
-        ${cast.length === 0
-            ? `<div class="afa-empty-state">${escapeHtml(tr('emptyPresentCast'))}</div>`
-            : rows}
-    `;
 }
 
-function renderOffScreenEditor(offScreen, shield) {
-    const fieldsHtml = (o, idx) => `
-        <div class="afa-grid-2">
-            <div class="afa-field">
-                <span class="afa-field-label">${escapeHtml(tr('fieldOffWho'))}</span>
-                <input class="afa-input" type="text" data-off-field="who" data-idx="${idx}" value="${escapeHtml(o.who || '')}" />
-            </div>
-            <div class="afa-field">
-                <span class="afa-field-label">${escapeHtml(tr('fieldOffHeat'))}</span>
-                <input class="afa-input" type="number" min="1" max="5" data-off-field="heat" data-idx="${idx}" value="${Number(o.heat) || 1}" />
-            </div>
-        </div>
-        <div class="afa-field">
-            <span class="afa-field-label">${escapeHtml(tr('fieldOffDoing'))}</span>
-            <textarea class="afa-textarea afa-textarea-compact" rows="2" data-off-field="doing" data-idx="${idx}">${escapeHtml(o.doing || '')}</textarea>
-        </div>
-        <div class="afa-field">
-            <span class="afa-field-label">${escapeHtml(tr('fieldOffConnection'))}</span>
-            <input class="afa-input" type="text" data-off-field="connectionToUser" data-idx="${idx}" value="${escapeHtml(o.connectionToUser || '')}" />
-        </div>
-    `;
-
-    return `
-        <div class="afa-section-bar">
-            <span class="afa-section-title">${escapeHtml(tr('sectionOffStage'))} ${helpIcon('offstage')} ${renderBackstageZeroBadge()}</span>
-            <button type="button" class="afa-text-action is-accent" data-action="add-offscreen">+ ${escapeHtml(tr('btnAddOffScreen'))}</button>
-        </div>
-        ${offScreen.length === 0
-            ? `<div class="afa-empty-state">${escapeHtml(tr('emptyOffStage'))}</div>`
-            : offScreen.map((o, idx) => {
-                const masked = Boolean(shield);
-                return `
-                <div class="afa-psyche-card is-edit ${masked ? 'is-fogged' : ''}">
-                    <div class="afa-entry-top">
-                        <span class="afa-psyche-tag">✦ ${masked ? escapeHtml(tr('offStageMaskedTag')) : escapeHtml(o.who || tr('castUnnamed'))} ── .✦</span>
-                        <div class="afa-btn-cluster">
-                            <span class="afa-entry-meta">${escapeHtml(tr('offStageHeatLabel'))} ${Number(o.heat) || 1}</span>
-                            <button type="button" class="afa-text-action is-danger" data-action="del-offscreen" data-idx="${idx}">✕</button>
-                        </div>
+function renderOffScreenList(offScreen, shield) {
+    if (offScreen.length === 0) {
+        return `<div class="afa-empty-state">${escapeHtml(tr('emptyOffStage'))}</div>`;
+    }
+    return offScreen.map((o, idx) => {
+        const masked = Boolean(shield);
+        const body = `
+            ${String(o.doing || '').trim() ? `<div class="afa-sub-line"><span class="afa-sub-label">${escapeHtml(tr('fieldOffDoing'))}</span><span class="afa-psyche-prose" style="font-size:13.6px">${escapeHtml(String(o.doing).trim())}</span></div>` : ''}
+            ${String(o.connectionToUser || '').trim() ? `<div class="afa-sub-line"><span class="afa-sub-label">${escapeHtml(tr('fieldOffConnection'))}</span><span class="afa-psyche-prose" style="font-size:13.6px">${escapeHtml(String(o.connectionToUser).trim())}</span></div>` : ''}
+        `;
+        return `
+            <div class="afa-psyche-card ${masked ? 'is-fogged' : ''}">
+                <div class="afa-entry-top">
+                    <span class="afa-psyche-tag">✦ ${masked ? escapeHtml(tr('offStageMaskedTag')) : escapeHtml(o.who || tr('castUnnamed'))} ── .✦</span>
+                    <div class="afa-entry-meta">
+                        <span>${escapeHtml(tr('offStageHeatLabel'))} ${Number(o.heat) || 1}</span>
+                        ${masked ? '' : `<button type="button" class="afa-text-action" data-action="edit-offscreen-item" data-idx="${idx}">${escapeHtml(tr('actEdit'))}</button>`}
+                        <button type="button" class="afa-text-action is-danger" data-action="del-offscreen" data-idx="${idx}">✕</button>
                     </div>
-                    ${masked
-                        ? `<div class="afa-sub-line" style="font-style:italic;opacity:0.68">${escapeHtml(tr('offStageMaskedBody'))}</div>
-                           <details class="afa-details">
-                               <summary>✎ ${escapeHtml(tr('offStageRevealToEdit'))}</summary>
-                               <div style="margin-top:6px;display:flex;flex-direction:column;gap:6px">${fieldsHtml(o, idx)}</div>
-                           </details>`
-                        : fieldsHtml(o, idx)}
                 </div>
-            `;
-            }).join('')}
+                ${masked
+                    ? `<div class="afa-sub-line" style="font-style:italic;opacity:0.68">${escapeHtml(tr('offStageMaskedBody'))}</div>
+                       <details class="afa-details">
+                           <summary>✎ ${escapeHtml(tr('offStageRevealToEdit'))}</summary>
+                           <div style="margin-top:6px;display:flex;flex-direction:column;gap:6px">
+                               ${body}
+                               <div><button type="button" class="afa-text-action is-accent" data-action="edit-offscreen-item" data-idx="${idx}">${escapeHtml(tr('actEdit'))}</button></div>
+                           </div>
+                       </details>`
+                    : body}
+            </div>
+        `;
+    }).join('');
+}
+
+function renderEvidenceList(intel, unresolved) {
+    if (intel.length === 0 && unresolved.length === 0) {
+        return `<div class="afa-empty-state">${escapeHtml(tr('emptyEvidence'))}</div>`;
+    }
+    return `
+        ${intel.map((it, idx) => `
+            <div class="afa-psyche-card">
+                <div class="afa-entry-top">
+                    <span class="afa-sub-label is-knows">${escapeHtml(tr('labelFact'))}</span>
+                    <div class="afa-entry-meta">
+                        <button type="button" class="afa-text-action" data-action="edit-intel-item" data-idx="${idx}">${escapeHtml(tr('actEdit'))}</button>
+                        <button type="button" class="afa-text-action is-danger" data-action="del-intel" data-idx="${idx}">✕</button>
+                    </div>
+                </div>
+                <div class="afa-psyche-prose" style="font-size:13.6px">${renderDisplayValue(it.item)}</div>
+                ${String(it.meaning || '').trim() ? `<div class="afa-sub-line"><span class="afa-sub-label">${escapeHtml(tr('fieldEvidenceMeaning'))}</span>${escapeHtml(String(it.meaning).trim())}</div>` : ''}
+            </div>
+        `).join('')}
+        ${unresolved.map((u, idx) => `
+            <div class="afa-psyche-card">
+                <div class="afa-entry-top">
+                    <span class="afa-sub-label is-false">${escapeHtml(tr('labelQuestion'))}</span>
+                    <div class="afa-entry-meta">
+                        <button type="button" class="afa-text-action" data-action="edit-question-item" data-idx="${idx}">${escapeHtml(tr('actEdit'))}</button>
+                        <button type="button" class="afa-text-action is-danger" data-action="del-unresolved" data-idx="${idx}">✕</button>
+                    </div>
+                </div>
+                <div class="afa-psyche-prose" style="font-size:13.6px">${renderDisplayValue(u.question)}</div>
+                ${String(u.whyItMatters || '').trim() ? `<div class="afa-sub-line"><span class="afa-sub-label">${escapeHtml(tr('fieldQuestionWhy'))}</span>${escapeHtml(String(u.whyItMatters).trim())}</div>` : ''}
+            </div>
+        `).join('')}
     `;
 }
 
@@ -7909,28 +8323,25 @@ function renderSceneTab(state, settings, breakdown = null) {
     const intel = state.chronicle?.keyIntel || [];
     const unresolved = state.chronicle?.unresolved || [];
 
-    const storyTypes = ['Character-driven', 'Detective', 'Political', 'Adventure', 'World-driven', 'Other'];
-
     return `
         ${renderStageCueCard(state, settings, bd)}
 
         <div class="afa-psyche-card">
             <div class="afa-entry-top">
-                <span class="afa-psyche-tag is-bright">${escapeHtml(tr('sceneCardTitle', { roman: toRoman(sc.sceneNumber || 1) }))} ${helpIcon('scene_protocol')} ${renderSecTokenBadge(bd.sections.scene)}</span>
+                <span class="afa-psyche-tag is-bright">${escapeHtml(tr('sceneCardTitle', { roman: toRoman(sc.sceneNumber || 1) }))} ${helpIcon('scene_protocol')} ${helpIcon('scene_edit')} ${renderSecTokenBadge(bd.sections.scene)}</span>
                 <div class="afa-btn-cluster">
+                    <button type="button" class="afa-text-action is-accent" data-action="edit-scene">✎ ${escapeHtml(tr('btnEditScene'))}</button>
                     <button type="button" class="afa-text-action" data-action="run-pulse-scene" title="${escapeHtml(tr('btnSyncSceneOnlyHint'))}">${escapeHtml(tr('btnSyncSceneOnly'))}</button>
                     ${helpIcon('sync_scene')}
                     <button type="button" class="afa-text-action is-accent" data-action="advance-scene-manual" title="${escapeHtml(tr('btnNextSceneHint'))}">${escapeHtml(tr('btnNextScene'))}</button>
                 </div>
             </div>
 
-            <div class="afa-field afa-scene-number-row">
-                <span class="afa-field-label">${escapeHtml(tr('fieldSceneNumber'))}</span>
-                <input class="afa-input" type="number" min="1" max="99" data-scene-number="1" value="${Number(sc.sceneNumber) || 1}" />
-            </div>
-
             <div class="afa-grid-2">
-                ${renderChronologyField(sc, state)}
+                <div class="afa-field">
+                    <span class="afa-field-label">${escapeHtml(tr('fieldSceneNumber'))}</span>
+                    <div class="afa-display-value">${escapeHtml(toRoman(sc.sceneNumber || 1))} <span style="opacity:0.45">(${Number(sc.sceneNumber) || 1})</span></div>
+                </div>
                 <div class="afa-field">
                     <span class="afa-field-label" style="display:flex;align-items:center;justify-content:space-between">
                         <span>${escapeHtml(tr('fieldLocation'))}</span>
@@ -7938,31 +8349,40 @@ function renderSceneTab(state, settings, breakdown = null) {
                             ${sc.lockLocation ? '🔒' : '🔓'}
                         </button>
                     </span>
-                    <textarea class="afa-textarea afa-textarea-compact ${sc.lockLocation ? 'is-locked-field' : ''}" rows="2" data-scene-field="location" placeholder="${escapeHtml(tr('phLocation'))}">${escapeHtml(sc.location || '')}</textarea>
+                    <div class="afa-display-value">${renderDisplayValue(sc.location)}</div>
                 </div>
             </div>
 
             <div class="afa-grid-2">
-                <div class="afa-field">
-                    <span class="afa-field-label">${escapeHtml(tr('fieldAtmosphere'))}</span>
-                    <textarea class="afa-textarea afa-textarea-compact" rows="2" data-scene-field="atmosphere" placeholder="${escapeHtml(tr('phAtmosphere'))}">${escapeHtml(sc.atmosphere || '')}</textarea>
-                </div>
+                ${renderChronologyRow(sc)}
                 <div class="afa-field">
                     <span class="afa-field-label">${escapeHtml(tr('fieldGenreFocus'))}</span>
-                    <select class="afa-select" data-chronicle-field="storyType">
-                        ${storyTypes.map((st) => `<option value="${st}" ${state.chronicle?.storyType === st ? 'selected' : ''}>${st}</option>`).join('')}
-                    </select>
+                    <div class="afa-display-value">${renderDisplayValue(state.chronicle?.storyType)}</div>
                 </div>
             </div>
 
             <div class="afa-field">
+                <span class="afa-field-label">${escapeHtml(tr('fieldAtmosphere'))}</span>
+                <div class="afa-display-value">${renderDisplayValue(sc.atmosphere)}</div>
+            </div>
+
+            <div class="afa-field">
                 <span class="afa-field-label">${escapeHtml(tr('fieldSceneMoodTags'))}</span>
-                <textarea class="afa-textarea afa-textarea-compact" rows="1" data-scene-field="sceneNotes" placeholder="${escapeHtml(tr('phSceneNotes'))}">${escapeHtml(sc.sceneNotes || '')}</textarea>
+                <div class="afa-display-value">${renderDisplayValue(sc.sceneNotes)}</div>
             </div>
         </div>
 
-        ${renderPresentCastEditor(sc)}
-        ${renderOffScreenEditor(offScreen, shield)}
+        <div class="afa-section-bar">
+            <span class="afa-section-title">${escapeHtml(tr('fieldPresentCast'))} ${helpIcon('present_cast')}</span>
+            <button type="button" class="afa-text-action is-accent" data-action="add-cast">+ ${escapeHtml(tr('btnAddCast'))}</button>
+        </div>
+        ${renderCastList(sc)}
+
+        <div class="afa-section-bar">
+            <span class="afa-section-title">${escapeHtml(tr('sectionOffStage'))} ${helpIcon('offstage')} ${renderBackstageZeroBadge()}</span>
+            <button type="button" class="afa-text-action is-accent" data-action="add-offscreen">+ ${escapeHtml(tr('btnAddOffScreen'))}</button>
+        </div>
+        ${renderOffScreenList(offScreen, shield)}
 
         <div class="afa-section-bar">
             <span class="afa-section-title">${escapeHtml(tr('sectionEvidence'))} ${helpIcon('evidence')} ${renderSecTokenBadge(bd.sections.intel)}</span>
@@ -7972,42 +8392,7 @@ function renderSceneTab(state, settings, breakdown = null) {
             </div>
         </div>
 
-        ${(intel.length === 0 && unresolved.length === 0)
-            ? `<div class="afa-empty-state">${escapeHtml(tr('emptyEvidence'))}</div>`
-            : `
-                ${intel.map((it, idx) => `
-                    <div class="afa-psyche-card is-edit">
-                        <div class="afa-entry-top">
-                            <span class="afa-sub-label is-knows">${escapeHtml(tr('labelFact'))}</span>
-                            <button type="button" class="afa-text-action is-danger" data-action="del-intel" data-idx="${idx}">✕</button>
-                        </div>
-                        <div class="afa-field">
-                            <span class="afa-field-label">${escapeHtml(tr('fieldEvidenceItem'))}</span>
-                            <textarea class="afa-textarea afa-textarea-compact" rows="2" data-intel-field="item" data-idx="${idx}">${escapeHtml(it.item || '')}</textarea>
-                        </div>
-                        <div class="afa-field">
-                            <span class="afa-field-label">${escapeHtml(tr('fieldEvidenceMeaning'))}</span>
-                            <input class="afa-input" type="text" data-intel-field="meaning" data-idx="${idx}" value="${escapeHtml(it.meaning || '')}" />
-                        </div>
-                    </div>
-                `).join('')}
-                ${unresolved.map((u, idx) => `
-                    <div class="afa-psyche-card is-edit">
-                        <div class="afa-entry-top">
-                            <span class="afa-sub-label is-false">${escapeHtml(tr('labelQuestion'))}</span>
-                            <button type="button" class="afa-text-action is-danger" data-action="del-unresolved" data-idx="${idx}">✕</button>
-                        </div>
-                        <div class="afa-field">
-                            <span class="afa-field-label">${escapeHtml(tr('fieldQuestionText'))}</span>
-                            <textarea class="afa-textarea afa-textarea-compact" rows="2" data-unresolved-field="question" data-idx="${idx}">${escapeHtml(u.question || '')}</textarea>
-                        </div>
-                        <div class="afa-field">
-                            <span class="afa-field-label">${escapeHtml(tr('fieldQuestionWhy'))}</span>
-                            <input class="afa-input" type="text" data-unresolved-field="whyItMatters" data-idx="${idx}" value="${escapeHtml(u.whyItMatters || '')}" />
-                        </div>
-                    </div>
-                `).join('')}
-            `}
+        ${renderEvidenceList(intel, unresolved)}
 
         <div class="afa-psyche-card" style="margin-top:4px">
             <div class="afa-entry-top">
@@ -8365,6 +8750,227 @@ async function openBriefEditor() {
     return current.activeBrief;
 }
 
+/* ---- Modal editors for the read-only Scene tab (v1.11.0) ------------------- */
+
+const STORY_TYPES = ['Character-driven', 'Detective', 'Political', 'Adventure', 'World-driven', 'Other'];
+
+async function openSceneFieldsEditor() {
+    const state = getStoryState();
+    const sc = state.scene || {};
+    const storyType = state.chronicle?.storyType || STORY_TYPES[0];
+
+    const bodyHtml = `
+        <div class="afa-grid-2">
+            <div class="afa-field">
+                <span class="afa-field-label">${escapeHtml(tr('fieldSceneNumber'))}</span>
+                <input type="number" min="1" max="99" name="sceneNumber" class="afa-input" value="${Number(sc.sceneNumber) || 1}" />
+            </div>
+            <div class="afa-field">
+                <span class="afa-field-label">${escapeHtml(tr('fieldGenreFocus'))}</span>
+                <select name="storyType" class="afa-select">
+                    ${STORY_TYPES.map((st) => `<option value="${escapeHtml(st)}" ${storyType === st ? 'selected' : ''}>${escapeHtml(st)}</option>`).join('')}
+                </select>
+            </div>
+        </div>
+        <div class="afa-field">
+            <span class="afa-field-label">${escapeHtml(tr('fieldLocation'))} ${sc.lockLocation ? '🔒' : ''}</span>
+            <textarea name="location" class="afa-textarea afa-textarea-compact" rows="2" placeholder="${escapeHtml(tr('phLocation'))}" ${sc.lockLocation ? 'disabled' : ''}>${escapeHtml(sc.location || '')}</textarea>
+            ${sc.lockLocation ? `<div class="afa-sub-line" style="font-size:11.4px;opacity:0.7">${escapeHtml(tr('lockedFieldNote'))}</div>` : ''}
+        </div>
+        <div class="afa-field">
+            <span class="afa-field-label">${escapeHtml(tr('fieldAtmosphere'))}</span>
+            <textarea name="atmosphere" class="afa-textarea afa-textarea-compact" rows="3" placeholder="${escapeHtml(tr('phAtmosphere'))}">${escapeHtml(sc.atmosphere || '')}</textarea>
+        </div>
+        <div class="afa-field">
+            <span class="afa-field-label">${escapeHtml(tr('fieldSceneMoodTags'))}</span>
+            <textarea name="sceneNotes" class="afa-textarea afa-textarea-compact" rows="2" placeholder="${escapeHtml(tr('phSceneNotes'))}">${escapeHtml(sc.sceneNotes || '')}</textarea>
+        </div>
+        <div class="afa-sub-line" style="font-size:11.8px;opacity:0.75">${escapeHtml(tr('sceneEditorHint'))}</div>
+    `;
+
+    const res = await openSheet({ title: tr('modalEditScene'), bodyHtml, confirmLabel: tr('btnSave') });
+    if (!res) return null;
+
+    const cur = getStoryState();
+    const num = Math.max(1, Math.min(99, parseInt(res.sceneNumber, 10) || Number(cur.scene.sceneNumber) || 1));
+    cur.scene.sceneNumber = num;
+    if (!cur.scene.lockLocation) cur.scene.location = String(res.location || '').trim();
+    cur.scene.atmosphere = String(res.atmosphere || '').trim();
+    cur.scene.sceneNotes = String(res.sceneNotes || '').trim();
+    if (STORY_TYPES.includes(res.storyType)) cur.chronicle.storyType = res.storyType;
+
+    await saveStoryState(cur);
+    refreshPromptInjection();
+    updateWindowStatusLine();
+    notify('success', tr('toastSceneUpdated'));
+    return cur.scene;
+}
+
+async function openCastItemEditor(idx = null) {
+    const state = getStoryState();
+    state.scene.presentCharacters = Array.isArray(state.scene.presentCharacters) ? state.scene.presentCharacters : [];
+    const existing = (idx !== null && idx >= 0) ? state.scene.presentCharacters[idx] : null;
+
+    const bodyHtml = `
+        <div class="afa-field">
+            <span class="afa-field-label">${escapeHtml(tr('fieldCastName'))}</span>
+            <input type="text" name="name" class="afa-input" value="${escapeHtml(existing?.name || '')}" placeholder="${escapeHtml(tr('phCastName'))}" />
+        </div>
+        <div class="afa-field">
+            <span class="afa-field-label">${escapeHtml(tr('fieldCastStatus'))}</span>
+            <textarea name="status" class="afa-textarea afa-textarea-compact" rows="2" placeholder="${escapeHtml(tr('phCastStatus'))}">${escapeHtml(existing?.status || '')}</textarea>
+        </div>
+        <div class="afa-grid-2">
+            <div class="afa-field">
+                <span class="afa-field-label">${escapeHtml(tr('fieldCastCondition'))}</span>
+                <input type="text" name="condition" class="afa-input" value="${escapeHtml(existing?.condition || '')}" placeholder="${escapeHtml(tr('phCastCondition'))}" />
+            </div>
+            <div class="afa-field">
+                <span class="afa-field-label">${escapeHtml(tr('fieldCastNotes'))}</span>
+                <input type="text" name="notes" class="afa-input" value="${escapeHtml(existing?.notes || '')}" placeholder="${escapeHtml(tr('phCastNotes'))}" />
+            </div>
+        </div>
+    `;
+
+    const res = await openSheet({
+        title: existing ? tr('modalEditCast', { name: existing.name || tr('castUnnamed') }) : tr('modalNewCast'),
+        bodyHtml,
+        confirmLabel: tr('btnSave'),
+    });
+    if (!res || !String(res.name || '').trim()) return null;
+
+    const entry = {
+        name: String(res.name).trim(),
+        status: String(res.status || '').trim(),
+        condition: String(res.condition || '').trim(),
+        notes: String(res.notes || '').trim(),
+    };
+    const cur = getStoryState();
+    cur.scene.presentCharacters = Array.isArray(cur.scene.presentCharacters) ? cur.scene.presentCharacters : [];
+    if (existing) cur.scene.presentCharacters[idx] = entry;
+    else cur.scene.presentCharacters.push(entry);
+
+    await saveStoryState(cur);
+    refreshPromptInjection();
+    updateWindowStatusLine();
+    return entry;
+}
+
+async function openOffScreenItemEditor(idx = null) {
+    const state = getStoryState();
+    state.chronicle.offScreen = Array.isArray(state.chronicle.offScreen) ? state.chronicle.offScreen : [];
+    const existing = (idx !== null && idx >= 0) ? state.chronicle.offScreen[idx] : null;
+
+    const bodyHtml = `
+        <div class="afa-grid-2">
+            <div class="afa-field">
+                <span class="afa-field-label">${escapeHtml(tr('fieldOffWho'))}</span>
+                <input type="text" name="who" class="afa-input" value="${escapeHtml(existing?.who || '')}" />
+            </div>
+            <div class="afa-field">
+                <span class="afa-field-label">${escapeHtml(tr('fieldOffHeat'))}</span>
+                <input type="number" min="1" max="5" name="heat" class="afa-input" value="${Number(existing?.heat) || 1}" />
+            </div>
+        </div>
+        <div class="afa-field">
+            <span class="afa-field-label">${escapeHtml(tr('fieldOffDoing'))}</span>
+            <textarea name="doing" class="afa-textarea afa-textarea-compact" rows="3">${escapeHtml(existing?.doing || '')}</textarea>
+        </div>
+        <div class="afa-field">
+            <span class="afa-field-label">${escapeHtml(tr('fieldOffConnection'))}</span>
+            <textarea name="connectionToUser" class="afa-textarea afa-textarea-compact" rows="2">${escapeHtml(existing?.connectionToUser || '')}</textarea>
+        </div>
+    `;
+
+    const res = await openSheet({
+        title: existing ? tr('modalEditOffStage') : tr('modalNewOffStage'),
+        bodyHtml,
+        confirmLabel: tr('btnSave'),
+    });
+    if (!res || !String(res.who || '').trim()) return null;
+
+    const cur = getStoryState();
+    cur.chronicle.offScreen = Array.isArray(cur.chronicle.offScreen) ? cur.chronicle.offScreen : [];
+    if (!existing && cur.chronicle.offScreen.length >= 2) {
+        notify('info', tr('toastOffScreenLimit'));
+        return null;
+    }
+    const entry = {
+        id: existing?.id || uid('off'),
+        who: String(res.who).trim(),
+        doing: String(res.doing || '').trim(),
+        connectionToUser: String(res.connectionToUser || '').trim(),
+        heat: Math.max(1, Math.min(5, parseInt(res.heat, 10) || 1)),
+    };
+    if (existing) cur.chronicle.offScreen[idx] = entry;
+    else cur.chronicle.offScreen.push(entry);
+
+    await saveStoryState(cur);
+    refreshPromptInjection();
+    updateWindowStatusLine();
+    return entry;
+}
+
+async function openEvidenceItemEditor(kind, idx = null) {
+    const state = getStoryState();
+    const isFact = kind !== 'question';
+    const list = isFact ? state.chronicle.keyIntel : state.chronicle.unresolved;
+    const existing = (idx !== null && idx >= 0) ? list[idx] : null;
+
+    const bodyHtml = isFact
+        ? `
+            <div class="afa-field">
+                <span class="afa-field-label">${escapeHtml(tr('fieldEvidenceItem'))}</span>
+                <textarea name="item" class="afa-textarea afa-textarea-compact" rows="3" placeholder="${escapeHtml(tr('phEvidenceItem'))}">${escapeHtml(existing?.item || '')}</textarea>
+            </div>
+            <div class="afa-field">
+                <span class="afa-field-label">${escapeHtml(tr('fieldEvidenceMeaning'))}</span>
+                <textarea name="meaning" class="afa-textarea afa-textarea-compact" rows="2" placeholder="${escapeHtml(tr('phEvidenceMeaning'))}">${escapeHtml(existing?.meaning || '')}</textarea>
+            </div>
+        `
+        : `
+            <div class="afa-field">
+                <span class="afa-field-label">${escapeHtml(tr('fieldQuestionText'))}</span>
+                <textarea name="question" class="afa-textarea afa-textarea-compact" rows="3" placeholder="${escapeHtml(tr('phQuestionText'))}">${escapeHtml(existing?.question || '')}</textarea>
+            </div>
+            <div class="afa-field">
+                <span class="afa-field-label">${escapeHtml(tr('fieldQuestionWhy'))}</span>
+                <textarea name="whyItMatters" class="afa-textarea afa-textarea-compact" rows="2">${escapeHtml(existing?.whyItMatters || '')}</textarea>
+            </div>
+        `;
+
+    const res = await openSheet({
+        title: existing
+            ? (isFact ? tr('modalEditFact') : tr('modalEditQuestion'))
+            : (isFact ? tr('modalAddEvidence') : tr('modalAddQuestion')),
+        bodyHtml,
+        confirmLabel: tr('btnSave'),
+    });
+    if (!res) return null;
+
+    const cur = getStoryState();
+    if (isFact) {
+        cur.chronicle.keyIntel = Array.isArray(cur.chronicle.keyIntel) ? cur.chronicle.keyIntel : [];
+        const item = String(res.item || '').trim();
+        if (!item) return null;
+        const entry = { id: existing?.id || uid('int'), item, origin: existing?.origin || '', meaning: String(res.meaning || '').trim() };
+        if (existing) cur.chronicle.keyIntel[idx] = entry;
+        else cur.chronicle.keyIntel.push(entry);
+    } else {
+        cur.chronicle.unresolved = Array.isArray(cur.chronicle.unresolved) ? cur.chronicle.unresolved : [];
+        const question = String(res.question || '').trim();
+        if (!question) return null;
+        const entry = { id: existing?.id || uid('unr'), question, whyItMatters: String(res.whyItMatters || '').trim() };
+        if (existing) cur.chronicle.unresolved[idx] = entry;
+        else cur.chronicle.unresolved.push(entry);
+    }
+
+    await saveStoryState(cur);
+    refreshPromptInjection();
+    updateWindowStatusLine();
+    return true;
+}
+
 /* ================= Context Monitor (v1.8.1) =================
  * One place to answer three questions:
  *  1. Which chat's ledger am I looking at (and is anything foreign lying around)?
@@ -8403,6 +9009,13 @@ function buildContextMonitorHtml() {
             : (lastRun.error || tr('statusUpdateFailed'))}`
         : tr('ctxNeverRun');
 
+    const lore = getLoreStats();
+    const loreContextLine = !settings.loreEnabled
+        ? tr('loreStatusOff')
+        : (lore.books?.length
+            ? tr('loreStatusLine', { books: lore.books.join(', '), entries: lore.entries, tokens: lore.tokens })
+            : tr('loreStatusNone'));
+
     const transportRows = ['pulse', 'director', 'workshop'].map((role) => {
         const w = settings.workers?.[role] || {};
         const streamFlag = resolveWorkerStreaming(role, settings);
@@ -8411,6 +9024,11 @@ function buildContextMonitorHtml() {
             <span>${escapeHtml(String(w.connectionMode || 'active'))} · ${escapeHtml(streamFlag ? tr('streamOn') : tr('streamOff'))}</span>
         </div>`;
     }).join('');
+
+    const loreRow = `<div class="afa-row-between" style="font-size:12.2px;padding:2px 0">
+        <span style="opacity:0.72">${escapeHtml(tr('ctxLore'))}</span>
+        <span style="text-align:right;max-width:62%;overflow-wrap:anywhere">${escapeHtml(loreContextLine)}</span>
+    </div>`;
 
     const foreignHtml = foreign.length === 0
         ? `<div class="afa-sub-line" style="font-size:11.8px;opacity:0.72">${escapeHtml(tr('ctxNoForeign'))}</div>`
@@ -8460,7 +9078,8 @@ function buildContextMonitorHtml() {
             </div>
             <div class="afa-sub-line" style="font-size:11.8px;opacity:0.78">${escapeHtml(tr('ctxPromptExplain'))}</div>
             <pre class="afa-code-block" style="max-height:170px">${escapeHtml(bd.text || tr('previewEmpty'))}</pre>
-            ${transportRows}
+            ${loreRow}
+                    ${transportRows}
         </div>
 
         <div class="afa-psyche-card" style="padding:10px 12px">
@@ -9192,12 +9811,39 @@ async function handleWindowClick(e) {
             break;
         }
 
+        case 'edit-scene': {
+            const res = await openSceneFieldsEditor();
+            if (res) renderDrawer();
+            break;
+        }
+
+        case 'edit-cast-item': {
+            const res = await openCastItemEditor(idx);
+            if (res) renderDrawer();
+            break;
+        }
+
+        case 'edit-offscreen-item': {
+            const res = await openOffScreenItemEditor(idx);
+            if (res) renderDrawer();
+            break;
+        }
+
+        case 'edit-intel-item': {
+            const res = await openEvidenceItemEditor('fact', idx);
+            if (res) renderDrawer();
+            break;
+        }
+
+        case 'edit-question-item': {
+            const res = await openEvidenceItemEditor('question', idx);
+            if (res) renderDrawer();
+            break;
+        }
+
         case 'add-cast': {
-            state.scene.presentCharacters = Array.isArray(state.scene.presentCharacters) ? state.scene.presentCharacters : [];
-            state.scene.presentCharacters.push({ name: '', status: '', condition: '', notes: '' });
-            await saveStoryState(state);
-            refreshPromptInjection();
-            renderDrawer();
+            const added = await openCastItemEditor(null);
+            if (added) renderDrawer();
             break;
         }
 
@@ -9216,10 +9862,8 @@ async function handleWindowClick(e) {
                 notify('info', tr('toastOffScreenLimit'));
                 break;
             }
-            state.chronicle.offScreen.push({ id: uid('off'), who: '', doing: '', connectionToUser: '', heat: 1 });
-            await saveStoryState(state);
-            refreshPromptInjection();
-            renderDrawer();
+            const added = await openOffScreenItemEditor(null);
+            if (added) renderDrawer();
             break;
         }
 
@@ -9254,25 +9898,8 @@ async function handleWindowClick(e) {
         }
 
         case 'add-intel': {
-            const res = await openSheet({
-                title: tr('modalAddEvidence'),
-                bodyHtml: `
-                    <div class="afa-field">
-                        <span class="afa-field-label">${escapeHtml(tr('fieldEvidenceItem'))}</span>
-                        <textarea name="item" class="afa-textarea afa-textarea-compact" rows="2" placeholder="${escapeHtml(tr('phEvidenceItem'))}"></textarea>
-                    </div>
-                    <div class="afa-field">
-                        <span class="afa-field-label">${escapeHtml(tr('fieldEvidenceMeaning'))}</span>
-                        <textarea name="meaning" class="afa-textarea afa-textarea-compact" rows="2" placeholder="${escapeHtml(tr('phEvidenceMeaning'))}"></textarea>
-                    </div>
-                `,
-            });
-            if (res && String(res.item || '').trim()) {
-                state.chronicle.keyIntel.push({ id: uid('int'), item: res.item.trim(), origin: '', meaning: String(res.meaning || '').trim() });
-                await saveStoryState(state);
-                refreshPromptInjection();
-                renderDrawer();
-            }
+            const added = await openEvidenceItemEditor('fact', null);
+            if (added) renderDrawer();
             break;
         }
 
@@ -9285,21 +9912,8 @@ async function handleWindowClick(e) {
         }
 
         case 'add-unresolved': {
-            const res = await openSheet({
-                title: tr('modalAddQuestion'),
-                bodyHtml: `
-                    <div class="afa-field">
-                        <span class="afa-field-label">${escapeHtml(tr('fieldQuestionText'))}</span>
-                        <textarea name="question" class="afa-textarea afa-textarea-compact" rows="2" placeholder="${escapeHtml(tr('phQuestionText'))}"></textarea>
-                    </div>
-                `,
-            });
-            if (res && String(res.question || '').trim()) {
-                state.chronicle.unresolved.push({ id: uid('unr'), question: res.question.trim(), whyItMatters: '' });
-                await saveStoryState(state);
-                refreshPromptInjection();
-                renderDrawer();
-            }
+            const added = await openEvidenceItemEditor('question', null);
+            if (added) renderDrawer();
             break;
         }
 
@@ -9604,7 +10218,10 @@ function mountSettingsPanel() {
     const html = getFallbackSettingsHtml();
     $(container).prepend(html);
     const body = document.getElementById('afa_ext_settings_body');
-    if (body) mountFieldTokenCounters(body);
+    if (body) {
+        mountFieldTokenCounters(body);
+        autoFitCompactTextareas(body);
+    }
     bindSettingsPanelEvents();
     return true;
 }
@@ -9657,7 +10274,7 @@ async function handleCharacterReplyFinished() {
         const stamp = extractInlineTimelineStamp(lastMes.mes || '');
         if (stamp) {
             const state = getStoryState();
-            if (!state.scene.lockDateTime && stamp.dateTime) state.scene.dateTime = stamp.dateTime;
+            if (!state.scene.lockDateTime && stamp.dateTime) state.scene.dateTime = localizeChronologyText(stamp.dateTime);
             if (!state.scene.lockLocation && stamp.location) state.scene.location = stamp.location;
             await saveStoryState(state, { recordSnapshot: true, mesId: lastIdx, swipeId: lastMes.swipe_id ?? 0 });
             refreshPromptInjection();
