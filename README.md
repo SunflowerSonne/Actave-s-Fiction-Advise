@@ -1,8 +1,12 @@
-# ✦ Actave's Fiction Advise `v1.13.0` ── .✦
+# ✦ Actave's Fiction Advise `v1.13.2` ── .✦
 
 Backstage dramaturgy, epistemic firewall, concrete chronology, and scene-paced Chekhov's mechanisms for **SillyTavern** — styled after the `Character Psyche` aesthetic.
 
 * **Default Language:** English (`EN`), with instant toggle to crisp, grounded Russian (`RU`) in the window header or Extensions drawer.
+* **Multi-Book Picker You Can Actually Clear (`v1.13.2`):** the old `Ctrl`-click list is gone — every installed lorebook is now a checkbox row.
+  * **Tick as many books as you like**, or none at all: the counter beside them shows `2 of 9 picked`, and `clear selection` drops you straight back to auto (global selection + chat book + the character book) while `select all` reads the whole library.
+  * **Live, no flicker:** toggling updates the list in place — the panel is not rebuilt, so scroll position and focus stay put.
+  * **Order is stable:** picks are stored in the same order SillyTavern lists the books, and a book renamed or removed in ST silently drops out of the pick list.
 * **Lorebook Entries Read by Their Own Rules (`v1.13.0`):** the bridge no longer treats a World Info book as a flat bag of text — it reads the activation the entry declares in the book itself.
   * **Constant / keyword / vectorized:** constant entries are canon for every scene and lead the digest; keyword entries fire on their primary key and obey the entry's own selective logic (`AND ANY` / `AND ALL` / `NOT ANY` / `NOT ALL`) on the secondary keys; vector-only entries are matched by their keys and tagged `[vec]`, because embeddings belong to the Vectored World Info extension and cannot be run from a background request.
   * **Per-entry flags honoured:** case sensitivity, whole-word matching and `/regex/` keys. Probability, sticky and cooldown are deliberately ignored — the digest must be stable canon, not a slot machine.
@@ -14,7 +18,7 @@ Backstage dramaturgy, epistemic firewall, concrete chronology, and scene-paced C
   * **Every proposal carries a `brief check` line** naming requirement by requirement how it obeys you — visible on the proposal card.
   * **One automatic repair pass:** if the set still breaks the brief (wrong count, missing justification), the draft and the exact list of violations go back once, and only the corrected set is shown. Nothing is written to the ledger until you accept.
 * **Hidden Messages Reach the Workers (`v1.13.0`):** in SillyTavern a hidden message is a system message — narrator lines, comments, authorial notes. They are now passed to every background worker as `[hidden:narrator]` / `[hidden:comment]` lines inside the recent tail, without eating into the prose budget. Help, welcome, slash-command, formatting and hotkey messages are always skipped.
-* **Scene Drafting Table (`v1.13.0`):** the Playwright's Desk got a sibling on the *Scene & Ledger* tab.
+* **Scene Drafting Table (`v1.13.1`):** the Playwright's Desk got a sibling at the very top of the *Scene & Chronicle* tab — plus a `✦ scene table` button in the scene card header that opens it as a dialog.
   * **Write your own impression of the scene** — the place, the weather, what you want on stage — and press `draft scene` (or `3 variants`) instead of hand-filling a card.
   * **Out comes a filled scene card** with location, date/time, atmosphere, genre focus, notes and an optional stage cue, plus one dry line on why it answers your brief.
   * **Nothing is written until you apply:** `apply to ledger` fills the unlocked fields, `apply + stage cue` also replaces the quiet instruction the prose model gets next turn. 🔒 locks are never overwritten.

@@ -1340,3 +1340,54 @@
     background: rgba(186, 210, 198, 0.18) !important;
     color: rgba(238, 244, 252, 0.96);
 }
+
+/* ================= v1.13.2 — Lorebook picker ================= */
+.afa-lore-booklist {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    max-height: 208px;
+    overflow-y: auto;
+    padding: 5px;
+    background: rgba(10, 11, 16, 0.72);
+    border: 1px solid rgba(210, 214, 238, 0.14);
+    border-left: 2px solid rgba(210, 214, 238, 0.24);
+    border-radius: 2px 7px 4px 8px;
+}
+
+.afa-lore-book {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 6px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 13px;
+    line-height: 1.3;
+    color: rgba(228, 232, 244, 0.88);
+}
+
+.afa-lore-book:hover {
+    background: rgba(186, 210, 198, 0.1);
+}
+
+.afa-lore-book input[type="checkbox"] {
+    flex: 0 0 auto;
+    margin: 0;
+    accent-color: #b9d2c6;
+    cursor: pointer;
+}
+
+.afa-lore-book span {
+    overflow-wrap: anywhere;
+}
+
+.afa-lore-book input[type="checkbox"]:checked + span {
+    color: #eef4fc;
+    font-weight: 600;
+}
+
+.afa-text-action:disabled {
+    opacity: 0.38;
+    cursor: default;
+}

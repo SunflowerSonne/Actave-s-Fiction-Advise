@@ -271,7 +271,7 @@ const I18N = Object.freeze({
         extSecLore: 'Lorebooks & World Info',
         chkLoreEnabled: 'Feed active lorebooks to workers',
         fieldLoreBooks: 'Books to read',
-        loreBooksHint: 'Leave empty for auto: global selection + chat book + the character\'s book. Pick books here to override that.',
+        loreBooksHint: 'Tick as many books as you like — or none at all for auto: global selection + chat book + the character\'s book. \u00ABclear selection\u00BB puts you back on auto.',
         fieldLoreBudget: 'Lore budget (tokens)',
         fieldLoreStatus: 'Last digest',
         loreHelp: 'Workers never see World Info on their own — it is delivered to the prose model only. With this enabled, every background run gets a relevance-ranked digest of the active books (world lore, NPC dossiers, MemoryBook summaries), capped by the budget above, so worker deltas stop contradicting established canon.',
@@ -279,6 +279,10 @@ const I18N = Object.freeze({
         loreStatusNone: 'no books found',
         loreStatusLine: '{books} · {entries} entries ({const} const / {key} key / {vec} vec) · ⚡ {tokens} tok',
         loreNoBooks: 'No lorebooks found',
+        btnLoreBooksAll: 'select all',
+        btnLoreBooksClear: 'clear selection',
+        loreBooksAuto: 'auto — nothing picked',
+        loreBooksChosen: '{count} of {total} picked',
         ctxLore: 'Lore context',
         fieldLoreMode: 'How entries are picked',
         loreModeRelevance: 'Relevance — rank the whole book against the scene',
@@ -290,6 +294,14 @@ const I18N = Object.freeze({
         includeHiddenHint: 'Narrator, system and comment messages inside the recent tail are passed to the workers as [hidden:type] lines. Slash-command and help noise is always skipped.',
         labelBriefCheck: 'brief check:',
         sceneDraftTitle: 'Scene Drafting Table',
+        sceneDraftBadge: 'your brief → scene card',
+        fieldSceneBrief: 'Your scene in your own words',
+        fieldSceneDraftCount: 'How many drafts',
+        sceneDraftCount1: 'one draft',
+        sceneDraftCount3: 'three variants',
+        sceneDraftModalTitle: 'Scene Drafting Table',
+        btnOpenSceneDrafts: 'scene table',
+        btnOpenSceneDraftsHint: 'Open the drafting table: describe the scene you want and let the worker fill the card',
         sceneDraftIntro: 'Say what you actually see for this scene — the place, the weather, the thing you want on stage. The worker turns it into a filled scene card instead of inventing its own.',
         sceneDraftHint: 'Your brief outranks the ledger: place, time and intent survive; the worker only sharpens the wording.',
         phSceneBrief: 'e.g. Rain on the quay, the letter still sealed, Aria says nothing about her father…',
@@ -878,7 +890,7 @@ const I18N = Object.freeze({
         extSecLore: 'Лорбуки и World Info',
         chkLoreEnabled: 'Передавать воркерам активные лорбуки',
         fieldLoreBooks: 'Какие книги читать',
-        loreBooksHint: 'Пусто — авто: глобальный выбор + книга чата + книга персонажа. Выберите книги, чтобы переопределить.',
+        loreBooksHint: 'Отметь сколько нужно книг — или ни одной, тогда работает авто: глобальный выбор + книга чата + книга персонажа. «Убрать выбор» возвращает авторежим.',
         fieldLoreBudget: 'Бюджет лора (токенов)',
         fieldLoreStatus: 'Последний дайджест',
         loreHelp: 'Сами по себе воркеры World Info не видят — он уходит только писательской модели. Когда включено, каждый фоновый запуск получает дайджест активных книг (лор мира, досье NPC, сводки MemoryBook), отсортированный по релевантности и ограниченный бюджетом. Именно это не даёт дельтам воркеров противоречить устоявшемуся канону.',
@@ -886,6 +898,10 @@ const I18N = Object.freeze({
         loreStatusNone: 'книги не найдены',
         loreStatusLine: '{books} · записей: {entries} ({const} пост. / {key} ключ / {vec} вект.) · ⚡ {tokens} ток.',
         loreNoBooks: 'Лорбуков не найдено',
+        btnLoreBooksAll: 'выбрать все',
+        btnLoreBooksClear: 'убрать выбор',
+        loreBooksAuto: 'авто — ничего не выбрано',
+        loreBooksChosen: 'выбрано: {count} из {total}',
         ctxLore: 'Лор-контекст',
         fieldLoreMode: 'Как отбирать записи',
         loreModeRelevance: 'Релевантность — ранжировать всю книгу по сцене',
@@ -897,6 +913,14 @@ const I18N = Object.freeze({
         includeHiddenHint: 'Сообщения narrator, system и comment внутри недавнего хвоста уходят воркерам строками [hidden:тип]. Служебный шум (slash-команды, справка) отбрасывается всегда.',
         labelBriefCheck: 'сверка с брифом:',
         sceneDraftTitle: 'Стол сцен',
+        sceneDraftBadge: 'твой бриф → карточка сцены',
+        fieldSceneBrief: 'Сцена твоими словами',
+        fieldSceneDraftCount: 'Сколько вариантов',
+        sceneDraftCount1: 'один вариант',
+        sceneDraftCount3: 'три варианта',
+        sceneDraftModalTitle: 'Стол сцен',
+        btnOpenSceneDrafts: 'стол сцен',
+        btnOpenSceneDraftsHint: 'Открыть стол сцен: опиши, что хочешь увидеть, и воркер заполнит карточку',
         sceneDraftIntro: 'Опиши, что ты на самом деле видишь в этой сцене — место, погоду, то, что должно быть на столе. Воркер превратит это в заполненную карточку сцены, а не придумает свою.',
         sceneDraftHint: 'Твой бриф важнее леджера: место, время и замысел сохраняются, воркер только оттачивает формулировки.',
         phSceneBrief: 'например: дождь на пристани, письмо всё ещё запечатано, Ария молчит об отце…',
@@ -1451,7 +1475,7 @@ const HELP_TIPS = Object.freeze({
         },
         lore_books: {
             title: 'Which books to read',
-            body: 'Empty selection = auto-detect: the books selected globally in World Info, the book bound to the chat, and the character\'s own lorebook.\nPick one or more books to override that — useful when a MemoryBook or a world book is not selected globally but still matters to the scene.\nThe list is read live from SillyTavern, so a book created while the panel is open appears after a reload of the Extensions panel.',
+            body: 'Every installed book is a checkbox, so ticking several is just clicking — no Ctrl needed.\n• Nothing ticked = auto: the books selected globally in World Info, the book bound to the chat, and the character\'s own lorebook.\n• «clear selection» puts you straight back on auto; «select all» reads every book. The counter beside them tells you how many of how many you have picked.\n• Picks override auto entirely: with books ticked, only those books are read. Useful when a MemoryBook or a world book is not selected globally but still matters to the scene.\nThe list is read live from SillyTavern, so a book created while the panel is open appears after a reload of the Extensions panel.',
         },
         lore_modes: {
             title: 'Keys, constants and vectors',
@@ -1661,7 +1685,7 @@ const HELP_TIPS = Object.freeze({
         },
         lore_books: {
             title: 'Какие книги читать',
-            body: 'Пустой выбор = автоопределение: книги, выбранные глобально в World Info, книга, привязанная к чату, и лорбук персонажа.\nВыберите одну или несколько книг, чтобы переопределить это — полезно, когда MemoryBook или мировая книга не выбраны глобально, но важны для сцены.\nСписок читается из SillyTavern на лету: книга, созданная при открытой панели, появится после повторного открытия панели Extensions.',
+            body: 'Каждая установленная книга — это флажок, так что отметить несколько — это просто клики, без Ctrl.\n• Ничего не отмечено = авто: книги, выбранные глобально в World Info, книга, привязанная к чату, и лорбук персонажа.\n• «Убрать выбор» сразу возвращает авторежим, «Выбрать все» читает все книги. Счётчик рядом показывает, сколько из скольких отмечено.\n• Выбор полностью переопределяет авто: если книги отмечены, читаются только они. Полезно, когда MemoryBook или мировая книга не выбраны глобально, но важны для сцены.\nСписок читается из SillyTavern на лету: книга, созданная при открытой панели, появится после повторного открытия панели Extensions.',
         },
         lore_modes: {
             title: 'Ключи, постоянные и векторные записи',
@@ -6840,6 +6864,38 @@ function getFallbackSettingsHtml() {
 </div>`;
 }
 
+/** Keeps the chosen book list in the same order SillyTavern shows the books in. */
+function toggleLoreBookSelection(current, name, checked, available = []) {
+    const picked = new Set(Array.isArray(current) ? current.filter(Boolean) : []);
+    if (checked) picked.add(String(name));
+    else picked.delete(String(name));
+    const order = available.length ? available : [...picked];
+    return order.filter((n) => picked.has(n));
+}
+
+function getLoreBooksSummaryText(picked = [], total = null) {
+    const count = Array.isArray(picked) ? picked.length : 0;
+    if (!count) return tr('loreBooksAuto');
+    return tr('loreBooksChosen', { count, total: total ?? count });
+}
+
+/** Live refresh of the picker without rebuilding the whole panel (keeps scroll and focus). */
+function refreshLoreBooksPicker(scope = null, available = null) {
+    const root = scope || document.getElementById('afa_ext_settings_body');
+    if (!root || typeof root.querySelectorAll !== 'function') return [];
+    const boxes = Array.from(root.querySelectorAll('[data-lore-book]'));
+    const picked = boxes.filter((b) => b.checked).map((b) => b.dataset.loreBook).filter(Boolean);
+    const total = available && available.length ? available.length : boxes.length;
+
+    const summary = root.querySelector('[data-lore-books-summary]');
+    if (summary) summary.textContent = getLoreBooksSummaryText(picked, total);
+    const allBtn = root.querySelector('[data-lore-books="all"]');
+    const clearBtn = root.querySelector('[data-lore-books="none"]');
+    if (allBtn) allBtn.disabled = boxes.length === 0 || picked.length === boxes.length;
+    if (clearBtn) clearBtn.disabled = picked.length === 0;
+    return picked;
+}
+
 function renderConnectionEditorCard(conn) {
     const srcObj = SUPPORTED_SAVED_SOURCES.find((s) => s.value === (conn.source || 'custom')) || SUPPORTED_SAVED_SOURCES[0];
     return `
@@ -6887,6 +6943,11 @@ function renderConnectionEditorCard(conn) {
 function renderExtensionsControlCenterHtml() {
     const loreBookNames = getLoreBookNames();
     const loreStats = getLoreStats();
+    const loreSelected = (Array.isArray(getSettings().loreBooks) ? getSettings().loreBooks : []).filter((n) => !loreBookNames.length || loreBookNames.includes(n));
+    const loreSelectedCount = loreSelected.length;
+    const loreSelectedSummary = loreSelectedCount
+        ? tr('loreBooksChosen', { count: loreSelectedCount, total: loreBookNames.length })
+        : tr('loreBooksAuto');
     const loreKinds = loreStats.kinds || { constant: 0, key: 0, vector: 0 };
     const loreStatusText = !getSettings().loreEnabled
         ? tr('loreStatusOff')
@@ -7201,11 +7262,18 @@ function renderExtensionsControlCenterHtml() {
                 <label class="afa-check-row"><input type="checkbox" data-pref-check="loreEnabled" ${settings.loreEnabled ? 'checked' : ''} /><span>${escapeHtml(tr('chkLoreEnabled'))} ${helpIcon('lore')}</span></label>
                 <div class="afa-field">
                     <span class="afa-field-label">${escapeHtml(tr('fieldLoreBooks'))} ${helpIcon('lore_books')}</span>
-                    <select multiple size="6" class="afa-select" data-pref-multi="loreBooks">
+                    <div class="afa-lore-booklist" data-lore-booklist>
                         ${loreBookNames.length === 0
-                            ? `<option value="" disabled>${escapeHtml(tr('loreNoBooks'))}</option>`
-                            : loreBookNames.map((n) => `<option value="${escapeHtml(n)}" ${(settings.loreBooks || []).includes(n) ? 'selected' : ''}>${escapeHtml(n)}</option>`).join('')}
-                    </select>
+                            ? `<div class="afa-sub-line" style="font-size:11.8px;opacity:0.72;padding:4px 2px">${escapeHtml(tr('loreNoBooks'))}</div>`
+                            : loreBookNames.map((n) => `<label class="afa-lore-book" title="${escapeHtml(n)}"><input type="checkbox" data-lore-book="${escapeHtml(n)}" ${(settings.loreBooks || []).includes(n) ? 'checked' : ''} /><span>${escapeHtml(n)}</span></label>`).join('')}
+                    </div>
+                    <div class="afa-row-between" style="margin-top:7px;gap:8px">
+                        <div class="afa-btn-cluster">
+                            <button type="button" class="afa-text-action" data-lore-books="all" ${loreBookNames.length === 0 || loreSelectedCount === loreBookNames.length ? 'disabled' : ''}>${escapeHtml(tr('btnLoreBooksAll'))}</button>
+                            <button type="button" class="afa-text-action" data-lore-books="none" ${loreSelectedCount === 0 ? 'disabled' : ''}>${escapeHtml(tr('btnLoreBooksClear'))}</button>
+                        </div>
+                        <span class="afa-sub-line" style="font-size:11.4px;opacity:0.76" data-lore-books-summary>${escapeHtml(loreSelectedSummary)}</span>
+                    </div>
                     <div class="afa-sub-line" style="font-size:11.5px;opacity:0.72">${escapeHtml(tr('loreBooksHint'))}</div>
                 </div>
                 <div class="afa-ext-grid">
@@ -7392,6 +7460,15 @@ function bindSettingsPanelEvents() {
             return;
         }
 
+        if (target.dataset?.loreBook !== undefined) {
+            const available = getLoreBookNames();
+            settings.loreBooks = toggleLoreBookSelection(settings.loreBooks, target.dataset.loreBook, Boolean(target.checked), available);
+            saveSettings();
+            loreBookCache.clear();
+            refreshLoreBooksPicker(body, available);
+            return;
+        }
+
         if (target.dataset?.prefMulti) {
             const key = target.dataset.prefMulti;
             const picked = target.selectedOptions
@@ -7494,6 +7571,21 @@ function bindSettingsPanelEvents() {
     });
 
     body.addEventListener('click', async (e) => {
+        const booksBtn = e.target?.closest?.('[data-lore-books]');
+        if (booksBtn && !booksBtn.disabled) {
+            const settings = getSettings();
+            const available = getLoreBookNames();
+            const mode = booksBtn.dataset.loreBooks;
+            settings.loreBooks = mode === 'all' ? [...available] : [];
+            saveSettings();
+            loreBookCache.clear();
+            body.querySelectorAll?.('[data-lore-book]').forEach((box) => {
+                box.checked = mode === 'all';
+            });
+            refreshLoreBooksPicker(body, available);
+            return;
+        }
+
         const actionEl = e.target?.closest?.('[data-ext-action]');
         if (!actionEl) {
             if (pendingDeleteConnId) {
@@ -8931,11 +9023,10 @@ function renderSceneTab(state, settings, breakdown = null) {
     `;
 
     return `
-        ${renderStageCueCard(state, settings, bd)}
-
-        <div class="afa-psyche-card">
+        <div class="afa-psyche-card is-brief">
             <div class="afa-entry-top">
-                <span class="afa-psyche-tag is-bright">✦ ${escapeHtml(tr('sceneDraftTitle'))} ${helpIcon('scene_draft')}</span>
+                <span class="afa-psyche-tag is-bright">✦ ${escapeHtml(tr('sceneDraftTitle'))} ── .✦ ${helpIcon('scene_draft')}</span>
+                <span class="afa-entry-meta" style="font-size:11px;opacity:0.62">${escapeHtml(tr('sceneDraftBadge'))}</span>
             </div>
             <div class="afa-sub-line">${escapeHtml(tr('sceneDraftIntro'))}</div>
             <textarea id="afa_scene_brief" class="afa-textarea" rows="3" placeholder="${escapeHtml(tr('phSceneBrief'))}"></textarea>
@@ -8948,6 +9039,8 @@ function renderSceneTab(state, settings, breakdown = null) {
             </div>
         </div>
 
+        ${renderStageCueCard(state, settings, bd)}
+
         ${draftsHtml}
 
         <div class="afa-psyche-card">
@@ -8955,6 +9048,7 @@ function renderSceneTab(state, settings, breakdown = null) {
                 <span class="afa-psyche-tag is-bright">${escapeHtml(tr('sceneCardTitle', { roman: toRoman(sc.sceneNumber || 1) }))} ${helpIcon('scene_protocol')} ${helpIcon('scene_edit')} ${renderSecTokenBadge(bd.sections.scene)}</span>
                 <div class="afa-btn-cluster">
                     <button type="button" class="afa-text-action is-accent" data-action="edit-scene">✎ ${escapeHtml(tr('btnEditScene'))}</button>
+                    <button type="button" class="afa-text-action" data-action="open-scene-drafts" title="${escapeHtml(tr('btnOpenSceneDraftsHint'))}">✦ ${escapeHtml(tr('btnOpenSceneDrafts'))}</button>
                     <button type="button" class="afa-text-action" data-action="run-pulse-scene" title="${escapeHtml(tr('btnSyncSceneOnlyHint'))}">${escapeHtml(tr('btnSyncSceneOnly'))}</button>
                     ${helpIcon('sync_scene')}
                     <button type="button" class="afa-text-action is-accent" data-action="advance-scene-manual" title="${escapeHtml(tr('btnNextSceneHint'))}">${escapeHtml(tr('btnNextScene'))}</button>
@@ -9378,6 +9472,49 @@ async function openBriefEditor() {
 /* ---- Modal editors for the read-only Scene tab (v1.11.0) ------------------- */
 
 const STORY_TYPES = ['Character-driven', 'Detective', 'Political', 'Adventure', 'World-driven', 'Other'];
+
+let lastSceneBrief = '';
+
+/**
+ * The same drafting table as the inline card, but reachable in one click from anywhere in the scene tab.
+ * Generating closes the sheet and drops the drafts straight into the tab.
+ */
+async function openSceneDraftModal() {
+    const bodyHtml = `
+        <div class="afa-field">
+            <span class="afa-field-label">${escapeHtml(tr('fieldSceneBrief'))} ${helpIcon('scene_draft')}</span>
+            <textarea name="brief" class="afa-textarea" rows="4" placeholder="${escapeHtml(tr('phSceneBrief'))}">${escapeHtml(lastSceneBrief)}</textarea>
+        </div>
+        <div class="afa-field">
+            <span class="afa-field-label">${escapeHtml(tr('fieldSceneDraftCount'))}</span>
+            <select name="count" class="afa-select">
+                <option value="1">${escapeHtml(tr('sceneDraftCount1'))}</option>
+                <option value="3">${escapeHtml(tr('sceneDraftCount3'))}</option>
+            </select>
+        </div>
+        <div class="afa-sub-line" style="font-size:11.8px;opacity:0.75">${escapeHtml(tr('sceneDraftHint'))}</div>
+    `;
+
+    const res = await openSheet({
+        title: tr('sceneDraftModalTitle'),
+        bodyHtml,
+        confirmLabel: tr('btnDraftScene'),
+    });
+    if (!res) return null;
+
+    lastSceneBrief = String(res.brief || '').trim();
+    const count = Number(res.count) === 3 ? 3 : 1;
+    try {
+        const drafts = await sceneDraftWorker({ brief: lastSceneBrief, count });
+        activeTab = 'scene';
+        renderDrawer();
+        notify('success', tr('toastSceneDraftReady', { count: drafts.length }));
+        return drafts;
+    } catch (err) {
+        notify('error', err?.message || String(err));
+        return null;
+    }
+}
 
 async function openSceneFieldsEditor() {
     const state = getStoryState();
@@ -10668,8 +10805,15 @@ async function handleWindowClick(e) {
             break;
         }
 
+        case 'open-scene-drafts': {
+            await openSceneDraftModal();
+            break;
+        }
+
         case 'draft-scene':
         case 'draft-scene-variants': {
+            const typedBrief = document.getElementById('afa_scene_brief')?.value || '';
+            if (typedBrief.trim()) lastSceneBrief = typedBrief.trim();
             const brief = document.getElementById('afa_scene_brief')?.value || '';
             const count = action === 'draft-scene-variants' ? 3 : 1;
             try {
