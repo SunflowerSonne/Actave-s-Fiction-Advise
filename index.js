@@ -108,11 +108,14 @@ const DEFAULT_SETTINGS = Object.freeze({
     autoGenerateHooks: true,
     maxActiveThreads: 4,
     defaultRequiredSeeds: 2,
+    briefRepair: true, // one automatic redraft when the model ignored the author's brief
     stateLanguage: 'en', // 'en' (default) | 'ru' | 'match'
     // Lorebooks / World Info access for background workers (v1.12.0)
     loreEnabled: true,
     loreBooks: [],              // explicit picks; empty = auto-detect the books active in this chat
     loreMaxTokens: 700,
+    loreMode: 'relevance',      // 'relevance' (rank everything) | 'strict' (only entries ST itself would trigger) | 'all' (whole book)
+    loreIncludeVector: true,    // vector-only entries: matched by their keys, since embeddings are not reachable from here
     injectionMode: 'auto', // 'auto' | 'extension_prompt' | 'macro_only'
     outletName: DEFAULT_OUTLET_NAME,
     injectionPosition: 1, // 1 = IN_CHAT, 0 = IN_PROMPT, 2 = BEFORE_PROMPT
@@ -131,6 +134,7 @@ const DEFAULT_SETTINGS = Object.freeze({
         brief: true,
         custom: true,
     },
+    includeHiddenMessages: true, // hidden (narrator / system / comment) messages inside the tail reach the workers
     contextMessagesForPulse: 2,
     contextMessagesForDirector: 8,
     workers: DEFAULT_WORKER_SETTINGS,
@@ -140,6 +144,7 @@ const DEFAULT_SETTINGS = Object.freeze({
         director: '',
         decompose: '',
         brainstorm: '',
+        sceneDraft: '',
     },
 });
 
@@ -195,6 +200,8 @@ const I18N = Object.freeze({
         statusBusyDecompose: '✦ Structuring the premise into stages…',
         statusBusyBlind: '✦ Sealing a hidden plot arc behind the curtain…',
         statusBusyBrainstorm: '✦ Drafting three dramatic proposals…',
+        statusBusySceneDraft: '✦ Drafting the scene card…',
+        statusBusyBriefRepair: '✦ The brief was ignored — redrafting under the author\'s rules…',
         statusUpdateFailed: 'Update failed',
         statusBusyToast: 'Actave is already mid-inspection. If it hangs, press ⏹ Cancel in the window header.',
         sceneWord: 'Scene',
@@ -270,9 +277,35 @@ const I18N = Object.freeze({
         loreHelp: 'Workers never see World Info on their own — it is delivered to the prose model only. With this enabled, every background run gets a relevance-ranked digest of the active books (world lore, NPC dossiers, MemoryBook summaries), capped by the budget above, so worker deltas stop contradicting established canon.',
         loreStatusOff: 'off',
         loreStatusNone: 'no books found',
-        loreStatusLine: '{books} · {entries} entries · ⚡ {tokens} tok',
+        loreStatusLine: '{books} · {entries} entries ({const} const / {key} key / {vec} vec) · ⚡ {tokens} tok',
         loreNoBooks: 'No lorebooks found',
         ctxLore: 'Lore context',
+        fieldLoreMode: 'How entries are picked',
+        loreModeRelevance: 'Relevance — rank the whole book against the scene',
+        loreModeStrict: 'Strict — only entries SillyTavern itself would trigger',
+        loreModeAll: 'Whole book — ignore activation, take everything',
+        loreModeHint: 'Relevance and Strict both read activation from the entry itself (constant / keys / selective logic). Vector-only entries have no keyword scan of their own, so they are matched by their keys.',
+        chkLoreIncludeVector: 'Include vector-only entries (matched by their keys)',
+        chkIncludeHidden: 'Hidden messages reach the workers',
+        includeHiddenHint: 'Narrator, system and comment messages inside the recent tail are passed to the workers as [hidden:type] lines. Slash-command and help noise is always skipped.',
+        labelBriefCheck: 'brief check:',
+        sceneDraftTitle: 'Scene Drafting Table',
+        sceneDraftIntro: 'Say what you actually see for this scene — the place, the weather, the thing you want on stage. The worker turns it into a filled scene card instead of inventing its own.',
+        sceneDraftHint: 'Your brief outranks the ledger: place, time and intent survive; the worker only sharpens the wording.',
+        phSceneBrief: 'e.g. Rain on the quay, the letter still sealed, Aria says nothing about her father…',
+        btnDraftScene: 'draft scene',
+        btnDraftSceneVariants: '3 variants',
+        sceneDraftResultsTitle: 'Scene drafts',
+        sceneDraftUntitled: 'Proposed scene',
+        btnApplySceneDraft: 'apply to ledger',
+        btnApplyDraftWithCue: 'apply + stage cue',
+        toastSceneDraftReady: '✓ {count} scene draft(s) ready — pick one',
+        toastSceneDraftApplied: '✓ Scene card updated from your brief',
+        toastSceneDraftAppliedCue: '✓ Scene card and stage cue updated',
+        toastSceneDraftEmpty: 'The worker returned no usable scene draft',
+        promptSceneDraftTitle: '5. Scene Drafting Table — Scene Cards from a Brief',
+        promptSceneDraftDesc: 'Runs when you press “draft scene” or “3 variants” on the Scene tab. Turns your own description of the scene into a filled scene card.',
+        promptSceneDraftTokens: 'Placeholders: {{user}}, {{char}}, {{lang_rule}}, {{lore_block}}',
         actPause: 'pause',
         actResume: 'resume',
         actMarkSetup: '+ setup',
@@ -774,6 +807,8 @@ const I18N = Object.freeze({
         statusBusyDecompose: '✦ Разбор идеи по этапам арки…',
         statusBusyBlind: '✦ Создание скрытой сюжетной арки…',
         statusBusyBrainstorm: '✦ Подготовка трёх вариантов арок…',
+        statusBusySceneDraft: '✦ Собираю карточку сцены…',
+        statusBusyBriefRepair: '✦ Бриф проигнорирован — переписываю строго по правилам автора…',
         statusUpdateFailed: 'Ошибка обновления',
         statusBusyToast: 'Уже выполняется фоновый запрос. Если он завис — нажми ⏹ Отменить в шапке окна.',
         sceneWord: 'Сцена',
@@ -849,9 +884,35 @@ const I18N = Object.freeze({
         loreHelp: 'Сами по себе воркеры World Info не видят — он уходит только писательской модели. Когда включено, каждый фоновый запуск получает дайджест активных книг (лор мира, досье NPC, сводки MemoryBook), отсортированный по релевантности и ограниченный бюджетом. Именно это не даёт дельтам воркеров противоречить устоявшемуся канону.',
         loreStatusOff: 'выключено',
         loreStatusNone: 'книги не найдены',
-        loreStatusLine: '{books} · записей: {entries} · ⚡ {tokens} ток.',
+        loreStatusLine: '{books} · записей: {entries} ({const} пост. / {key} ключ / {vec} вект.) · ⚡ {tokens} ток.',
         loreNoBooks: 'Лорбуков не найдено',
         ctxLore: 'Лор-контекст',
+        fieldLoreMode: 'Как отбирать записи',
+        loreModeRelevance: 'Релевантность — ранжировать всю книгу по сцене',
+        loreModeStrict: 'Строго — только записи, которые активировала бы сама SillyTavern',
+        loreModeAll: 'Вся книга — не проверять активацию, брать всё',
+        loreModeHint: '«Релевантность» и «Строго» читают активацию из самой записи (постоянная / ключи / селективная логика). У векторных записей нет собственного сканирования по ключам, поэтому они сопоставляются по своим ключам.',
+        chkLoreIncludeVector: 'Брать векторные записи (сопоставляя по их ключам)',
+        chkIncludeHidden: 'Скрытые сообщения доходят до воркеров',
+        includeHiddenHint: 'Сообщения narrator, system и comment внутри недавнего хвоста уходят воркерам строками [hidden:тип]. Служебный шум (slash-команды, справка) отбрасывается всегда.',
+        labelBriefCheck: 'сверка с брифом:',
+        sceneDraftTitle: 'Стол сцен',
+        sceneDraftIntro: 'Опиши, что ты на самом деле видишь в этой сцене — место, погоду, то, что должно быть на столе. Воркер превратит это в заполненную карточку сцены, а не придумает свою.',
+        sceneDraftHint: 'Твой бриф важнее леджера: место, время и замысел сохраняются, воркер только оттачивает формулировки.',
+        phSceneBrief: 'например: дождь на пристани, письмо всё ещё запечатано, Ария молчит об отце…',
+        btnDraftScene: 'собрать сцену',
+        btnDraftSceneVariants: '3 варианта',
+        sceneDraftResultsTitle: 'Варианты сцены',
+        sceneDraftUntitled: 'Предложенная сцена',
+        btnApplySceneDraft: 'применить в леджер',
+        btnApplyDraftWithCue: 'применить + задача на сцену',
+        toastSceneDraftReady: '✓ Вариантов сцены: {count} — выбери один',
+        toastSceneDraftApplied: '✓ Карточка сцены обновлена по твоему брифу',
+        toastSceneDraftAppliedCue: '✓ Карточка сцены и задача на сцену обновлены',
+        toastSceneDraftEmpty: 'Воркер не вернул пригодного варианта сцены',
+        promptSceneDraftTitle: '5. Стол сцен — карточки сцены из брифа',
+        promptSceneDraftDesc: 'Вызывается кнопками «собрать сцену» и «3 варианта» на вкладке сцены. Превращает твоё описание сцены в заполненную карточку.',
+        promptSceneDraftTokens: 'Плейсхолдеры: {{user}}, {{char}}, {{lang_rule}}, {{lore_block}}',
         actPause: 'пауза',
         actResume: 'возобновить',
         actMarkSetup: '+ предпосылка',
@@ -1392,6 +1453,22 @@ const HELP_TIPS = Object.freeze({
             title: 'Which books to read',
             body: 'Empty selection = auto-detect: the books selected globally in World Info, the book bound to the chat, and the character\'s own lorebook.\nPick one or more books to override that — useful when a MemoryBook or a world book is not selected globally but still matters to the scene.\nThe list is read live from SillyTavern, so a book created while the panel is open appears after a reload of the Extensions panel.',
         },
+        lore_modes: {
+            title: 'Keys, constants and vectors',
+            body: 'A World Info entry declares how it wakes up, and that setting lives in the book — not in this extension. We read it from the entry and respect it.\n• Constant: always on. It is canon for every scene and lands at the top of the digest.\n• Keyword (normal): fires only when its primary key appears in the scanned text; with selective logic the secondary keys must satisfy AND ANY / AND ALL / NOT ANY / NOT ALL.\n• Vectorized: SillyTavern activates these through embeddings and the Vectored World Info extension. A background worker cannot run an embedding search, so we match them by their keys and tag them [vec] — turn them off entirely if you would rather not have them at all.\n• Per-entry flags are honoured too: case sensitivity, whole-word matching, and /regex/ keys. Probability, sticky and cooldown are deliberately ignored — the digest should be stable canon, not a slot machine.\nModes: Relevance ranks the whole book by hits against the scene; Strict keeps only entries SillyTavern itself would trigger; Whole book ignores activation (useful for a small, curated book).',
+        },
+        hidden_messages: {
+            title: 'Hidden messages in the worker context',
+            body: 'In SillyTavern a hidden message is a system message — narrator lines, comments, and authorial notes. They are visible in the chat but never sent to the model as dialogue.\nWith this on, any hidden message sitting inside the recent tail reaches the workers as a [hidden:narrator] or [hidden:comment] line, so a note you typed for yourself actually informs the ledger instead of being ignored.\nHelp, welcome, slash-command, formatting and hotkey messages are always skipped: they are interface noise, not story.\nHidden messages do not eat into the context budget — the workers still get the full number of prose messages, plus whatever hidden lines fall inside that span.',
+        },
+        scene_draft: {
+            title: 'Drafting a scene from your own words',
+            body: 'The drafting table works like the Playwright\'s Desk, but for the scene card instead of the plot.\n• Write what you actually see: the place, the weather, who is there, the thing you want on stage. Rough Russian, half a sentence, a colour — anything works.\n• “draft scene” returns one filled card; “3 variants” returns three, differing in staging rather than in what you asked for.\n• Nothing is written until you press apply. Applying fills location, date/time, atmosphere, genre focus and notes; “apply + stage cue” also replaces the quiet instruction the prose model gets next turn.\n• Locked fields stay locked: a 🔒 location or clock is never overwritten by a draft.',
+        },
+        author_brief: {
+            title: 'The author brief is binding',
+            body: 'Whatever you type in the idea field is treated as a hard requirement, not a hint.\n• Every proposal must satisfy all of it; only the dramatic mechanism is allowed to differ between the three.\n• If you fix the number of setup scenes, that number is written into the schema and enforced after parsing — the worker cannot quietly return its own count.\n• Each proposal carries a “brief check” line that names, requirement by requirement, how it obeys you.\n• If the answer still ignores the brief, the extension makes one repair pass: the draft and the exact list of violations go back to the worker, and only the corrected set is shown. This costs one extra request — nothing is written to the ledger unless you accept a proposal.',
+        },
         scene_edit: {
             title: 'Display-first scene view',
             body: 'The Scene & Chronicle tab works like Cast & Knowledge: entries are shown as text, and nothing is editable until you press a button.\n• ✎ edit scene — scene number, location, atmosphere, genre focus and the extra note in one dialog.\n• ✎ edit inside a cast / off-stage / evidence card — one entry at a time.\n• ⏱ chronology keeps its own structured editor and the quick −1ч / +1ч / +15мин / +1день buttons.\nLocked fields (🔒) stay under your hand and are never overwritten by background workers.',
@@ -1585,6 +1662,22 @@ const HELP_TIPS = Object.freeze({
         lore_books: {
             title: 'Какие книги читать',
             body: 'Пустой выбор = автоопределение: книги, выбранные глобально в World Info, книга, привязанная к чату, и лорбук персонажа.\nВыберите одну или несколько книг, чтобы переопределить это — полезно, когда MemoryBook или мировая книга не выбраны глобально, но важны для сцены.\nСписок читается из SillyTavern на лету: книга, созданная при открытой панели, появится после повторного открытия панели Extensions.',
+        },
+        lore_modes: {
+            title: 'Ключи, постоянные и векторные записи',
+            body: 'Запись World Info сама объявляет, как она активируется — эта настройка живёт в книге, а не в расширении. Мы читаем её из записи и соблюдаем.\n• Постоянная (constant): включена всегда, это канон для каждой сцены, идёт в начало дайджеста.\n• Ключевая (обычная): срабатывает, только когда её основной ключ встречается в сканируемом тексте; при селективной логике вторичные ключи должны удовлетворить AND ANY / AND ALL / NOT ANY / NOT ALL.\n• Векторная (vectorized): SillyTavern активирует такие записи через эмбеддинги и расширение Vectored World Info. Фоновый воркер не может запустить векторный поиск, поэтому мы сопоставляем их по ключам и помечаем [vec]; если они не нужны вовсе — просто выключи их.\n• Учитываются и флаги записи: регистр, совпадение целых слов, ключи-регулярки /regex/. Вероятность, sticky и cooldown игнорируются намеренно: дайджест должен быть устойчивым каноном, а не рулеткой.\nРежимы: «Релевантность» ранжирует всю книгу по попаданиям в сцену; «Строго» оставляет только записи, которые активировала бы сама SillyTavern; «Вся книга» игнорирует активацию (удобно для маленькой выверенной книги).',
+        },
+        hidden_messages: {
+            title: 'Скрытые сообщения в контексте воркеров',
+            body: 'В SillyTavern скрытое сообщение — это системное сообщение: narrator, комментарии и авторские заметки. В чате они видны, но модели как реплики не уходят.\nКогда это включено, любое скрытое сообщение внутри недавнего хвоста доходит до воркеров строкой [hidden:narrator] или [hidden:comment] — заметка, написанная для себя, действительно влияет на леджер, а не теряется.\nСправка, приветствие, slash-команды, форматирование и горячие клавиши отбрасываются всегда: это шум интерфейса, а не история.\nСкрытые сообщения не съедают бюджет контекста: воркеры по-прежнему получают полное число реплик прозы плюс скрытые строки внутри этого промежутка.',
+        },
+        scene_draft: {
+            title: 'Сцена из твоих собственных слов',
+            body: 'Стол сцен работает как стол драматурга, только для карточки сцены, а не для сюжета.\n• Пиши то, что реально видишь: место, погоду, кто там, что должно быть на столе. Черновой язык, полфразы, цвет — годится всё.\n• «собрать сцену» вернёт одну заполненную карточку, «3 варианта» — три, различающиеся постановкой, а не тем, что ты просил.\n• Ничего не пишется, пока не нажмёшь «применить». Применение заполняет место, дату/время, атмосферу, жанровый фокус и заметки; «применить + задача на сцену» ещё и заменяет тихую инструкцию, которую писательская модель получит на следующем ходу.\n• Заблокированные поля остаются заблокированными: 🔒 место или часы черновик не перезапишет.',
+        },
+        author_brief: {
+            title: 'Бриф автора — обязателен',
+            body: 'Всё, что ты напишешь в поле идеи, считается жёстким требованием, а не пожеланием.\n• Каждый вариант обязан ему соответствовать; различаться может только драматургический механизм.\n• Если ты фиксируешь число сцен подготовки, это число попадает в схему и принудительно применяется после разбора ответа — воркер не сможет тихо вернуть своё.\n• У каждого варианта есть строка «сверка с брифом», где по пунктам сказано, как он тебе подчиняется.\n• Если ответ всё равно проигнорировал бриф, расширение делает один проход починки: черновик и точный список нарушений уходят обратно воркеру, и показывается только исправленный набор. Это стоит одного лишнего запроса — в леджер ничего не пишется, пока ты не примешь вариант.',
         },
         scene_edit: {
             title: 'Вкладка сцены: сначала чтение',
@@ -1958,7 +2051,7 @@ function getSettings() {
     if (!s.customPrompts || typeof s.customPrompts !== 'object') {
         s.customPrompts = deepClone(DEFAULT_SETTINGS.customPrompts);
     } else {
-        for (const k of ['pulse', 'director', 'decompose', 'brainstorm']) {
+        for (const k of ['pulse', 'director', 'decompose', 'brainstorm', 'sceneDraft']) {
             if (typeof s.customPrompts[k] !== 'string') {
                 s.customPrompts[k] = '';
             }
@@ -3517,8 +3610,10 @@ async function testSavedConnection(connOrId) {
  */
 const LORE_CACHE_TTL = 45000;
 const LORE_ENTRY_CHAR_CAP = 900;
-const loreBookCache = new Map();   // book name -> { at, entries }
-let loreSnapshot = { text: '', tokens: 0, books: [], entries: 0, at: 0 };
+/* Selective-logic codes, mirroring SillyTavern's world_info_logic. */
+const LORE_LOGIC = Object.freeze({ AND_ANY: 0, NOT_ALL: 1, NOT_ANY: 2, AND_ALL: 3 });
+const loreBookCache = new Map();   // book name -> { at, signature, entries }
+let loreSnapshot = { text: '', tokens: 0, books: [], entries: 0, kinds: { constant: 0, key: 0, vector: 0 }, at: 0 };
 
 function getLoreBookNames() {
     try {
@@ -3555,6 +3650,25 @@ function detectActiveLoreBooks() {
     return [...names].filter(Boolean);
 }
 
+/** World Info keys arrive either as arrays or as comma-separated strings (legacy books). */
+function normalizeLoreKeys(value) {
+    if (Array.isArray(value)) return value.filter(Boolean).map(String).map((k) => k.trim()).filter(Boolean);
+    if (typeof value === 'string' && value.trim()) {
+        return value.split(',').map((k) => k.trim()).filter(Boolean);
+    }
+    return [];
+}
+
+function escapeLoreRegex(str) {
+    return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function loreEntryKind(entry) {
+    if (entry.constant) return 'constant';
+    if (entry.vectorized) return 'vector';
+    return 'key';
+}
+
 async function loadLoreBookEntries(name) {
     if (!name) return [];
     const now = Date.now();
@@ -3568,17 +3682,30 @@ async function loadLoreBookEntries(name) {
             const data = await ctx.loadWorldInfo(name);
             const raw = (data && typeof data === 'object' && data.entries) ? data.entries : {};
             entries = Object.entries(raw).map(([uid, e]) => {
-                const keys = Array.isArray(e?.key) ? e.key.filter(Boolean).map(String) : [];
+                const keys = normalizeLoreKeys(e?.key);
+                const keysSecondary = normalizeLoreKeys(e?.keysecondary);
                 const title = String(e?.comment || keys[0] || `#${uid}`).trim();
+                const selectiveLogic = Number(
+                    e?.selectiveLogic ?? e?.extensions?.selectiveLogic ?? LORE_LOGIC.AND_ANY,
+                );
                 return {
                     uid: String(uid),
                     book: name,
                     title,
                     content: String(e?.content || '').trim(),
                     keys,
+                    keysSecondary,
+                    // Activation semantics, exactly as the entry is configured in the World Info editor
                     constant: Boolean(e?.constant),
+                    vectorized: Boolean(e?.vectorized ?? e?.extensions?.vectorized),
+                    selective: Boolean(e?.selective) || keysSecondary.length > 0,
+                    selectiveLogic: Number.isFinite(selectiveLogic) ? selectiveLogic : LORE_LOGIC.AND_ANY,
+                    matchWholeWords: Boolean(e?.matchWholeWords ?? e?.extensions?.match_whole_words),
+                    caseSensitive: Boolean(e?.caseSensitive ?? e?.extensions?.case_sensitive),
+                    probability: Number(e?.probability ?? e?.extensions?.probability ?? 100) || 100,
+                    useProbability: Boolean(e?.useProbability ?? e?.extensions?.useProbability ?? false),
                     order: Number(e?.order) || 100,
-                    disabled: Boolean(e?.disable),
+                    disabled: Boolean(e?.disable ?? e?.enabled === false),
                 };
             }).filter((e) => e.content && !e.disabled);
         }
@@ -3590,72 +3717,144 @@ async function loadLoreBookEntries(name) {
     return entries;
 }
 
+/** Single-key matcher: same rules the entry itself declares (case, whole words, regex keys). */
+function matchLoreKey(haystack, key, entry = {}) {
+    const needle = String(key || '').trim();
+    if (!needle) return false;
+
+    // A key wrapped in /…/ is a regular expression, exactly like in SillyTavern
+    const regexMatch = needle.match(/^\/(.+)\/([gimsuy]*)$/);
+    if (regexMatch) {
+        try {
+            return new RegExp(regexMatch[1], regexMatch[2].replace('g', '')).test(haystack);
+        } catch {
+            return false;
+        }
+    }
+
+    const caseSensitive = Boolean(entry.caseSensitive);
+    const hay = caseSensitive ? haystack : haystack.toLowerCase();
+    const needleNorm = caseSensitive ? needle : needle.toLowerCase();
+
+    if (entry.matchWholeWords && !/\s/.test(needleNorm)) {
+        const re = new RegExp(`(?:^|[^\\p{L}\\p{N}_])${escapeLoreRegex(needleNorm)}(?:$|[^\\p{L}\\p{N}_])`, 'u');
+        return re.test(hay);
+    }
+    return hay.includes(needleNorm);
+}
+
 /**
- * Relevance ranking. Deliberately dumb and cheap: substring hits of entry keys against the
- * recent scene + the names currently on stage, with constant entries as a fallback.
+ * Would SillyTavern itself activate this entry against the given text?
+ * constant -> always; keyword entries -> primary key, then the selective secondary logic;
+ * vector-only entries cannot be reproduced without an embeddings endpoint.
  */
-function rankLoreEntries(entries, { haystack = '', focusNames = new Set() } = {}) {
-    const hay = String(haystack || '').toLowerCase();
+function isLoreEntryActivated(entry, haystack) {
+    if (entry.constant) return true;
+    if (!entry.keys.length) return false;
+    if (!entry.keys.some((k) => matchLoreKey(haystack, k, entry))) return false;
+    if (!entry.selective || !entry.keysSecondary.length) return true;
+
+    const hits = entry.keysSecondary.filter((k) => matchLoreKey(haystack, k, entry)).length;
+    switch (entry.selectiveLogic) {
+        case LORE_LOGIC.AND_ALL: return hits === entry.keysSecondary.length;
+        case LORE_LOGIC.NOT_ALL: return hits !== entry.keysSecondary.length;
+        case LORE_LOGIC.NOT_ANY: return hits === 0;
+        case LORE_LOGIC.AND_ANY:
+        default: return hits > 0;
+    }
+}
+
+/**
+ * Relevance ranking plus ST-compatible activation.
+ * mode: 'relevance' (rank everything, activation is a bonus) | 'strict' (only entries ST would trigger) | 'all' (whole book)
+ */
+function rankLoreEntries(entries, { haystack = '', focusNames = new Set(), mode = 'relevance', includeVector = true } = {}) {
+    const hay = String(haystack || '');
     const focus = [...focusNames].map((n) => String(n || '').toLowerCase()).filter((n) => n.length >= 2);
 
-    return entries.map((e) => {
+    const scored = entries.map((e) => {
+        const active = isLoreEntryActivated(e, hay);
+        const kind = loreEntryKind(e);
         let score = 0;
+        if (active) score += 10;
         if (e.constant) score += 4;
+        if (kind === 'vector') score -= 2; // matched by keys, not by the real vector scan
         for (const key of e.keys) {
             const k = String(key || '').toLowerCase().trim();
             if (k.length < 3) continue;
-            if (hay.includes(k)) score += 6;
+            if (matchLoreKey(hay, key, e)) score += 6;
             if (focus.some((f) => f === k || f.includes(k) || k.includes(f))) score += 8;
+        }
+        for (const key of e.keysSecondary) {
+            if (matchLoreKey(hay, key, e)) score += 2;
         }
         const title = e.title.toLowerCase();
         if (focus.some((f) => title.includes(f))) score += 5;
-        return { entry: e, score };
-    }).sort((a, b) => (b.score - a.score) || (a.entry.order - b.entry.order));
+        return { entry: e, score, active, kind };
+    });
+
+    const kept = scored.filter((x) => {
+        if (mode === 'all') return true;
+        // vector-only entries cannot be reproduced without embeddings, so they are opt-out
+        if (x.entry.vectorized && !includeVector) return false;
+        if (x.active || x.entry.constant) return true;
+        if (mode === 'strict') return false;
+        // relevance mode: an entry that matched nothing at all is not worth a slot
+        return x.score > 0;
+    });
+
+    return kept.sort((a, b) => (b.score - a.score) || (a.entry.order - b.entry.order));
 }
 
-function buildLoreDigest(entries, options = {}) {
+function buildLoreDigest(ranked, options = {}) {
     const maxTokens = Math.max(0, Number(options.maxTokens) || 0);
-    if (!entries.length || maxTokens <= 0) return { text: '', tokens: 0, used: [], entries: 0 };
+    if (!ranked.length || maxTokens <= 0) {
+        return { text: '', tokens: 0, used: [], entries: 0, kinds: { constant: 0, key: 0, vector: 0 } };
+    }
 
     const header = options.header || '[LORE CONTEXT — WORLD INFO / MEMORYBOOKS]\nCanonical background the prose already knows. Never contradict it, never invent against it, and never reveal a fact that has not surfaced on stage yet.';
     const lines = [];
     const used = [];
+    const kinds = { constant: 0, key: 0, vector: 0 };
     let tokens = 0;
     let count = 0;
 
-    for (const { entry } of entries) {
+    for (const item of ranked) {
+        const entry = item.entry || item;
+        const kind = item.kind || loreEntryKind(entry);
+        const tag = kind === 'constant' ? 'const' : kind === 'vector' ? 'vec' : 'key';
         let body = entry.content.replace(/\s+/g, ' ').trim();
         if (body.length > LORE_ENTRY_CHAR_CAP) body = `${body.slice(0, LORE_ENTRY_CHAR_CAP - 1).trimEnd()}…`;
-        const line = `• ${entry.book} › ${entry.title}: ${body}`;
+        const line = `• [${tag}] ${entry.book} › ${entry.title}: ${body}`;
         const lineTokens = estimateTokensSync(line) + 1;
         if (count > 0 && tokens + lineTokens > maxTokens) break;
         lines.push(line);
         if (!used.includes(entry.book)) used.push(entry.book);
+        kinds[kind] += 1;
         tokens += lineTokens;
         count += 1;
     }
 
-    if (!lines.length) return { text: '', tokens: 0, used: [], entries: 0 };
-    return { text: `${header}\n${lines.join('\n')}`, tokens, used, entries: count };
+    if (!lines.length) return { text: '', tokens: 0, used: [], entries: 0, kinds };
+    return { text: `${header}\n${lines.join('\n')}`, tokens, used, entries: count, kinds };
 }
 
 /** Builds the digest snapshot the (synchronous) prompt builders read. */
 async function refreshLoreContext(settings = null, state = null) {
-    const cfg = settings || getSettings();
-    if (!cfg.loreEnabled) {
-        loreSnapshot = { text: '', tokens: 0, books: [], entries: 0, at: Date.now() };
+    const emptySnapshot = () => {
+        loreSnapshot = { text: '', tokens: 0, books: [], entries: 0, kinds: { constant: 0, key: 0, vector: 0 }, at: Date.now() };
         return loreSnapshot;
-    }
+    };
+
+    const cfg = settings || getSettings();
+    if (!cfg.loreEnabled) return emptySnapshot();
 
     const chosen = Array.isArray(cfg.loreBooks) ? cfg.loreBooks.filter(Boolean) : [];
     const available = getLoreBookNames();
     const names = (chosen.length ? chosen : detectActiveLoreBooks())
         .filter((n) => !available.length || available.includes(n) || chosen.includes(n));
 
-    if (!names.length) {
-        loreSnapshot = { text: '', tokens: 0, books: [], entries: 0, at: Date.now() };
-        return loreSnapshot;
-    }
+    if (!names.length) return emptySnapshot();
 
     const all = [];
     for (const name of names) {
@@ -3675,7 +3874,7 @@ async function refreshLoreContext(settings = null, state = null) {
     if (st?.scene?.location) focusNames.add(String(st.scene.location).split(/[,.(]/)[0]);
 
     const recentText = typeof getRecentChatExcerpt === 'function'
-        ? getRecentChatExcerpt(Math.max(4, Number(cfg.contextMessagesForPulse) || 6))
+        ? getRecentChatExcerpt(Math.max(4, Number(cfg.contextMessagesForPulse) || 6), { includeHidden: true })
         : '';
     const keywords = [
         st?.scene?.location, st?.scene?.atmosphere, st?.scene?.dateTime,
@@ -3683,14 +3882,25 @@ async function refreshLoreContext(settings = null, state = null) {
         ...(st?.chronicle?.unresolved || []).map((u) => u?.question),
     ].filter(Boolean).join(' \n ');
 
-    const ranked = rankLoreEntries(all, { haystack: `${keywords}\n${recentText}`, focusNames });
-    const digest = buildLoreDigest(ranked, { maxTokens: Number(cfg.loreMaxTokens) || 700 });
+    const mode = ['relevance', 'strict', 'all'].includes(cfg.loreMode) ? cfg.loreMode : 'relevance';
+    const ranked = rankLoreEntries(all, {
+        haystack: `${keywords}\n${recentText}`,
+        focusNames,
+        mode,
+        includeVector: cfg.loreIncludeVector !== false,
+    });
+    // an explicit 0 is a real value here: it mutes the digest without switching the feature off
+    const budget = cfg.loreMaxTokens === 0 || cfg.loreMaxTokens === '0' ? 0 : (Number(cfg.loreMaxTokens) || 700);
+    const digest = buildLoreDigest(ranked, { maxTokens: budget });
 
     loreSnapshot = {
         text: digest.text,
         tokens: digest.tokens,
         books: digest.used,
         entries: digest.entries,
+        kinds: digest.kinds,
+        mode,
+        scanned: all.length,
         at: Date.now(),
     };
     return loreSnapshot;
@@ -4215,9 +4425,16 @@ CRITICAL: "currentSetup.clue" will be handed to the prose model during early sce
 
     brainstorm: `You are Actave — playwright, witness, and watchmaker of stories. You have read far too many predictable plots to tolerate clichés, soap-opera coincidences, or toothless drama.
 Propose {{count}} distinct, structurally sound plot arcs rooted directly in the cast's psychology, blind spots, power dynamics, and setting. Treat all themes without flinching or moralizing.
+OBEDIENCE TO THE AUTHOR: if the author supplied a brief, every single proposal must satisfy all of it. The brief outranks your own taste. Vary only the dramatic mechanism, never the assignment.
 {{blind_note}}
 {{lang_rule}}
 Every "currentSetup.clue" must be a subtle observable detail with zero spoilers for the prose model.`,
+
+    sceneDraft: `You are Actave at the drafting table — you turn a co-author's impression of the next scene into a usable, concrete scene card.
+The author's brief is binding: keep their place, time, mood, cast and intent. You never swap in a different scene and you never water down what they asked for.
+You only fill the scene card: where it happens, when it happens, what it feels like, which thread of the story it serves, and (optionally) what the prose model should quietly do there.
+Absolute style rules: dry, tactile, in-world. No purple prose, no summaries of what already happened, no spoilers beyond what the brief itself contains.
+{{lang_rule}}`,
 });
 
 const WORKER_JSON_SCHEMA_PREVIEWS = Object.freeze({
@@ -4247,6 +4464,19 @@ const WORKER_JSON_SCHEMA_PREVIEWS = Object.freeze({
   "requiredSetups": 2,
   "currentSetup": { "clue": "Spoiler-free observable detail", "opportunityWindow": "When it fits naturally" },
   "payoffWindow": "Dramatic condition when the final reveal should fire"
+}`,
+    sceneDraft: `{
+  "drafts": [
+    {
+      "location": "Exact place",
+      "dateTime": "Concrete Date, Weekday · HH:MM (or null to keep the current one)",
+      "atmosphere": "Sensory mood in one line",
+      "genreFocus": "Detective | Political | Adventure | World-driven | Character-driven | Other",
+      "sceneNotes": "What this scene must accomplish, spoiler-free",
+      "stageCue": { "mode": "breathe|seed|pressure|payoff|nudge", "writerInstruction": "...", "opportunityWindow": "..." },
+      "rationale": "Why this honours the brief (1-2 sentences)"
+    }
+  ]
 }`,
     brainstorm: `{
   "proposals": [
@@ -4589,23 +4819,66 @@ ${langLock(settings.stateLanguage)}`;
 /**
  * Worker #3B: Actave at the Playwright's Desk — Arc Pitches & Blind Twists
  */
-function buildWorkshopBrainstormPrompts({ count = 3, blindMode = false, userGuidance = '', state, recentMessages, charContext, settings, userName, charName }) {
+function clampSeedCount(value, fallback = 2) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return Math.max(1, Math.min(8, Number(fallback) || 2));
+    return Math.max(1, Math.min(8, Math.round(n)));
+}
+
+function buildWorkshopBrainstormPrompts({ count = 3, blindMode = false, userGuidance = '', requiredSeeds = null, repair = null, state, recentMessages, charContext, settings, userName, charName }) {
     const langRule = langInstruction(settings.stateLanguage);
+    const brief = String(userGuidance || '').trim();
+    const seeds = clampSeedCount(requiredSeeds, settings.defaultRequiredSeeds || 2);
+    const total = Math.max(1, Math.min(8, Number(count) || 3));
     const blindNote = blindMode
         ? 'NOTE: This arc will be sealed directly behind the Spoiler Shield to surprise the human player. Keep "publicHint" intriguing yet strictly non-spoilery.'
         : '';
 
-    const systemPrompt = resolveWorkerSystemPrompt('brainstorm', settings, {
+    const basePrompt = resolveWorkerSystemPrompt('brainstorm', {
         userName,
         charName,
         langRule,
-        count,
+        count: total,
         blindNote,
         loreBlock: getLoreBlock(),
     });
 
-    const guidanceBlock = userGuidance && userGuidance.trim()
-        ? `\nOPTIONAL AUTHOR STEERING NOTE:\n"""\n${userGuidance.trim()}\n"""\n`
+    const obedienceRule = brief
+        ? `
+
+BINDING AUTHOR BRIEF — this outranks everything else in this request:
+- Every one of the ${total} proposals must satisfy EVERY requirement of the author's brief.
+- If the brief fixes how many setup scenes come before the payoff, use exactly ${seeds} for all proposals.
+- The proposals may differ ONLY in the dramatic mechanism that delivers the brief. Subject, characters, dramatic intent and staging constraints stay identical.
+- A proposal that ignores or softens any requirement is a failed answer — do not deliver it.
+- Fill "briefCheck" with the concrete way that specific proposal satisfies each requirement of the brief.`
+        : '';
+
+    const systemPrompt = `${basePrompt}${obedienceRule}`.trim();
+
+    const briefBlock = brief
+        ? `[AUTHOR BRIEF — BINDING FOR ALL PROPOSALS]
+"""
+${brief}
+"""
+REQUIREMENTS CHECKLIST — every proposal must pass all of it:
+1. Same subject, same characters, same dramatic intent as the brief.
+2. Exactly ${seeds} setup scene(s) before the payoff.
+3. Nothing the brief explicitly excludes, forbids or wants avoided.
+4. "briefCheck" must name, requirement by requirement, how this proposal delivers it.
+`
+        : '';
+
+    const repairBlock = repair && Array.isArray(repair.problems) && repair.problems.length
+        ? `
+YOUR PREVIOUS ANSWER FAILED THESE CHECKS:
+${repair.problems.map((p) => `- ${p}`).join('\n')}
+
+THE DRAFT YOU RETURNED EARLIER:
+${JSON.stringify(repair.draft || []).slice(0, 6000)}
+
+Rewrite the COMPLETE set of ${total} proposals so that every check passes. Keep the good parts of the draft, fix the parts that broke the brief, and return the same JSON schema.
+`
         : '';
 
     const userPrompt = `PROTAGONIST: ${userName} | MAIN CHARACTER: ${charName}
@@ -4617,11 +4890,14 @@ ${(state.chronicle?.threads || []).map((t) => `- ${t.title}: ${t.secretPayoff}`)
 
 EPISTEMIC LEDGER & BLIND SPOTS:
 ${JSON.stringify(state.knowledgeState?.characters || [], null, 2)}
-${guidanceBlock}
+
+${briefBlock}${repairBlock}
+REQUIRED SETUP SCENES BEFORE PAYOFF FOR EVERY PROPOSAL: ${seeds}
+
 RECENT STORY EXCHANGE:
 ${recentMessages || '(beginning of story)'}
 
-Return ONLY a valid JSON object:
+Return ONLY a valid JSON object with exactly ${total} proposals:
 {
   "proposals": [
     {
@@ -4629,7 +4905,8 @@ Return ONLY a valid JSON object:
       "publicHint": "Spoiler-free enigmatic label",
       "pitch": "1–2 dry sentences on why this sharpens the story",
       "secretPayoff": "Full hidden twist / dramatic resolution",
-      "requiredSetups": ${settings.defaultRequiredSeeds || 2},
+      "requiredSetups": ${seeds},
+      "briefCheck": "Requirement by requirement: how this proposal honours the author's brief",
       "currentSetup": {
         "clue": "Subtle first setup detail (zero spoilers!)",
         "opportunityWindow": "When to place this detail naturally"
@@ -4641,7 +4918,112 @@ Return ONLY a valid JSON object:
 
 ${langLock(settings.stateLanguage)}`;
 
-    return { systemPrompt, userPrompt };
+    return { systemPrompt, userPrompt, seeds, total };
+}
+
+/** Strips the common brain-dead failure: a brief that never left the prompt unread. */
+function validateBrainstormProposals(proposals, { count = 3, requiredSeeds = 2, brief = '' } = {}) {
+    const problems = [];
+    if (!Array.isArray(proposals) || proposals.length === 0) {
+        return ['The answer contained no proposals at all.'];
+    }
+    if (proposals.length !== count) {
+        problems.push(`Expected exactly ${count} proposals, received ${proposals.length}.`);
+    }
+    if (brief) {
+        proposals.forEach((p, i) => {
+            const check = String(p?.briefCheck || '').trim();
+            if (check.length < 12) {
+                problems.push(`Proposal ${i + 1} ("${String(p?.title || 'untitled').slice(0, 60)}") did not explain how it satisfies the author's brief.`);
+            }
+            const setups = Number(p?.requiredSetups ?? p?.requiredSeeds);
+            if (setups !== Number(requiredSeeds)) {
+                problems.push(`Proposal ${i + 1} ("${String(p?.title || 'untitled').slice(0, 60)}") uses ${Number.isFinite(setups) ? setups : 'no'} setup scenes instead of the requested ${requiredSeeds}.`);
+            }
+        });
+    }
+    return problems;
+}
+
+function normalizeBrainstormProposals(rawProposals, settings, seeds) {
+    return (Array.isArray(rawProposals) ? rawProposals : []).map((p) => {
+        const setupObj = p?.currentSetup || p?.currentBreadcrumb || {};
+        return {
+            title: String(p?.title || tr('unnamedArc')).trim(),
+            publicHint: String(p?.publicHint || 'Sealed Undercurrent').trim(),
+            pitch: String(p?.pitch || '').trim(),
+            secretPayoff: String(p?.secretPayoff || '').trim(),
+            briefCheck: String(p?.briefCheck || '').trim(),
+            requiredSeeds: clampSeedCount(seeds ?? p?.requiredSetups ?? p?.requiredSeeds, seeds),
+            firstClue: String(p?.firstClue || setupObj.clue || '').trim(),
+            opportunityWindow: String(p?.opportunityWindow || setupObj.opportunityWindow || 'In a quiet pause').trim(),
+            payoffWindow: String(p?.payoffWindow || 'When dramatically earned').trim(),
+        };
+    });
+}
+
+/**
+ * Scene drafting worker: turns the author's own impression of the next scene into a usable scene card.
+ * Rides on the Stage Director transport, so no extra API plumbing and no extra tokens elsewhere.
+ */
+function buildSceneDraftPrompts({ brief = '', count = 1, state, recentMessages, charContext, settings, userName, charName }) {
+    const langRule = langInstruction(settings.stateLanguage);
+    const total = Math.max(1, Math.min(3, Number(count) || 1));
+    const cleanBrief = String(brief || '').trim();
+
+    const systemPrompt = resolveWorkerSystemPrompt('sceneDraft', {
+        userName,
+        charName,
+        langRule,
+        count: total,
+        loreBlock: getLoreBlock(),
+    });
+
+    const sc = state?.scene || {};
+    const cast = (sc.presentCharacters || []).map((c) => `- ${c.name}${c.status ? ` — ${c.status}` : ''}`).join('\n') || '(nobody recorded yet)';
+
+    const userPrompt = `PROTAGONIST: ${userName} | MAIN CHARACTER: ${charName}
+CHARACTER / WORLD CONTEXT:
+${charContext || '(none)'}
+
+CURRENT SCENE CARD:
+Number: ${Number(sc.sceneNumber) || 1}
+Location: ${sc.location || '(unknown)'}
+Time: ${sc.dateTime || '(unknown)'}
+Atmosphere: ${sc.atmosphere || '(unset)'}
+Genre focus: ${state?.chronicle?.storyType || 'Character-driven'}
+Notes: ${sc.sceneNotes || '(none)'}
+On stage:
+${cast}
+
+OPEN QUESTIONS: ${(state?.chronicle?.unresolved || []).map((u) => u.question).join('; ') || 'none'}
+PLOT ARCS: ${(state?.chronicle?.threads || []).filter((t) => !t.spoilerHidden).map((t) => `${t.title} [${t.phase}]`).join('; ') || 'none'}
+
+AUTHOR'S BRIEF FOR THIS SCENE — BINDING:
+"""
+${cleanBrief || '(no brief: propose the scene that the current story state demands)'}
+"""
+
+Write ${total} distinct scene card${total > 1 ? 's' : ''}. Each one must satisfy EVERY point of the brief: same place, same time, same mood, same intent, same cast. Where the brief is silent, infer from the ledger and the recent exchange.
+
+Return ONLY a valid JSON object:
+{
+  "drafts": [
+    {
+      "location": "Exact place, physical and specific",
+      "dateTime": "Concrete Date, Weekday · HH:MM (part) — or null to keep the current one",
+      "atmosphere": "One line of sensory mood",
+      "genreFocus": "Character-driven | Detective | Political | Adventure | World-driven | Other",
+      "sceneNotes": "What this scene must accomplish, spoiler-free",
+      "stageCue": { "mode": "breathe|seed|pressure|payoff|nudge", "writerInstruction": "quiet instruction for the prose model", "opportunityWindow": "when it lands naturally" },
+      "rationale": "1-2 dry sentences on how this honours the brief"
+    }
+  ]
+}
+
+${langLock(settings.stateLanguage)}`;
+
+    return { systemPrompt, userPrompt, total };
 }
 
 /* ================= Core Engine, Reducers & Outlet/Prompt Bridge ================= */
@@ -4881,23 +5263,75 @@ function discardStaleResult(token, state = null) {
     return null;
 }
 
-function getRecentChatExcerpt(maxMessages = 6) {
+/* Hidden (system) messages that are pure UI noise — never worth sending to a worker. */
+const HIDDEN_MESSAGE_NOISE = new Set([
+    'help', 'welcome', 'empty', 'slash_commands', 'formatting', 'hotkeys', 'macros', 'welcome_prompt', 'welcomePrompt',
+]);
+
+function getHiddenMessageType(message) {
+    const type = message?.extra?.type;
+    return typeof type === 'string' && type ? type : 'system';
+}
+
+function isUsefulHiddenMessage(message) {
+    if (!message?.is_system) return false;
+    if (typeof message.mes !== 'string' || !message.mes.trim()) return false;
+    return !HIDDEN_MESSAGE_NOISE.has(getHiddenMessageType(message));
+}
+
+/**
+ * Recent chat, formatted for the workers.
+ * options.includeHidden — also pull in hidden (system / narrator / comment) messages that sit inside the
+ * same tail, so authorial notes actually reach the ledger instead of dying in the chat view.
+ */
+function getRecentChatExcerpt(maxMessages = 6, options = {}) {
     const context = SillyTavern.getContext();
     const chat = context.chat;
     if (!Array.isArray(chat) || chat.length === 0) return '';
 
-    const slice = chat
-        .filter((m) => m && !m.is_system && typeof m.mes === 'string')
-        .slice(-Math.max(1, maxMessages));
+    const limit = Math.max(1, Number(maxMessages) || 6);
+    const settings = options.settings || safeGetSettings();
+    const includeHidden = options.includeHidden ?? (settings?.includeHiddenMessages !== false);
+
+    const prose = [];
+    for (let i = 0; i < chat.length; i += 1) {
+        const m = chat[i];
+        if (m && !m.is_system && typeof m.mes === 'string') prose.push(i);
+    }
+
+    // hidden messages must not eat into the prose budget: keep every hidden line that falls inside the tail
+    const startIndex = prose.length > limit ? prose[prose.length - limit] : 0;
+    const slice = [];
+    for (let i = startIndex; i < chat.length; i += 1) {
+        const m = chat[i];
+        if (!m || typeof m.mes !== 'string') continue;
+        if (m.is_system) {
+            if (includeHidden && isUsefulHiddenMessage(m)) slice.push(m);
+            continue;
+        }
+        slice.push(m);
+    }
 
     return slice
         .map((m) => {
-            const speaker = m.name || (m.is_user ? context.name1 || 'User' : context.name2 || 'Character');
             const cleaned = cleanMessageText(m.mes);
+            if (m.is_system) {
+                return `[hidden:${getHiddenMessageType(m)}]:\n${cleaned}`;
+            }
+            const speaker = m.name || (m.is_user ? context.name1 || 'User' : context.name2 || 'Character');
             return `[${speaker}]:\n${cleaned}`;
         })
         .filter((s) => s.trim().length > 0)
         .join('\n\n---\n\n');
+}
+
+/** Settings accessor that never throws inside prompt assembly. */
+function safeGetSettings() {
+    try {
+        return getSettings();
+    } catch {
+        return null;
+    }
 }
 
 function getCharacterSummary() {
@@ -5979,7 +6413,7 @@ async function workshopCreateThreadFromIdea(arg1, arg2) {
     }
 }
 
-async function workshopBrainstorm({ blindTwist = false, blindInsert = false, userGuidance = '' } = {}) {
+async function workshopBrainstorm({ blindTwist = false, blindInsert = false, userGuidance = '', requiredSeeds = null } = {}) {
     if (engineStatus.busy) throw new Error(tr('statusBusyToast'));
     const isBlind = Boolean(blindTwist || blindInsert);
 
@@ -6001,17 +6435,24 @@ async function workshopBrainstorm({ blindTwist = false, blindInsert = false, use
         const recent = getRecentChatExcerpt(8);
         const charContext = getCharacterSummary();
         await refreshLoreContext(settings, state);
-        const { systemPrompt, userPrompt } = buildWorkshopBrainstormPrompts({
-            count: isBlind ? 1 : 3,
+
+        const total = isBlind ? 1 : 3;
+        const seeds = clampSeedCount(requiredSeeds, settings.defaultRequiredSeeds || 2);
+        const brief = String(userGuidance || '').trim();
+        const promptArgs = {
+            count: total,
             blindMode: isBlind,
-            userGuidance,
+            userGuidance: brief,
+            requiredSeeds: seeds,
             state,
             recentMessages: recent,
             charContext,
             settings,
             userName: context.name1 || 'User',
             charName: context.name2 || 'Character',
-        });
+        };
+
+        const { systemPrompt, userPrompt } = buildWorkshopBrainstormPrompts(promptArgs);
 
         const rawReply = await callWorkerLLM('workshop', { systemPrompt, userPrompt, signal });
         if (!isChatTokenLive(token)) return discardStaleResult(token);
@@ -6020,19 +6461,35 @@ async function workshopBrainstorm({ blindTwist = false, blindInsert = false, use
             ? parsed.proposals
             : (parsed && typeof parsed === 'object' && parsed.title ? [parsed] : []);
 
-        const normalizedProposals = rawProposals.map((p) => {
-            const setupObj = p.currentSetup || p.currentBreadcrumb || {};
-            return {
-                title: String(p.title || tr('unnamedArc')).trim(),
-                publicHint: String(p.publicHint || 'Sealed Undercurrent').trim(),
-                pitch: String(p.pitch || '').trim(),
-                secretPayoff: String(p.secretPayoff || '').trim(),
-                requiredSeeds: Math.max(1, Number(p.requiredSetups ?? p.requiredSeeds) || Number(settings.defaultRequiredSeeds) || 2),
-                firstClue: String(p.firstClue || setupObj.clue || '').trim(),
-                opportunityWindow: String(p.opportunityWindow || setupObj.opportunityWindow || 'In a quiet pause').trim(),
-                payoffWindow: String(p.payoffWindow || 'When dramatically earned').trim(),
-            };
-        });
+        let normalizedProposals = normalizeBrainstormProposals(rawProposals, settings, seeds);
+
+        // The brief is binding: if the draft ignored it, ask once more with the failures spelled out.
+        if (!isBlind && brief && settings.briefRepair !== false) {
+            const problems = validateBrainstormProposals(normalizedProposals, { count: total, requiredSeeds: seeds, brief });
+            if (problems.length) {
+                setStatus({ busy: true, worker: 'workshop', label: tr('statusBusyBriefRepair'), lastError: null });
+                const repairPrompts = buildWorkshopBrainstormPrompts({
+                    ...promptArgs,
+                    repair: { draft: rawProposals.length ? rawProposals : normalizedProposals, problems },
+                });
+                const repairReply = await callWorkerLLM('workshop', {
+                    systemPrompt: repairPrompts.systemPrompt,
+                    userPrompt: repairPrompts.userPrompt,
+                    signal,
+                });
+                if (!isChatTokenLive(token)) return discardStaleResult(token);
+                const repairParsed = extractJsonObject(repairReply);
+                const repaired = normalizeBrainstormProposals(
+                    Array.isArray(repairParsed.proposals) ? repairParsed.proposals : [],
+                    settings,
+                    seeds,
+                );
+                if (repaired.length) normalizedProposals = repaired;
+            }
+        }
+
+        // the requested setup count is the author's number, not the model's opinion
+        normalizedProposals = normalizedProposals.map((p) => ({ ...p, requiredSeeds: seeds }));
 
         if (isBlind && normalizedProposals.length > 0) {
             const p = normalizedProposals[0];
@@ -6075,10 +6532,115 @@ async function workshopBrainstorm({ blindTwist = false, blindInsert = false, use
     }
 }
 
+/**
+ * Drafts scene cards from the author's brief. Transport: the Stage Director worker.
+ */
+async function sceneDraftWorker({ brief = '', count = 1, withCue = false } = {}) {
+    if (engineStatus.busy) throw new Error(tr('statusBusyToast'));
+
+    const context = SillyTavern.getContext();
+    const settings = getSettings();
+    const state = getStoryState();
+    const token = captureChatToken();
+    const abortCtl = createWorkerAbort();
+    const signal = abortCtl?.signal || null;
+
+    setStatus({ busy: true, worker: 'director', label: tr('statusBusySceneDraft'), lastError: null });
+
+    try {
+        await refreshLoreContext(settings, state);
+        const recent = getRecentChatExcerpt(Math.max(4, Number(settings.contextMessagesForDirector) || 8));
+        const { systemPrompt, userPrompt, total } = buildSceneDraftPrompts({
+            brief,
+            count,
+            state,
+            recentMessages: recent,
+            charContext: getCharacterSummary(),
+            settings,
+            userName: context.name1 || 'User',
+            charName: context.name2 || 'Character',
+        });
+
+        const rawReply = await callWorkerLLM('director', { systemPrompt, userPrompt, signal });
+        if (!isChatTokenLive(token)) return discardStaleResult(token);
+
+        const parsed = extractJsonObject(rawReply);
+        const rawDrafts = Array.isArray(parsed.drafts)
+            ? parsed.drafts
+            : (parsed && typeof parsed === 'object' && (parsed.location || parsed.atmosphere) ? [parsed] : []);
+
+        const drafts = rawDrafts.slice(0, total).map((d) => {
+            const cue = d.stageCue || {};
+            const storyType = STORY_TYPES.includes(String(d.genreFocus).trim()) ? String(d.genreFocus).trim() : null;
+            return {
+                location: String(d.location || '').trim(),
+                dateTime: String(d.dateTime || '').trim(),
+                atmosphere: String(d.atmosphere || '').trim(),
+                sceneNotes: String(d.sceneNotes || '').trim(),
+                genreFocus: storyType,
+                stageCue: {
+                    mode: ['breathe', 'seed', 'pressure', 'payoff', 'nudge'].includes(String(cue.mode)) ? String(cue.mode) : 'nudge',
+                    writerInstruction: String(cue.writerInstruction || '').trim(),
+                    opportunityWindow: String(cue.opportunityWindow || '').trim(),
+                },
+                rationale: String(d.rationale || '').trim(),
+            };
+        }).filter((d) => d.location || d.atmosphere || d.sceneNotes);
+
+        if (!drafts.length) throw new Error(tr('toastSceneDraftEmpty'));
+
+        sceneDrafts = drafts;
+        setStatus({ busy: false, worker: null, label: tr('statusReady'), lastError: null });
+        return drafts;
+    } catch (err) {
+        if (isStaleAbortError(err, token)) return discardStaleResult(token);
+        const msg = err?.message || String(err);
+        setStatus({ busy: false, worker: null, label: tr('statusUpdateFailed'), lastError: msg });
+        throw err;
+    } finally {
+        releaseWorkerAbort(abortCtl);
+    }
+}
+
+function getSceneDrafts() {
+    return sceneDrafts.slice();
+}
+
+function applySceneDraft(idx, { withCue = false } = {}) {
+    const draft = sceneDrafts[idx];
+    if (!draft) return null;
+
+    const cur = getStoryState();
+    cur.scene = cur.scene || {};
+    if (!cur.scene.lockLocation && draft.location) cur.scene.location = draft.location;
+    if (!cur.scene.lockDateTime && draft.dateTime) cur.scene.dateTime = draft.dateTime;
+    if (draft.atmosphere) cur.scene.atmosphere = draft.atmosphere;
+    if (draft.sceneNotes) cur.scene.sceneNotes = draft.sceneNotes;
+    if (draft.genreFocus && STORY_TYPES.includes(draft.genreFocus)) cur.chronicle.storyType = draft.genreFocus;
+
+    if (withCue && draft.stageCue && (draft.stageCue.writerInstruction || draft.stageCue.opportunityWindow)) {
+        cur.activeBrief = {
+            mode: draft.stageCue.mode || 'nudge',
+            targetThreadId: null,
+            writerInstruction: draft.stageCue.writerInstruction || '',
+            opportunityWindow: draft.stageCue.opportunityWindow || '',
+            generatedAtScene: Number(cur.scene.sceneNumber) || 1,
+            source: 'manual',
+            updatedAt: Date.now(),
+        };
+    }
+
+    saveStoryState(cur);
+    refreshPromptInjection();
+    updateWindowStatusLine();
+    return draft;
+}
+
 /* ================= Floating Window UI & Extensions Control Center ================= */
 
 let activeTab = 'threads'; // 'threads' | 'knowledge' | 'scene' | 'workshop'
 let brainstormProposals = [];
+let sceneDrafts = [];
 let editingConnectionId = null;
 let pendingDeleteConnId = null;
 let statusListenerBound = false;
@@ -6325,10 +6887,18 @@ function renderConnectionEditorCard(conn) {
 function renderExtensionsControlCenterHtml() {
     const loreBookNames = getLoreBookNames();
     const loreStats = getLoreStats();
+    const loreKinds = loreStats.kinds || { constant: 0, key: 0, vector: 0 };
     const loreStatusText = !getSettings().loreEnabled
         ? tr('loreStatusOff')
         : (loreStats.books?.length
-            ? tr('loreStatusLine', { books: loreStats.books.join(', '), entries: loreStats.entries, tokens: loreStats.tokens })
+            ? tr('loreStatusLine', {
+                books: loreStats.books.join(', '),
+                entries: loreStats.entries,
+                tokens: loreStats.tokens,
+                const: loreKinds.constant,
+                key: loreKinds.key,
+                vec: loreKinds.vector,
+            })
             : tr('loreStatusNone'));
 
     const settings = getSettings();
@@ -6348,6 +6918,7 @@ function renderExtensionsControlCenterHtml() {
         { key: 'director', title: tr('promptDirectorTitle'), desc: tr('promptDirectorDesc'), tokens: tr('promptDirectorTokens') },
         { key: 'decompose', title: tr('promptDecomposeTitle'), desc: tr('promptDecomposeDesc'), tokens: tr('promptDecomposeTokens') },
         { key: 'brainstorm', title: tr('promptBrainstormTitle'), desc: tr('promptBrainstormDesc'), tokens: tr('promptBrainstormTokens') },
+        { key: 'sceneDraft', title: tr('promptSceneDraftTitle'), desc: tr('promptSceneDraftDesc'), tokens: tr('promptSceneDraftTokens') },
     ];
 
     const editingConn = editingConnectionId
@@ -6609,6 +7180,8 @@ function renderExtensionsControlCenterHtml() {
                             <input type="number" min="0" max="50" class="afa-input" data-pref-num="injectionDepth" value="${settings.injectionDepth ?? 2}" />
                         </div>
                     </div>
+                    <label class="afa-check-row" style="margin-top:2px"><input type="checkbox" data-pref-check="includeHiddenMessages" ${settings.includeHiddenMessages !== false ? 'checked' : ''} /><span>${escapeHtml(tr('chkIncludeHidden'))} ${helpIcon('hidden_messages')}</span></label>
+                    <div class="afa-sub-line" style="font-size:11.5px;opacity:0.72">${escapeHtml(tr('includeHiddenHint'))}</div>
                     <div class="afa-sub-line" style="font-size:11.8px;opacity:0.78">
                         ${escapeHtml(tr('outletHelp', { outlet: outletNameVal }))}
                     </div>
@@ -6637,8 +7210,18 @@ function renderExtensionsControlCenterHtml() {
                 </div>
                 <div class="afa-ext-grid">
                     <div class="afa-field">
+                        <span class="afa-field-label">${escapeHtml(tr('fieldLoreMode'))} ${helpIcon('lore_modes')}</span>
+                        <select class="afa-select" data-pref-select="loreMode">
+                            <option value="relevance" ${(settings.loreMode || 'relevance') === 'relevance' ? 'selected' : ''}>${escapeHtml(tr('loreModeRelevance'))}</option>
+                            <option value="strict" ${settings.loreMode === 'strict' ? 'selected' : ''}>${escapeHtml(tr('loreModeStrict'))}</option>
+                            <option value="all" ${settings.loreMode === 'all' ? 'selected' : ''}>${escapeHtml(tr('loreModeAll'))}</option>
+                        </select>
+                        <div class="afa-sub-line" style="font-size:11.4px;opacity:0.7">${escapeHtml(tr('loreModeHint'))}</div>
+                    </div>
+                    <div class="afa-field">
                         <span class="afa-field-label">${escapeHtml(tr('fieldLoreBudget'))}</span>
                         <input type="number" min="0" max="4000" step="50" class="afa-input" data-pref-num="loreMaxTokens" value="${settings.loreMaxTokens ?? 700}" />
+                        <label class="afa-check-row" style="font-size:12px;margin-top:6px"><input type="checkbox" data-pref-check="loreIncludeVector" ${settings.loreIncludeVector !== false ? 'checked' : ''} /><span>${escapeHtml(tr('chkLoreIncludeVector'))}</span></label>
                     </div>
                     <div class="afa-field">
                         <span class="afa-field-label">${escapeHtml(tr('fieldLoreStatus'))}</span>
@@ -8323,8 +8906,49 @@ function renderSceneTab(state, settings, breakdown = null) {
     const intel = state.chronicle?.keyIntel || [];
     const unresolved = state.chronicle?.unresolved || [];
 
+    const draftsHtml = sceneDrafts.length === 0 ? '' : `
+        <div class="afa-section-bar">
+            <span class="afa-section-title">${escapeHtml(tr('sceneDraftResultsTitle'))}</span>
+            <button type="button" class="afa-text-action" data-action="clear-scene-drafts">${escapeHtml(tr('btnClearProposals'))}</button>
+        </div>
+        ${sceneDrafts.map((d, idx) => `
+            <div class="afa-psyche-card">
+                <div class="afa-entry-top">
+                    <span class="afa-psyche-tag is-bright">✦ ${escapeHtml(d.location || tr('sceneDraftUntitled'))} ── .✦</span>
+                    <span class="afa-entry-meta">${d.dateTime ? escapeHtml(d.dateTime) : ''}</span>
+                </div>
+                ${d.atmosphere ? `<div class="afa-sub-line">${escapeHtml(d.atmosphere)}</div>` : ''}
+                ${d.sceneNotes ? `<div class="afa-psyche-prose">${escapeHtml(d.sceneNotes)}</div>` : ''}
+                ${d.genreFocus ? `<div class="afa-sub-line">${escapeHtml(tr('fieldGenreFocus'))}: <span class="afa-sub-label">${escapeHtml(d.genreFocus)}</span></div>` : ''}
+                ${d.stageCue?.writerInstruction ? `<div class="afa-sub-line" style="font-size:11.8px"><span class="afa-sub-label">${escapeHtml(tr('briefHeader', { mode: tr(`briefMode_${d.stageCue.mode || 'nudge'}`) }))}</span>${escapeHtml(d.stageCue.writerInstruction)}</div>` : ''}
+                ${d.rationale ? `<div class="afa-sub-line" style="font-size:11.6px;opacity:0.74;font-style:italic">${escapeHtml(d.rationale)}</div>` : ''}
+                <div class="afa-card-actions">
+                    <button type="button" class="afa-text-action is-accent" data-action="apply-scene-draft" data-idx="${idx}">✓ ${escapeHtml(tr('btnApplySceneDraft'))}</button>
+                    ${d.stageCue?.writerInstruction ? `<button type="button" class="afa-text-action" data-action="apply-scene-draft-cue" data-idx="${idx}">✦ ${escapeHtml(tr('btnApplyDraftWithCue'))}</button>` : ''}
+                </div>
+            </div>
+        `).join('')}
+    `;
+
     return `
         ${renderStageCueCard(state, settings, bd)}
+
+        <div class="afa-psyche-card">
+            <div class="afa-entry-top">
+                <span class="afa-psyche-tag is-bright">✦ ${escapeHtml(tr('sceneDraftTitle'))} ${helpIcon('scene_draft')}</span>
+            </div>
+            <div class="afa-sub-line">${escapeHtml(tr('sceneDraftIntro'))}</div>
+            <textarea id="afa_scene_brief" class="afa-textarea" rows="3" placeholder="${escapeHtml(tr('phSceneBrief'))}"></textarea>
+            <div class="afa-row-between" style="margin-top:2px">
+                <span class="afa-sub-line" style="font-size:11.4px;opacity:0.68">${escapeHtml(tr('sceneDraftHint'))}</span>
+                <div class="afa-btn-cluster">
+                    <button type="button" class="afa-ctrl-pill is-fog-on" data-action="draft-scene">✦ ${escapeHtml(tr('btnDraftScene'))}</button>
+                    <button type="button" class="afa-ghost-btn" data-action="draft-scene-variants">${escapeHtml(tr('btnDraftSceneVariants'))}</button>
+                </div>
+            </div>
+        </div>
+
+        ${draftsHtml}
 
         <div class="afa-psyche-card">
             <div class="afa-entry-top">
@@ -8416,7 +9040,7 @@ function renderDeskTab(_state, settings) {
     return `
         <div class="afa-psyche-card">
             <div class="afa-entry-top">
-                <span class="afa-psyche-tag is-bright">${escapeHtml(tr('deskCardTitle'))} ${helpIcon('desk_overview')}</span>
+                <span class="afa-psyche-tag is-bright">${escapeHtml(tr('deskCardTitle'))} ${helpIcon('desk_overview')} ${helpIcon('author_brief')}</span>
             </div>
             <div class="afa-sub-line">
                 ${escapeHtml(tr('deskIntro'))}
@@ -8450,6 +9074,7 @@ function renderDeskTab(_state, settings) {
                         <span class="afa-entry-meta">${escapeHtml(tr('scenesCountSuffix', { count: p.requiredSeeds || 2 }))}</span>
                     </div>
                     ${p.pitch ? `<div class="afa-sub-line" style="font-style:italic;opacity:0.84">${escapeHtml(p.pitch)}</div>` : ''}
+                    ${p.briefCheck ? `<div class="afa-sub-line" style="font-size:11.8px"><span class="afa-sub-label is-knows">✓ ${escapeHtml(tr('labelBriefCheck'))}</span>${escapeHtml(p.briefCheck)}</div>` : ''}
                     <div class="afa-psyche-prose">${escapeHtml(p.secretPayoff)}</div>
                     <div class="afa-sub-line">
                         <span class="afa-sub-label is-knows">${escapeHtml(tr('labelFirstSetup'))}</span>${escapeHtml(p.firstClue)}
@@ -9010,10 +9635,18 @@ function buildContextMonitorHtml() {
         : tr('ctxNeverRun');
 
     const lore = getLoreStats();
+    const loreKindsMon = lore.kinds || { constant: 0, key: 0, vector: 0 };
     const loreContextLine = !settings.loreEnabled
         ? tr('loreStatusOff')
         : (lore.books?.length
-            ? tr('loreStatusLine', { books: lore.books.join(', '), entries: lore.entries, tokens: lore.tokens })
+            ? tr('loreStatusLine', {
+                books: lore.books.join(', '),
+                entries: lore.entries,
+                tokens: lore.tokens,
+                const: loreKindsMon.constant,
+                key: loreKindsMon.key,
+                vec: loreKindsMon.vector,
+            })
             : tr('loreStatusNone'));
 
     const transportRows = ['pulse', 'director', 'workshop'].map((role) => {
@@ -9667,8 +10300,9 @@ async function handleWindowClick(e) {
         case 'blind-hook':
         case 'ws-blind': {
             const guidance = document.getElementById('afa_ws_idea')?.value || '';
+            const seeds = Number(document.getElementById('afa_ws_seeds')?.value) || null;
             try {
-                const blindResult = await workshopBrainstorm({ blindTwist: true, userGuidance: guidance });
+                const blindResult = await workshopBrainstorm({ blindTwist: true, userGuidance: guidance, requiredSeeds: seeds });
                 if (!blindResult?.blindThread) {
                     notify('info', tr('toastStaleDiscarded'));
                     break;
@@ -10023,13 +10657,46 @@ async function handleWindowClick(e) {
 
         case 'ws-brainstorm': {
             const guidance = document.getElementById('afa_ws_idea')?.value || '';
+            const seeds = Number(document.getElementById('afa_ws_seeds')?.value) || null;
             try {
-                const result = await workshopBrainstorm({ blindTwist: false, userGuidance: guidance });
+                const result = await workshopBrainstorm({ blindTwist: false, userGuidance: guidance, requiredSeeds: seeds });
                 brainstormProposals = Array.isArray(result?.proposals) ? result.proposals : [];
                 renderDrawer();
             } catch (err) {
                 notify('error', err?.message || String(err));
             }
+            break;
+        }
+
+        case 'draft-scene':
+        case 'draft-scene-variants': {
+            const brief = document.getElementById('afa_scene_brief')?.value || '';
+            const count = action === 'draft-scene-variants' ? 3 : 1;
+            try {
+                const drafts = await sceneDraftWorker({ brief, count });
+                renderDrawer();
+                notify('success', tr('toastSceneDraftReady', { count: drafts.length }));
+            } catch (err) {
+                notify('error', err?.message || String(err));
+            }
+            break;
+        }
+
+        case 'apply-scene-draft':
+        case 'apply-scene-draft-cue': {
+            const withCue = action === 'apply-scene-draft-cue';
+            const applied = applySceneDraft(idx, { withCue });
+            if (!applied) break;
+            sceneDrafts = [];
+            await saveStoryState(getStoryState());
+            renderDrawer();
+            notify('success', withCue ? tr('toastSceneDraftAppliedCue') : tr('toastSceneDraftApplied'));
+            break;
+        }
+
+        case 'clear-scene-drafts': {
+            sceneDrafts = [];
+            renderDrawer();
             break;
         }
 

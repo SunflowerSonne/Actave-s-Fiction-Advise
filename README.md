@@ -1,8 +1,23 @@
-# ✦ Actave's Fiction Advise `v1.12.0` ── .✦
+# ✦ Actave's Fiction Advise `v1.13.0` ── .✦
 
 Backstage dramaturgy, epistemic firewall, concrete chronology, and scene-paced Chekhov's mechanisms for **SillyTavern** — styled after the `Character Psyche` aesthetic.
 
 * **Default Language:** English (`EN`), with instant toggle to crisp, grounded Russian (`RU`) in the window header or Extensions drawer.
+* **Lorebook Entries Read by Their Own Rules (`v1.13.0`):** the bridge no longer treats a World Info book as a flat bag of text — it reads the activation the entry declares in the book itself.
+  * **Constant / keyword / vectorized:** constant entries are canon for every scene and lead the digest; keyword entries fire on their primary key and obey the entry's own selective logic (`AND ANY` / `AND ALL` / `NOT ANY` / `NOT ALL`) on the secondary keys; vector-only entries are matched by their keys and tagged `[vec]`, because embeddings belong to the Vectored World Info extension and cannot be run from a background request.
+  * **Per-entry flags honoured:** case sensitivity, whole-word matching and `/regex/` keys. Probability, sticky and cooldown are deliberately ignored — the digest must be stable canon, not a slot machine.
+  * **Three modes:** *Relevance* (rank the whole book against the live scene), *Strict — only what SillyTavern itself would trigger* (closest to what the prose model receives), *Whole book* (ignore activation, for small curated books). A checkbox decides whether vector-only entries are worth a slot.
+  * **Visible accounting:** every digest line carries its type (`[const]` / `[key]` / `[vec]`) and the Context Monitor plus the settings panel break the last run down by kind.
+* **The Author Brief Is Binding (`v1.13.0`):** `3 pitches` used to drift — one proposal followed your idea, the other two invented their own.
+  * **The brief is now a hard block** (`[AUTHOR BRIEF — BINDING FOR ALL PROPOSALS]`) with a numbered checklist, and the system prompt gets an explicit obedience rule: the proposals may differ only in the dramatic mechanism, never in the assignment.
+  * **Your setup count is enforced, not suggested:** the number in the desk field goes into the schema and is written back over whatever the model returned.
+  * **Every proposal carries a `brief check` line** naming requirement by requirement how it obeys you — visible on the proposal card.
+  * **One automatic repair pass:** if the set still breaks the brief (wrong count, missing justification), the draft and the exact list of violations go back once, and only the corrected set is shown. Nothing is written to the ledger until you accept.
+* **Hidden Messages Reach the Workers (`v1.13.0`):** in SillyTavern a hidden message is a system message — narrator lines, comments, authorial notes. They are now passed to every background worker as `[hidden:narrator]` / `[hidden:comment]` lines inside the recent tail, without eating into the prose budget. Help, welcome, slash-command, formatting and hotkey messages are always skipped.
+* **Scene Drafting Table (`v1.13.0`):** the Playwright's Desk got a sibling on the *Scene & Ledger* tab.
+  * **Write your own impression of the scene** — the place, the weather, what you want on stage — and press `draft scene` (or `3 variants`) instead of hand-filling a card.
+  * **Out comes a filled scene card** with location, date/time, atmosphere, genre focus, notes and an optional stage cue, plus one dry line on why it answers your brief.
+  * **Nothing is written until you apply:** `apply to ledger` fills the unlocked fields, `apply + stage cue` also replaces the quiet instruction the prose model gets next turn. 🔒 locks are never overwritten.
 * **Lorebook Bridge for Background Workers (`v1.12.0`):** World Info used to reach only the prose model, so worker-written dossiers, MemoryBook summaries and world lore drifted apart from each other.
   * **Every background run now reads the books bound to the chat** — the global World Info selection, the chat book and the character's own lorebook — and attaches a relevance-ranked digest of their live entries (world lore, NPC dossiers, MemoryBook summaries). Works with all three binding styles at once.
   * **Cheap and on-topic by design:** entries are ranked by key/title hits against the current location, atmosphere, date, cast and open questions, then by `constant`/order; each entry is trimmed to 900 characters and the whole digest is capped by a **token budget** (700 by default, `0` = digest off) so a big MemoryBook never floods a worker request.
