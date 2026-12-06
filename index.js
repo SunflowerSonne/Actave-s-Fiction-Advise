@@ -9,7 +9,8 @@
 
 const MODULE_NAME = 'actaves_fiction_advise';
 const EXTENSION_PROMPT_KEY = 'actaves_fiction_advise_prompt';
-const METADATA_KEY = 'actaves_fiction_advise_state_v1';
+const METADATA_KEY = 'actaves_fiction_advise_state_v1'; // Legacy flat container (v1.5 – v1.8.0)
+const STORE_ROOT_KEY = 'actaves_fiction_advise_stores_v2'; // { version: 2, chats: { [chatSignature]: container } }
 const MACRO_NAME = 'actave_advise';
 const DEFAULT_OUTLET_NAME = 'ActaveAdvise';
 
@@ -190,7 +191,7 @@ const I18N = Object.freeze({
         statusBusyBlind: '✦ Sealing a hidden plot arc behind the curtain…',
         statusBusyBrainstorm: '✦ Drafting three dramatic proposals…',
         statusUpdateFailed: 'Update failed',
-        statusBusyToast: 'Actave is already mid-inspection. Wait a moment.',
+        statusBusyToast: 'Actave is already mid-inspection. If it hangs, press ⏹ Cancel in the window header.',
         sceneWord: 'Scene',
 
         pacing_drift: 'Steady Pace',
@@ -358,6 +359,66 @@ const I18N = Object.freeze({
         toastStaleDiscarded: 'Discarded: the chat or reply changed while the model was answering. Nothing was written.',
         statusStreaming: 'streaming… {count} chars',
         isolationNote: 'Chat isolation is always on: each chat file owns its own ledger, and any worker reply that returns after you switch character/chat or regenerate is discarded instead of saved.',
+        // v1.8.1: run feedback, cancellation & context monitor
+        cancelBtn: 'Cancel',
+        cancelHint: 'Abort the running worker immediately and release the busy lock',
+        toastCancelled: 'Generation cancelled. Nothing was written.',
+        toastSyncDone: '✓ Sync finished — {summary}',
+        toastDirectorDone: '✓ Stage Direction updated — {summary}',
+        toastSyncFailed: 'Sync failed: {msg}',
+        toastPromptCleared: 'Prompt block cleared. The next reply will be sent without Actave context until you sync again.',
+        toastChatLedgerWiped: 'This chat\'s ledger wiped clean (arcs, cast, scene, snapshots, undo).',
+        toastForeignPurged: 'Removed {count} leftover ledger(s) from other chats.',
+        statusWatchdog: 'The worker took too long and was released automatically. Try again or press ⏹ Cancel next time.',
+        diffScene: 'scene {from} → {to}',
+        diffLocation: 'location: {value}',
+        diffDateTime: 'time: {value}',
+        diffNpcs: 'cast {count} ({delta})',
+        diffIntel: 'facts {delta}',
+        diffArcs: 'arcs {delta}',
+        diffMomentum: 'momentum: {value}',
+        diffPacing: 'pacing: {value}',
+        diffNoChanges: 'no field changes (state confirmed as-is)',
+        ctxBtn: 'Context',
+        ctxBtnHint: 'See exactly what this chat holds: ownership, stored ledger, injected prompt, leftover data from other chats',
+        ctxTitle: 'Context Monitor',
+        ctxBindingTitle: 'Chat binding',
+        ctxModeLine: 'mode {mode}',
+        ctxFieldCharacter: 'Character',
+        ctxFieldChat: 'Chat file',
+        ctxFieldKey: 'Storage key',
+        ctxFieldUpdated: 'Ledger updated',
+        ctxFieldLastRun: 'Last sync',
+        ctxNoChatId: '(not resolved yet)',
+        ctxStoredTitle: 'Stored by the extension',
+        ctxFieldScene: 'Scene',
+        ctxFieldDateTime: 'Chronology',
+        ctxFieldArcs: 'Plot arcs',
+        ctxFieldNpcs: 'NPC knowledge',
+        ctxFieldEdges: 'Relations',
+        ctxFieldSnapshots: 'History',
+        ctxFieldPending: 'Pending manual sync',
+        ctxArcsValue: '{total} total · {active} active',
+        ctxSnapshotsValue: '{snaps} snapshots · {undo} undo steps',
+        ctxPendingYes: 'waiting for your click',
+        ctxPendingNo: 'none',
+        ctxPromptTitle: 'What goes into the chat prompt',
+        ctxBudgetLine: 'cap {cap} tok',
+        ctxPromptExplain: 'This exact block is inserted into the next reply. Everything else (arcs, snapshots, off-stage moves) stays backstage at 0 tokens.',
+        ctxForeignTitle: 'Ledgers of other chats in this metadata',
+        ctxForeignCount: '{count} found',
+        ctxForeignExplain: 'These buckets do not belong to the open chat. They are never read, but you can delete them to keep the chat file clean.',
+        ctxForeignMeta: '{arcs} arcs · {npcs} NPC · {snaps} snaps',
+        ctxNoForeign: 'Clean — nothing from other chats is kept here.',
+        ctxPurgeForeign: 'Remove all foreign ledgers',
+        ctxRefresh: 'Refresh',
+        ctxClearPrompt: 'Clear prompt block',
+        ctxWipeCurrent: 'Wipe this chat\'s ledger',
+        ctxWipeConfirm: 'Click again to confirm the wipe',
+        ctxNeverRun: 'never',
+        ctxRole_pulse: 'Scene Sync',
+        ctxRole_director: 'Stage Director',
+        ctxRole_workshop: 'Playwright\'s Desk',
         fieldUiLang: 'Interface Language',
         fieldStateLang: 'Ledger & Notes Language',
         langOptEn: 'English',
@@ -613,7 +674,7 @@ const I18N = Object.freeze({
         statusBusyBlind: '✦ Создание скрытой сюжетной арки…',
         statusBusyBrainstorm: '✦ Подготовка трёх вариантов арок…',
         statusUpdateFailed: 'Ошибка обновления',
-        statusBusyToast: 'Уже выполняется фоновый запрос. Подожди пару секунд.',
+        statusBusyToast: 'Уже выполняется фоновый запрос. Если он завис — нажми ⏹ Отменить в шапке окна.',
         sceneWord: 'Сцена',
 
         pacing_drift: 'Ровный темп',
@@ -781,6 +842,66 @@ const I18N = Object.freeze({
         toastStaleDiscarded: 'Отменено: чат или ответ сменились, пока модель отвечала. Ничего не записано.',
         statusStreaming: 'поток… {count} симв.',
         isolationNote: 'Изоляция чатов работает всегда: у каждого файла чата своя хроника, а ответ воркера, пришедший уже после смены персонажа/чата или перегенерации, отбрасывается и не сохраняется.',
+        // v1.8.1: отчёт о генерации, отмена и монитор контекста
+        cancelBtn: 'Отменить',
+        cancelHint: 'Прервать текущий запрос воркера и снять блокировку занятости',
+        toastCancelled: 'Генерация отменена. Ничего не записано.',
+        toastSyncDone: '✓ Сверка прошла успешно — {summary}',
+        toastDirectorDone: '✓ Постановка обновлена — {summary}',
+        toastSyncFailed: 'Сверка не удалась: {msg}',
+        toastPromptCleared: 'Блок в промпте очищен. Следующий ответ уйдёт без контекста Актаве — пока не сделаете сверку снова.',
+        toastChatLedgerWiped: 'Хроника этого чата очищена (арки, персонажи, сцена, снимки, отмены).',
+        toastForeignPurged: 'Удалено остатков других чатов: {count}.',
+        statusWatchdog: 'Воркер слишком долго не отвечал — блокировка снята автоматически. Попробуйте снова или нажмите ⏹ Отменить.',
+        diffScene: 'сцена {from} → {to}',
+        diffLocation: 'локация: {value}',
+        diffDateTime: 'время: {value}',
+        diffNpcs: 'персонажей {count} ({delta})',
+        diffIntel: 'фактов {delta}',
+        diffArcs: 'арок {delta}',
+        diffMomentum: 'динамика: {value}',
+        diffPacing: 'темп: {value}',
+        diffNoChanges: 'поля не изменились (состояние подтверждено)',
+        ctxBtn: 'Контекст',
+        ctxBtnHint: 'Показать, что именно держит этот чат: владелец, сохранённая хроника, блок в промпте, остатки других чатов',
+        ctxTitle: 'Монитор контекста',
+        ctxBindingTitle: 'Привязка к чату',
+        ctxModeLine: 'режим {mode}',
+        ctxFieldCharacter: 'Персонаж',
+        ctxFieldChat: 'Файл чата',
+        ctxFieldKey: 'Ключ хранилища',
+        ctxFieldUpdated: 'Хроника обновлена',
+        ctxFieldLastRun: 'Последняя сверка',
+        ctxNoChatId: '(ещё не определён)',
+        ctxStoredTitle: 'Что хранит расширение',
+        ctxFieldScene: 'Сцена',
+        ctxFieldDateTime: 'Хронология',
+        ctxFieldArcs: 'Сюжетные арки',
+        ctxFieldNpcs: 'Знания NPC',
+        ctxFieldEdges: 'Связи',
+        ctxFieldSnapshots: 'История',
+        ctxFieldPending: 'Ожидает ручной сверки',
+        ctxArcsValue: 'всего {total} · активных {active}',
+        ctxSnapshotsValue: 'снимков {snaps} · отмен {undo}',
+        ctxPendingYes: 'ждёт вашего клика',
+        ctxPendingNo: 'нет',
+        ctxPromptTitle: 'Что уходит в промпт чата',
+        ctxBudgetLine: 'лимит {cap} ток.',
+        ctxPromptExplain: 'Именно этот блок вставляется в следующий ответ. Всё остальное (арки, снимки, закадровые ходы) остаётся за кулисами за 0 токенов.',
+        ctxForeignTitle: 'Хроники других чатов в этих метаданных',
+        ctxForeignCount: 'найдено {count}',
+        ctxForeignExplain: 'Эти блоки не принадлежат открытому чату. Они никогда не читаются, но их можно удалить, чтобы файл чата оставался чистым.',
+        ctxForeignMeta: '{arcs} арок · {npcs} NPC · {snaps} сним.',
+        ctxNoForeign: 'Чисто — ничего от других чатов здесь нет.',
+        ctxPurgeForeign: 'Удалить все чужие хроники',
+        ctxRefresh: 'Обновить',
+        ctxClearPrompt: 'Очистить блок в промпте',
+        ctxWipeCurrent: 'Очистить хронику этого чата',
+        ctxWipeConfirm: 'Нажмите ещё раз для подтверждения',
+        ctxNeverRun: 'ни разу',
+        ctxRole_pulse: 'Сверка сцены',
+        ctxRole_director: 'Режиссёр',
+        ctxRole_workshop: 'Стол драматурга',
         fieldUiLang: 'Язык интерфейса',
         fieldStateLang: 'Язык записей хроники',
         langOptEn: 'English',
@@ -1137,6 +1258,14 @@ const HELP_TIPS = Object.freeze({
             title: 'Pending Sync (Manual Mode)',
             body: 'In Manual mode the extension never calls the API by itself. Instead, after an AI reply it raises this one-click hint. Running it performs exactly the same incremental Scene Sync that Auto mode would have done (plus the chronology stamp), and the hint clears once the ledger is up to date.',
         },
+        context_monitor: {
+            title: 'Context Monitor (👁)',
+            body: 'Shows exactly what the extension holds right now, without guesswork:\n• Chat binding: which character, which chat file, which storage key the ledger is bound to, and when it was updated.\n• Stored data: scene, chronology, arcs, NPC knowledge, relations, snapshot/undo depth, pending manual sync.\n• Prompt block: the precise <actave_fiction_advise> text for the NEXT reply plus its token cost, and which transport + streaming each worker uses.\n• Foreign ledgers: any bucket left over from other chats inside this metadata, with one-click removal.\nButtons: ↻ Refresh, 🧽 Clear prompt block (the next reply goes out without Actave context), 🧹 Wipe this chat\'s ledger (double click to confirm).',
+        },
+        run_feedback: {
+            title: 'Success / Failure Reports',
+            body: 'Every sync now ends with an explicit result instead of silence:\n• A toast "✓ Sync finished — location: Kitchen · cast 4 (+1)" (manual runs) — or the precise error text on failure.\n• The window status line keeps a "✓ 12:04" marker for the last successful run in this chat, and "⚠ 12:04" for a failed one.\n• The Context Monitor repeats the last run result, so you can always tell whether the ledger was actually refreshed.\nIf a worker hangs, the header shows ⏹ Cancel; a watchdog also releases the busy lock after 2.5 minutes.',
+        },
         chat_isolation: {
             title: 'Chat & Regeneration Isolation',
             body: 'Each chat file keeps its own ledger, stamped with the character and chat it belongs to.\n• Switching character/chat: the old ledger, outlet buffer and depth injection are cleared first, and any worker still answering for the previous chat is aborted — its result is discarded instead of being saved into the new chat.\n• Regenerating/swiping: the reply text is fingerprinted, so a new swipe, an in-place regeneration or an edit rolls the ledger back to the state from BEFORE that reply and re-syncs from the new text.\n• Nothing from a previous chat can survive into a fresh one.',
@@ -1290,6 +1419,14 @@ const HELP_TIPS = Object.freeze({
         pending_advice: {
             title: 'Ожидающая сверка (ручной режим)',
             body: 'В ручном режиме расширение никогда не обращается к API само. Вместо этого после ответа ИИ появляется подсказка в один клик. Она запускает ровно ту же инкрементальную сверку сцены, что сделал бы авто-режим (плюс штамп хронологии), и исчезает, когда хроника обновлена.',
+        },
+        context_monitor: {
+            title: 'Монитор контекста (👁)',
+            body: 'Показывает без догадок, что расширение держит в памяти прямо сейчас:\n• Привязка: персонаж, файл чата, ключ хранилища, время обновления.\n• Что сохранено: сцена, хронология, арки, знания NPC, связи, глубина снимков и отмен, ожидающая ручная сверка.\n• Блок в промпте: точный текст <actave_fiction_advise> для СЛЕДУЮЩЕГО ответа и его стоимость в токенах, а также какой транспорт и стриминг у каждого воркера.\n• Чужие хроники: любые блоки других чатов в этих метаданных — с удалением в один клик.\nКнопки: ↻ Обновить, 🧽 Очистить блок в промпте (следующий ответ уйдёт без контекста Актаве), 🧹 Очистить хронику этого чата (двойной клик для подтверждения).',
+        },
+        run_feedback: {
+            title: 'Отчёт об успехе и ошибках',
+            body: 'Каждая сверка теперь заканчивается явным результатом, а не тишиной:\n• Тост «✓ Сверка прошла успешно — локация: Кухня · персонажей 4 (+1)» при ручном запуске, либо точный текст ошибки при сбое.\n• В строке статуса окна остаётся метка «✓ 12:04» о последней успешной сверке в этом чате и «⚠ 12:04» при ошибке.\n• Монитор контекста повторяет результат последнего запуска — всегда видно, обновилась ли хроника на самом деле.\nЕсли воркер завис, в шапке появляется ⏹ Отменить, а сторожевой таймер снимает блокировку через 2,5 минуты.',
         },
         chat_isolation: {
             title: 'Изоляция чатов и перегенераций',
@@ -1546,6 +1683,7 @@ function currentChatSignature() {
 function bumpChatEpoch(reason = 'chat-change') {
     chatEpoch += 1;
     chatEpochSignature = currentChatSignature();
+    volatileContainer = null; // never carry an unresolved-chat scratch ledger across a switch
     abortActiveWorkerRequests(reason);
     return chatEpoch;
 }
@@ -1584,6 +1722,16 @@ function releaseWorkerAbort(controller) {
     if (controller) activeWorkerAborts.delete(controller);
 }
 
+/**
+ * Invalidates every captured worker token (epoch++), then aborts the in-flight requests.
+ * Needed on cancel / swipe / delete, where the chat itself did not change but the running
+ * worker's answer is already outdated.
+ */
+function invalidatePendingWork(reason = 'stale') {
+    chatEpoch += 1;
+    return abortActiveWorkerRequests(reason);
+}
+
 function abortActiveWorkerRequests(reason = 'stale') {
     if (activeWorkerAborts.size === 0) return 0;
     let count = 0;
@@ -1612,10 +1760,134 @@ function createEmptyStore(identity = null) {
                 boundAt: new Date().toISOString(),
             }
             : null,
+        createdAt: new Date().toISOString(),
         current: createEmptyStoryState(),
         snapshots: [],
         undoStack: [],
+        lastRun: null,
     };
+}
+
+/* ================= Scoped Per-Chat Storage (v1.8.1) =================
+ * A single global container inside `chatMetadata` was still vulnerable to SillyTavern copying
+ * metadata between chats (branch/new-chat templates) and to stale async writes. Storage is now a
+ * MAP keyed by the chat signature: a chat can only ever read its own bucket, and anything else is
+ * explicitly listed and can be purged from the Context Monitor.
+ */
+
+function getStoreRoot(createIfMissing = true) {
+    const md = SillyTavern.getContext().chatMetadata;
+    if (!md) return null;
+    if (!md[STORE_ROOT_KEY] || typeof md[STORE_ROOT_KEY] !== 'object') {
+        if (!createIfMissing) return null;
+        md[STORE_ROOT_KEY] = { version: 2, chats: {} };
+    }
+    const root = md[STORE_ROOT_KEY];
+    if (!root.chats || typeof root.chats !== 'object') root.chats = {};
+    root.version = 2;
+    return root;
+}
+
+function getScopedKey(identity = null) {
+    const id = identity || getChatIdentity();
+    return id.chatId ? getChatSignature(id) : 'pending';
+}
+
+function migrateLegacyContainer(identity, root) {
+    const md = SillyTavern.getContext().chatMetadata;
+    const legacy = md?.[METADATA_KEY];
+    if (!legacy || typeof legacy !== 'object') return;
+
+    const key = getScopedKey(identity);
+    const currentSig = getChatSignature(identity);
+    const legacySig = legacy.owner?.signature
+        || (legacy.owner?.characterKey || legacy.owner?.chatId
+            ? `${legacy.owner.characterKey || ''}::${legacy.owner.chatId || ''}`
+            : null);
+    const adoptable = !legacySig || legacySig === currentSig || key === 'pending';
+
+    if (adoptable && !root.chats[key]) {
+        root.chats[key] = {
+            ...legacy,
+            version: 2,
+            owner: {
+                characterKey: identity.characterKey,
+                chatId: identity.chatId,
+                charName: identity.charName,
+                signature: currentSig,
+                boundAt: legacy.owner?.boundAt || new Date().toISOString(),
+            },
+            createdAt: legacy.createdAt || legacy.owner?.boundAt || new Date().toISOString(),
+            lastRun: legacy.lastRun || null,
+        };
+        console.info('[Actave\'s Fiction Advise] Migrated legacy ledger into the scoped per-chat store.');
+    } else if (!adoptable) {
+        console.warn(
+            "[Actave's Fiction Advise] Dropped a legacy ledger that belonged to another chat:",
+            legacySig,
+        );
+    }
+    try {
+        delete md[METADATA_KEY];
+    } catch {
+        // Ignore
+    }
+}
+
+function listStoreEntries() {
+    const root = getStoreRoot(false);
+    if (!root) return [];
+    const activeKey = getScopedKey();
+    return Object.entries(root.chats)
+        .filter(([, store]) => store && typeof store === 'object')
+        .map(([key, store]) => ({
+            key,
+            active: key === activeKey,
+            charName: store.owner?.charName || '',
+            chatId: store.owner?.chatId || '',
+            updatedAt: store.current?.updatedAt || null,
+            arcs: Array.isArray(store.current?.chronicle?.threads) ? store.current.chronicle.threads.length : 0,
+            npcs: Array.isArray(store.current?.knowledgeState?.characters) ? store.current.knowledgeState.characters.length : 0,
+            snapshots: Array.isArray(store.snapshots) ? store.snapshots.length : 0,
+        }));
+}
+
+function purgeForeignStores() {
+    const root = getStoreRoot(false);
+    if (!root) return 0;
+    const activeKey = getScopedKey();
+    let removed = 0;
+    for (const key of Object.keys(root.chats)) {
+        if (key !== activeKey) {
+            delete root.chats[key];
+            removed += 1;
+        }
+    }
+    if (removed > 0) {
+        const md = SillyTavern.getContext().chatMetadata;
+        if (typeof SillyTavern.getContext().saveMetadataDebounced === 'function') {
+            SillyTavern.getContext().saveMetadataDebounced();
+        } else if (md) {
+            // Metadata is persisted by SillyTavern on the next save tick
+        }
+    }
+    return removed;
+}
+
+/** Hard reset of the CURRENT chat's ledger: state, snapshots, undo history, last run report. */
+function wipeCurrentContainer({ keepOwner = true } = {}) {
+    const root = getStoreRoot(true);
+    if (!root) return false;
+    const identity = getChatIdentity();
+    const key = getScopedKey(identity);
+    const fresh = createEmptyStore(identity);
+    if (keepOwner && root.chats[key]?.owner?.boundAt) {
+        fresh.createdAt = root.chats[key].createdAt || fresh.createdAt;
+    }
+    root.chats[key] = fresh;
+    const context = SillyTavern.getContext();
+    if (typeof context.saveMetadataDebounced === 'function') context.saveMetadataDebounced();
+    return true;
 }
 
 /**
@@ -1633,29 +1905,54 @@ function isStoreOwnedByCurrentChat(store) {
     return ownerSignature === getChatSignature(id);
 }
 
+let volatileContainer = null;
+
+/**
+ * Storage is keyed strictly by the chat signature. While SillyTavern has not resolved `chatId`
+ * yet (fresh chat / early boot) we refuse to persist or adopt anything: a temporary in-memory
+ * container is used instead, so an unresolved chat can never swallow another chat's ledger.
+ */
 function ensureChatContainer() {
     const context = SillyTavern.getContext();
     const { chatMetadata } = context;
     if (!chatMetadata) return null;
 
     const identity = getChatIdentity();
-    const existing = chatMetadata[METADATA_KEY];
 
-    if (existing && typeof existing === 'object' && !isStoreOwnedByCurrentChat(existing)) {
-        console.info(
-            "[Actave's Fiction Advise] Purged foreign ledger snapshot from a previous chat:",
-            existing?.owner || '(legacy)',
-        );
-        chatMetadata[METADATA_KEY] = createEmptyStore(identity);
+    if (!identity.chatId) {
+        if (!volatileContainer || volatileContainer.owner?.characterKey !== identity.characterKey) {
+            volatileContainer = createEmptyStore(identity);
+        }
+        return volatileContainer;
+    }
+    volatileContainer = null;
+
+    const root = getStoreRoot(true);
+    if (!root) return null;
+
+    // One-time upgrade from the v1.5–v1.8.0 single-container layout
+    migrateLegacyContainer(identity, root);
+
+    const scopedKey = getScopedKey(identity);
+
+    // Drop the legacy 'pending' bucket of older builds instead of adopting it blindly
+    if (root.chats.pending) {
+        delete root.chats.pending;
     }
 
-    if (!chatMetadata[METADATA_KEY] || typeof chatMetadata[METADATA_KEY] !== 'object') {
-        chatMetadata[METADATA_KEY] = createEmptyStore(identity);
+    let store = root.chats[scopedKey];
+    if (!store || typeof store !== 'object' || (store.owner && !isStoreOwnedByCurrentChat(store))) {
+        if (store && store.owner) {
+            console.info(
+                "[Actave's Fiction Advise] Replaced a ledger bucket that was stamped for another chat:",
+                store.owner,
+            );
+        }
+        store = createEmptyStore(identity);
+        root.chats[scopedKey] = store;
     }
 
-    const store = chatMetadata[METADATA_KEY];
-
-    // Stamp ownership on legacy containers and refresh the chat binding
+    // Keep the ownership stamp in sync with the active chat
     if (identity.chatId) {
         const sig = getChatSignature(identity);
         if (!store.owner || typeof store.owner !== 'object') {
@@ -1673,6 +1970,8 @@ function ensureChatContainer() {
             store.owner.signature = sig;
         }
     }
+    if (!Array.isArray(store.snapshots)) store.snapshots = [];
+    if (!Array.isArray(store.undoStack)) store.undoStack = [];
 
     if (!store.current || typeof store.current !== 'object') {
         store.current = createEmptyStoryState();
@@ -3664,7 +3963,10 @@ function onEngineStatusChange(fn) {
 }
 
 function setStatus(patch) {
-    engineStatus = { ...engineStatus, ...patch };
+    const next = { ...engineStatus, ...patch };
+    if (next.busy && !engineStatus.busy) next.startedAt = Date.now();
+    if (!next.busy) next.startedAt = null;
+    engineStatus = next;
     for (const fn of statusListeners) {
         try {
             fn(engineStatus);
@@ -3679,6 +3981,137 @@ function getEngineStatus() {
         ...engineStatus,
         label: engineStatus.label || tr('statusReady'),
     };
+}
+
+/* ================= Run Feedback, Watchdog & Cancellation (v1.8.1) ================= */
+
+const RUN_WATCHDOG_MS = 150000; // 2.5 min — longer than any sane worker answer
+let busyWatchdog = null;
+let lastRunMemory = null;
+
+function getLastRun() {
+    try {
+        const store = ensureChatContainer();
+        return store?.lastRun || null;
+    } catch {
+        return lastRunMemory;
+    }
+}
+
+function recordRunOutcome({ ok, worker = 'pulse', scope = 'all', summary = '', error = null } = {}) {
+    const outcome = {
+        ok: Boolean(ok),
+        worker,
+        scope,
+        summary: summary || '',
+        error: error ? String(error).slice(0, 400) : null,
+        at: Date.now(),
+        chatId: getChatIdentity().chatId,
+    };
+    lastRunMemory = outcome;
+    try {
+        const store = ensureChatContainer();
+        if (store) {
+            store.lastRun = outcome;
+            const context = SillyTavern.getContext();
+            if (typeof context.saveMetadataDebounced === 'function') context.saveMetadataDebounced();
+        }
+    } catch {
+        // Non-fatal
+    }
+    return outcome;
+}
+
+function formatRunTime(ts) {
+    try {
+        return new Date(ts).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+    } catch {
+        return '';
+    }
+}
+
+/** Human-readable diff between the ledger before and after a sync run. */
+function summarizeStateDelta(before, after) {
+    try {
+        const bits = [];
+        const b = before || {};
+        const a = after || {};
+
+        const sceneB = Number(b.scene?.sceneNumber) || 1;
+        const sceneA = Number(a.scene?.sceneNumber) || 1;
+        if (sceneA !== sceneB) {
+            bits.push(tr('diffScene', { from: toRoman(sceneB), to: toRoman(sceneA) }));
+        }
+        if (String(b.scene?.location || '') !== String(a.scene?.location || '')) {
+            bits.push(tr('diffLocation', { value: String(a.scene?.location || '').trim() || '—' }));
+        }
+        if (String(b.scene?.dateTime || '') !== String(a.scene?.dateTime || '')) {
+            bits.push(tr('diffDateTime', { value: String(a.scene?.dateTime || '').trim() || '—' }));
+        }
+
+        const npcB = (b.knowledgeState?.characters || []).length;
+        const npcA = (a.knowledgeState?.characters || []).length;
+        if (npcA !== npcB) {
+            bits.push(tr('diffNpcs', { count: npcA, delta: npcA > npcB ? `+${npcA - npcB}` : String(npcA - npcB) }));
+        }
+
+        const intelB = (b.chronicle?.keyIntel || []).length;
+        const intelA = (a.chronicle?.keyIntel || []).length;
+        if (intelA !== intelB) {
+            bits.push(tr('diffIntel', { delta: intelA > intelB ? `+${intelA - intelB}` : String(intelA - intelB) }));
+        }
+
+        const arcsB = (b.chronicle?.threads || []).length;
+        const arcsA = (a.chronicle?.threads || []).length;
+        if (arcsA !== arcsB) {
+            bits.push(tr('diffArcs', { delta: arcsA > arcsB ? `+${arcsA - arcsB}` : String(arcsA - arcsB) }));
+        }
+
+        if (String(b.scene?.momentum || '') !== String(a.scene?.momentum || '')) {
+            bits.push(tr('diffMomentum', { value: getMomentumLabel(a.scene?.momentum || 'continuous') }));
+        }
+
+        return bits.length > 0 ? bits.join(' · ') : tr('diffNoChanges');
+    } catch {
+        return '';
+    }
+}
+
+function cancelCurrentGeneration({ silent = false } = {}) {
+    const aborted = invalidatePendingWork('user-cancel');
+    clearPendingPulseTimer();
+    if (engineStatus.busy) {
+        setStatus({ busy: false, worker: null, label: tr('statusReady'), lastError: null });
+    }
+    if (!silent) {
+        notify('info', tr('toastCancelled'));
+        try {
+            renderDrawer();
+            updatePillContent();
+        } catch {
+            // UI may not be mounted
+        }
+    }
+    return aborted;
+}
+
+function startBusyWatchdog() {
+    if (busyWatchdog !== null) return;
+    busyWatchdog = setInterval(() => {
+        if (!engineStatus.busy || !engineStatus.startedAt) return;
+        if (Date.now() - engineStatus.startedAt < RUN_WATCHDOG_MS) return;
+        console.warn("[Actave's Fiction Advise] Worker watchdog fired — releasing a stuck busy lock.");
+        invalidatePendingWork('watchdog-timeout');
+        setStatus({ busy: false, worker: null, label: tr('statusReady'), lastError: tr('statusWatchdog') });
+        recordRunOutcome({ ok: false, error: tr('statusWatchdog') });
+        notify('error', tr('statusWatchdog'));
+        try {
+            renderDrawer();
+            updatePillContent();
+        } catch {
+            // Ignore
+        }
+    }, 5000);
 }
 
 /* ================= Manual / Auto Generation Control (v1.8.0) ================= */
@@ -4507,6 +4940,7 @@ async function runPulseCycle({ manual = false, forceDirector = false, scope = 'a
     const inlineStamp = extractInlineTimelineStamp(lastMes?.mes || '');
 
     let state = getStoryState();
+    const beforeState = deepClone(state);
     pushUndoSnapshot(state);
 
     // Chat/swipe isolation: everything below must still belong to this exact chat + message when it returns
@@ -4567,19 +5001,33 @@ async function runPulseCycle({ manual = false, forceDirector = false, scope = 'a
 
         if (!isChatTokenLive(token)) return discardStaleResult(token, state);
         refreshPromptInjection();
-        if (!manual) clearPendingAdvice();
+        clearPendingAdvice();
+
+        const summary = summarizeStateDelta(beforeState, state);
+        const ranDirector = Boolean(dirDecision?.shouldRun) || Boolean(forceDirector);
+        recordRunOutcome({ ok: true, worker: ranDirector ? 'pulse+director' : 'pulse', scope, summary });
         setStatus({ busy: false, worker: null, label: tr('statusReady'), lastError: null });
+
+        if (manual) {
+            notify('success', tr('toastSyncDone', { summary }), tr('brandTitle'));
+        }
+        try {
+            updateWindowStatusLine();
+            renderDrawer();
+            updatePillContent();
+        } catch {
+            // Ignore UI errors
+        }
         return state;
     } catch (err) {
-        if (signal?.aborted || !isChatTokenLive(token)) {
+        if (signal?.aborted || !isChatTokenLive(token) || isStaleAbortError(err, token)) {
             return discardStaleResult(token, null);
         }
         const msg = err?.message || String(err);
         console.error("[Actave's Fiction Advise] Sync/Dramaturgy error:", err);
         setStatus({ busy: false, worker: null, label: tr('statusUpdateFailed'), lastError: msg });
-        if (manual && typeof toastr !== 'undefined') {
-            toastr.error(msg, tr('brandTitle'));
-        }
+        recordRunOutcome({ ok: false, worker: 'pulse', scope, error: msg });
+        notify('error', tr('toastSyncFailed', { msg }), tr('brandTitle'));
         return null;
     } finally {
         releaseWorkerAbort(abortCtl);
@@ -4599,6 +5047,7 @@ async function runDirectorOnly(reason = null) {
     const swipeId = chat[lastMesIdx]?.swipe_id ?? 0;
 
     let state = getStoryState();
+    const beforeState = deepClone(state);
     pushUndoSnapshot(state);
     const token = captureChatToken({ mesId: lastMesIdx, swipeId });
     const abortCtl = createWorkerAbort();
@@ -4628,14 +5077,29 @@ async function runDirectorOnly(reason = null) {
         refreshPromptInjection();
         clearPendingAdvice();
 
+        const brief = state.activeBrief || {};
+        const summary = brief.writerInstruction
+            ? `${tr('diffPacing', { value: getPacingLabel(brief.mode || state.scene?.pacingMode || 'drift') })} · ${String(brief.writerInstruction).slice(0, 90)}`
+            : summarizeStateDelta(beforeState, state);
+        recordRunOutcome({ ok: true, worker: 'director', scope: 'director', summary });
         setStatus({ busy: false, worker: null, label: tr('statusReady'), lastError: null });
+        notify('success', tr('toastDirectorDone', { summary }), tr('brandTitle'));
+
+        try {
+            updateWindowStatusLine();
+            renderDrawer();
+            updatePillContent();
+        } catch {
+            // Ignore UI errors
+        }
         return state;
     } catch (err) {
         if (isStaleAbortError(err, token)) return discardStaleResult(token);
         const msg = err?.message || String(err);
         console.error("[Actave's Fiction Advise] Dramaturgy error:", err);
         setStatus({ busy: false, worker: null, label: tr('statusUpdateFailed'), lastError: msg });
-        if (typeof toastr !== 'undefined') toastr.error(msg, tr('brandTitle'));
+        recordRunOutcome({ ok: false, worker: 'director', scope: 'director', error: msg });
+        notify('error', tr('toastSyncFailed', { msg }), tr('brandTitle'));
         return null;
     } finally {
         releaseWorkerAbort(abortCtl);
@@ -6126,9 +6590,13 @@ function updatePillContent() {
     const mode = getGenerationMode();
     const modeMark = mode === 'auto' ? '' : mode === 'manual' ? ' · ✎' : ' · ⏸';
     const pendingMark = hasPendingAdvice() ? ' · ✦⏳' : '';
+    const runInfo = getLastRun();
+    const runMarkPill = runInfo && runInfo.chatId === getChatIdentity().chatId
+        ? (runInfo.ok ? ' · ✓' : ' · ⚠')
+        : '';
     const subText = st.busy
         ? st.label.replace(/^✦\s*/, '')
-        : `${sceneRoman} · ${pacingWord} · ⚡${outletTok}${modeMark}${pendingMark}`;
+        : `${sceneRoman} · ${pacingWord} · ⚡${outletTok}${modeMark}${pendingMark}${runMarkPill}`;
 
     pill.innerHTML = `
         <span class="afa-pill-label"><span class="afa-pill-star">✦</span> ${escapeHtml(tr('brandShort'))} ── .✦</span>
@@ -6285,7 +6753,14 @@ function updateWindowStatusLine() {
     const effectivePacing = state.scene?.pacingOverride || state.scene?.pacingMode || 'drift';
     const pacingText = getPacingLabel(effectivePacing);
     const loc = state.scene?.location ? ` · ${state.scene.location}` : '';
-    el.textContent = `${tr('sceneWord')} ${sceneRoman} · ${momentumText} · ${pacingText}${loc}`;
+
+    const lastRun = getLastRun();
+    const runsHere = lastRun && lastRun.chatId === getChatIdentity().chatId;
+    const runMark = runsHere
+        ? `  ·  ${lastRun.ok ? '✓' : '⚠'} ${formatRunTime(lastRun.at)}`
+        : '';
+    el.classList.toggle('is-ok', Boolean(runsHere && lastRun.ok));
+    el.textContent = `${tr('sceneWord')} ${sceneRoman} · ${momentumText} · ${pacingText}${loc}${runMark}`;
 }
 
 /* ================= In-Window Sheet Modal ================= */
@@ -6394,6 +6869,7 @@ function renderDrawer() {
     const langCode = getUiLang().toUpperCase();
     const generationMode = getGenerationMode();
     const pendingAdvice = hasPendingAdvice();
+    const engine = getEngineStatus();
     const breakdown = getCurrentOutletBreakdown();
     const maxCap = Math.max(0, Number(settings.maxOutletTokens) || 0);
     const tokCount = breakdown.totalTokens || 0;
@@ -6418,10 +6894,19 @@ function renderDrawer() {
                     <div id="afa_status_line" class="afa-status-whisper"></div>
                 </div>
                 <div class="afa-win-controls">
+                    ${engine.busy ? `
+                        <button type="button" class="afa-ghost-btn is-cancel" data-action="cancel-generation" title="${escapeHtml(tr('cancelHint'))}">
+                            ⏹ ${escapeHtml(tr('cancelBtn'))}
+                        </button>
+                    ` : ''}
                     <button type="button" id="afa_header_tok_pill" class="afa-tok-pill ${tokClass}" data-action="open-token-budget" title="${escapeHtml(tr('headerTokHint'))}">
                         ${escapeHtml(tr('headerTokPill', { prefix: breakdown.exact ? '' : '~', count: tokCount }))}
                     </button>
                     ${helpIcon('token_budget')}
+                    <button type="button" class="afa-ghost-btn" data-action="open-context-monitor" title="${escapeHtml(tr('ctxBtnHint'))}">
+                        👁 ${escapeHtml(tr('ctxBtn'))}
+                    </button>
+                    ${helpIcon('context_monitor')}
                     <button type="button" class="afa-ctrl-pill ${generationMode === 'auto' ? 'is-author' : 'is-fog-on'}" data-action="cycle-generation-mode" title="${escapeHtml(tr('cycleModeHint'))}">
                         ${escapeHtml(getModeLabel(generationMode))}
                     </button>
@@ -7056,6 +7541,213 @@ async function openTokenBudgetModal() {
     }
 }
 
+/* ================= Context Monitor (v1.8.1) =================
+ * One place to answer three questions:
+ *  1. Which chat's ledger am I looking at (and is anything foreign lying around)?
+ *  2. What exactly is currently stored by the extension?
+ *  3. What exactly goes into the chat prompt, and how many tokens is that?
+ */
+
+function buildContextMonitorHtml() {
+    const settings = getSettings();
+    const identity = getChatIdentity();
+    const store = ensureChatContainer();
+    const state = store?.current || createEmptyStoryState();
+    const bd = getCurrentOutletBreakdown();
+    const lastRun = store?.lastRun || null;
+    const entries = listStoreEntries();
+    const foreign = entries.filter((e) => !e.active);
+
+    const arcs = state.chronicle?.threads || [];
+    const activeArcs = arcs.filter((t) => t.status === 'active').length;
+    const npcs = state.knowledgeState?.characters || [];
+    const edges = state.characterWeb?.edges || [];
+    const snapshots = store?.snapshots?.length || 0;
+    const undoSteps = store?.undoStack?.length || 0;
+    const pending = hasPendingAdvice();
+
+    const row = (label, value, tone = '') => `
+        <div class="afa-row-between" style="font-size:12.2px;padding:2px 0">
+            <span style="opacity:0.72">${escapeHtml(label)}</span>
+            <span class="${tone}" style="text-align:right;max-width:62%;overflow-wrap:anywhere">${escapeHtml(value)}</span>
+        </div>
+    `;
+
+    const runLine = lastRun
+        ? `${lastRun.ok ? '✓' : '⚠'} ${formatRunTime(lastRun.at)} · ${lastRun.ok
+            ? (lastRun.summary || tr('diffNoChanges'))
+            : (lastRun.error || tr('statusUpdateFailed'))}`
+        : tr('ctxNeverRun');
+
+    const transportRows = ['pulse', 'director', 'workshop'].map((role) => {
+        const w = settings.workers?.[role] || {};
+        const streamFlag = resolveWorkerStreaming(role, settings);
+        return `<div class="afa-row-between" style="font-size:11.8px;opacity:0.86">
+            <span>${escapeHtml(tr(`ctxRole_${role}`))}</span>
+            <span>${escapeHtml(String(w.connectionMode || 'active'))} · ${escapeHtml(streamFlag ? tr('streamOn') : tr('streamOff'))}</span>
+        </div>`;
+    }).join('');
+
+    const foreignHtml = foreign.length === 0
+        ? `<div class="afa-sub-line" style="font-size:11.8px;opacity:0.72">${escapeHtml(tr('ctxNoForeign'))}</div>`
+        : `
+            ${foreign.map((e) => `
+                <div class="afa-budget-breakdown-row">
+                    <span style="font-size:11.8px">${escapeHtml(e.charName || '?')} · ${escapeHtml(e.chatId || e.key)}</span>
+                    <span class="afa-sec-tok-badge is-zero">${escapeHtml(tr('ctxForeignMeta', { arcs: e.arcs, npcs: e.npcs, snaps: e.snapshots }))}</span>
+                </div>
+            `).join('')}
+            <button type="button" class="afa-text-action is-danger" data-ctx-action="purge-foreign">
+                🧹 ${escapeHtml(tr('ctxPurgeForeign'))}
+            </button>
+        `;
+
+    return `
+        <div class="afa-psyche-card" style="padding:10px 12px">
+            <div class="afa-entry-top">
+                <span class="afa-psyche-tag is-bright">🔗 ${escapeHtml(tr('ctxBindingTitle'))}</span>
+                <span class="afa-entry-meta">${escapeHtml(tr('ctxModeLine', { mode: getModeLabel(getGenerationMode()) }))}</span>
+            </div>
+            ${row(tr('ctxFieldCharacter'), identity.charName || '—')}
+            ${row(tr('ctxFieldChat'), identity.chatId || tr('ctxNoChatId'))}
+            ${row(tr('ctxFieldKey'), getScopedKey(identity))}
+            ${row(tr('ctxFieldUpdated'), state.updatedAt ? new Date(state.updatedAt).toLocaleString() : tr('ctxNeverRun'))}
+            ${row(tr('ctxFieldLastRun'), runLine, lastRun?.ok ? 'afa-ok-text' : (lastRun ? 'afa-warn-text' : ''))}
+        </div>
+
+        <div class="afa-psyche-card" style="padding:10px 12px">
+            <div class="afa-entry-top">
+                <span class="afa-psyche-tag is-bright">📦 ${escapeHtml(tr('ctxStoredTitle'))}</span>
+                <span class="afa-entry-meta">⚡ ${bd.exact ? '' : '~'}${bd.totalTokens} ${escapeHtml(tr('tokUnit'))}</span>
+            </div>
+            ${row(tr('ctxFieldScene'), `${tr('sceneWord')} ${toRoman(state.scene?.sceneNumber || 1)} · ${state.scene?.location || '—'}`)}
+            ${row(tr('ctxFieldDateTime'), state.scene?.dateTime || '—')}
+            ${row(tr('ctxFieldArcs'), tr('ctxArcsValue', { total: arcs.length, active: activeArcs }))}
+            ${row(tr('ctxFieldNpcs'), String(npcs.length))}
+            ${row(tr('ctxFieldEdges'), String(edges.length))}
+            ${row(tr('ctxFieldSnapshots'), tr('ctxSnapshotsValue', { snaps: snapshots, undo: undoSteps }))}
+            ${row(tr('ctxFieldPending'), pending ? tr('ctxPendingYes') : tr('ctxPendingNo'))}
+        </div>
+
+        <div class="afa-psyche-card" style="padding:10px 12px">
+            <div class="afa-entry-top">
+                <span class="afa-psyche-tag is-bright">🧠 ${escapeHtml(tr('ctxPromptTitle'))}</span>
+                <span class="afa-entry-meta">${escapeHtml(tr('ctxBudgetLine', { cap: Number(settings.maxOutletTokens) || 0 }))}</span>
+            </div>
+            <div class="afa-sub-line" style="font-size:11.8px;opacity:0.78">${escapeHtml(tr('ctxPromptExplain'))}</div>
+            <pre class="afa-code-block" style="max-height:170px">${escapeHtml(bd.text || tr('previewEmpty'))}</pre>
+            ${transportRows}
+        </div>
+
+        <div class="afa-psyche-card" style="padding:10px 12px">
+            <div class="afa-entry-top">
+                <span class="afa-psyche-tag is-bright">🗂 ${escapeHtml(tr('ctxForeignTitle'))}</span>
+                <span class="afa-entry-meta">${escapeHtml(tr('ctxForeignCount', { count: foreign.length }))}</span>
+            </div>
+            <div class="afa-sub-line" style="font-size:11.8px;opacity:0.78">${escapeHtml(tr('ctxForeignExplain'))}</div>
+            ${foreignHtml}
+        </div>
+
+        <div class="afa-btn-cluster" style="flex-wrap:wrap;gap:8px">
+            <button type="button" class="afa-ghost-btn" data-ctx-action="refresh">↻ ${escapeHtml(tr('ctxRefresh'))}</button>
+            <button type="button" class="afa-ghost-btn" data-ctx-action="clear-prompt">🧽 ${escapeHtml(tr('ctxClearPrompt'))}</button>
+            <button type="button" class="afa-ghost-btn is-cancel" data-ctx-action="wipe-current">
+                🧹 ${escapeHtml(tr('ctxWipeCurrent'))}
+            </button>
+        </div>
+    `;
+}
+
+async function openContextMonitor() {
+    const sheet = document.getElementById('afa_sheet');
+    if (!sheet) return;
+
+    let wipeArmed = false;
+    const renderInner = () => buildContextMonitorHtml();
+
+    const repaint = () => {
+        const body = sheet.querySelector?.('.afa-sheet-body');
+        if (body) body.innerHTML = renderInner();
+    };
+
+    const relabelButtons = () => {
+        const wipeBtn = sheet.querySelector?.('[data-ctx-action="wipe-current"]');
+        if (wipeBtn) {
+            wipeBtn.textContent = wipeArmed ? `⚠ ${tr('ctxWipeConfirm')}` : `🧹 ${tr('ctxWipeCurrent')}`;
+            wipeBtn.classList.toggle('is-armed', wipeArmed);
+        }
+    };
+
+    const onClick = async (e) => {
+        const el = e.target?.closest?.('[data-ctx-action]');
+        if (!el) return;
+        e.preventDefault();
+        const action = el.dataset.ctxAction;
+
+        if (action !== 'wipe-current') wipeArmed = false;
+
+        if (action === 'refresh') {
+            wipeArmed = false;
+            repaint();
+            return;
+        }
+
+        if (action === 'clear-prompt') {
+            clearWiOutletBuffer();
+            clearDepthExtensionPrompt();
+            refreshPromptInjection();
+            notify('success', tr('toastPromptCleared'));
+            repaint();
+            return;
+        }
+
+        if (action === 'purge-foreign') {
+            const removed = purgeForeignStores();
+            notify(removed > 0 ? 'success' : 'info', tr('toastForeignPurged', { count: removed }));
+            repaint();
+            return;
+        }
+
+        if (action === 'wipe-current') {
+            if (!wipeArmed) {
+                wipeArmed = true;
+                relabelButtons();
+                return;
+            }
+            cancelCurrentGeneration({ silent: true });
+            wipeCurrentContainer();
+            clearWiOutletBuffer();
+            clearDepthExtensionPrompt();
+            clearPendingAdvice();
+            lastAutoProcessedKey = '';
+            refreshPromptInjection();
+            notify('success', tr('toastChatLedgerWiped'));
+            wipeArmed = false;
+            repaint();
+            renderDrawer();
+            updatePillContent();
+        }
+    };
+
+    sheet.addEventListener?.('click', onClick);
+    try {
+        const initialBd = getCurrentOutletBreakdown();
+        if (!initialBd.exact && initialBd.text) {
+            scheduleExactTokenRefresh(initialBd.text, repaint);
+        }
+        await openSheet({
+            title: tr('ctxTitle'),
+            bodyHtml: renderInner(),
+            confirmLabel: tr('btnClose'),
+            hideCancel: true,
+        });
+    } finally {
+        sheet.removeEventListener?.('click', onClick);
+        renderDrawer();
+        updatePillContent();
+    }
+}
+
 /* ================= Event Delegation & In-Window Actions ================= */
 
 async function handleWindowChange(e) {
@@ -7107,6 +7799,17 @@ async function handleWindowClick(e) {
 
         case 'open-ext-settings': {
             openExtensionsSettingsDrawer('api');
+            break;
+        }
+
+        case 'cancel-generation': {
+            cancelCurrentGeneration();
+            renderDrawer();
+            break;
+        }
+
+        case 'open-context-monitor': {
+            await openContextMonitor();
             break;
         }
 
@@ -8031,6 +8734,59 @@ async function handleCharacterReplyFinished() {
     }, 150);
 }
 
+let chatSettleSeq = 0;
+
+/**
+ * SillyTavern fires CHAT_CHANGED before every part of the new chat has settled: `chatId`,
+ * `chatMetadata` and the first messages can land a tick (or a request) later. A single pass was
+ * therefore able to keep rendering the previous chat's ledger. We now re-verify on a short ladder
+ * of follow-up passes and re-bind the scoped store each time.
+ */
+function handleChatChanged() {
+    const settleToken = ++chatSettleSeq;
+
+    // 1. Invalidate every in-flight worker and queued auto-sync of the previous chat
+    clearPendingPulseTimer();
+    pendingAutoAdvice = null;
+    aiRepliesSinceLastPulse = 0;
+    lastAutoProcessedKey = '';
+    bumpChatEpoch('chat-changed');
+    setStatus({ busy: false, worker: null, label: tr('statusReady'), lastError: null });
+
+    // 2. Drop every trace of the old chat from the prompt path before the new one loads
+    clearWiOutletBuffer();
+    clearDepthExtensionPrompt();
+
+    const sync = () => {
+        if (settleToken !== chatSettleSeq) return;
+        const sig = currentChatSignature();
+        if (chatEpochSignature !== sig) {
+            bumpChatEpoch('chat-settled');
+        }
+        // Re-bind the scoped bucket of the chat that is really open now
+        getStoryState();
+        reconcileTimelineWithChat();
+        refreshPromptInjection();
+        try {
+            renderDrawer();
+            updateWindowStatusLine();
+            updatePillContent();
+            syncFloatingVisibility();
+        } catch {
+            // UI may not be mounted yet
+        }
+    };
+
+    sync();
+    for (const delay of [120, 600, 1500]) {
+        try {
+            setTimeout(sync, delay);
+        } catch {
+            // Ignore
+        }
+    }
+}
+
 function wireEvents() {
     const context = SillyTavern.getContext();
     const { eventSource, eventTypes } = context;
@@ -8045,25 +8801,7 @@ function wireEvents() {
 
     if (eventTypes.CHAT_CHANGED) {
         eventSource.on(eventTypes.CHAT_CHANGED, () => {
-            // 1. Invalidate every in-flight worker and queued auto-sync of the previous chat
-            clearPendingPulseTimer();
-            pendingAutoAdvice = null;
-            aiRepliesSinceLastPulse = 0;
-            lastAutoProcessedKey = '';
-            bumpChatEpoch('chat-changed');
-            setStatus({ busy: false, worker: null, label: tr('statusReady'), lastError: null });
-
-            // 2. Drop every trace of the old chat from the prompt path before the new one loads
-            clearWiOutletBuffer();
-            clearDepthExtensionPrompt();
-
-            // 3. Bind/verify the ledger container of the NEW chat
-            getStoryState();
-            reconcileTimelineWithChat();
-            refreshPromptInjection();
-            renderDrawer();
-            updatePillContent();
-            syncFloatingVisibility();
+            handleChatChanged();
         });
     }
 
@@ -8086,7 +8824,7 @@ function wireEvents() {
             if (isInternalAdviseCall()) return;
             clearPendingPulseTimer();
             if (engineStatus.busy) {
-                abortActiveWorkerRequests('generation-started');
+                invalidatePendingWork('generation-started');
                 setStatus({ busy: false, worker: null, label: tr('statusReady'), lastError: null });
             }
         });
@@ -8094,7 +8832,7 @@ function wireEvents() {
 
     if (eventTypes.MESSAGE_SWIPED) {
         eventSource.on(eventTypes.MESSAGE_SWIPED, () => {
-            abortActiveWorkerRequests('message-swiped');
+            invalidatePendingWork('message-swiped');
             pendingAutoAdvice = null;
             lastAutoProcessedKey = '';
             reconcileTimelineWithChat();
@@ -8106,7 +8844,7 @@ function wireEvents() {
 
     if (eventTypes.MESSAGE_DELETED) {
         eventSource.on(eventTypes.MESSAGE_DELETED, () => {
-            abortActiveWorkerRequests('message-deleted');
+            invalidatePendingWork('message-deleted');
             pendingAutoAdvice = null;
             lastAutoProcessedKey = '';
             reconcileTimelineWithChat();
@@ -8176,6 +8914,7 @@ async function initActaveFictionAdvise() {
     try {
         captureChatToken();
         bumpChatEpoch('init');
+        startBusyWatchdog();
         reconcileTimelineWithChat();
         refreshPromptInjection();
     } catch (err) {

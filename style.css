@@ -1147,3 +1147,34 @@
     0%, 100% { box-shadow: 0 0 0 0 rgba(240, 206, 142, 0.0); }
     50% { box-shadow: 0 0 0 3px rgba(240, 206, 142, 0.16); }
 }
+
+/* ================= v1.8.1: run feedback, cancel & context monitor ================= */
+
+.afa-ghost-btn.is-cancel {
+    border-color: rgba(238, 138, 138, 0.55);
+    color: rgba(252, 214, 214, 0.96);
+    background: rgba(206, 84, 84, 0.12);
+}
+
+.afa-ghost-btn.is-cancel:hover {
+    background: rgba(206, 84, 84, 0.22);
+}
+
+.afa-ghost-btn.is-armed {
+    border-color: rgba(238, 138, 138, 0.9);
+    background: rgba(206, 84, 84, 0.28);
+    color: #ffecec;
+    font-weight: 600;
+}
+
+.afa-status-whisper.is-ok {
+    color: rgba(178, 224, 196, 0.92);
+}
+
+.afa-ok-text {
+    color: rgba(170, 226, 190, 0.95);
+}
+
+.afa-warn-text {
+    color: rgba(244, 206, 150, 0.95);
+}

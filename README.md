@@ -1,4 +1,4 @@
-# ✦ Actave's Fiction Advise `v1.8.0` ── .✦
+# ✦ Actave's Fiction Advise `v1.8.1` ── .✦
 
 Backstage dramaturgy, epistemic firewall, concrete chronology, and scene-paced Chekhov's mechanisms for **SillyTavern** — styled after the `Character Psyche` aesthetic.
 
@@ -11,6 +11,11 @@ Backstage dramaturgy, epistemic firewall, concrete chronology, and scene-paced C
   * **⚙ Auto** — workers run by themselves (classic behaviour, honours Auto-Sync Cadence).
   * **✎ Manual** — nothing is generated silently; after a reply the header shows **`✦ Sync available`** and you decide when to spend tokens. Inline `﹝ Date · Time · Location ﹞` stamps are still captured for 0 tokens.
   * **⏸ Off** — no background calls at all; only your buttons (`Scene Sync`, `Dramaturgy`, `Playwright's Desk`) and `/afa-pulse` run.
+* **Context Monitor, Cancel & Run Reports (`v1.8.1`):**
+  * **`👁 Context`** button in the window header opens the **Context Monitor**: which character/chat/storage key the ledger is bound to, what is actually stored (scene, chronology, arcs, NPC knowledge, relations, snapshots, undo depth, pending sync), the exact prompt block with its token cost, per-worker transport + streaming, and a list of **leftover ledgers from other chats** with one-click removal.
+  * **`⏹ Cancel`** appears in the header whenever a worker runs; a watchdog also releases a stuck busy lock after 2.5 minutes, so a hung request can never block syncing a new chat.
+  * **Explicit results:** manual runs end with a toast such as `✓ Sync finished — location: Kitchen · cast 4 (+1)`, failures show the real error, and the status line keeps a `✓ 12:04` / `⚠ 12:04` marker for the last run in that chat.
+  * **Two clear buttons:** `🧽 Clear prompt block` (the next reply goes out without Actave context) and `🧹 Wipe this chat's ledger` (double-click to confirm).
 * **Streaming Toggle per Worker (`v1.8.0`):** Global switch plus `Follow global / On / Off` override for each of the three workers. Streaming requests are read through a native SSE reader (live progress in the status line) for **Saved API** connections and **Connection Profiles**; the *Active SillyTavern API* path uses `generateRaw()` and ignores the flag.
 * **Live Token Counters & Token Economy (`v1.7.0`):**
   * Live **Outlet Token Counter** (`⚡ N tok`) in the window header (and collapsed bookmark) powered by SillyTavern's native `getTokenCountAsync` + zero-latency multilingual BPE fallback.
@@ -58,7 +63,7 @@ The mode pill sits in the window header next to the Spoiler Shield toggle (click
 
 ### Chat isolation guarantees
 
-1. **Per-chat ownership.** Each chat file stores its own `<actave_fiction_advise>` ledger stamped with `characterKey + chatId`. A container that does not belong to the opened chat is purged instead of displayed (legacy containers from `v1.7.x` are adopted once, so nothing is lost on upgrade).
+1. **Scoped storage per chat (`v1.8.1`).** The ledger lives in a **map keyed by `characterKey::chatId`**, so a chat can only ever read its own bucket — even if SillyTavern copies metadata into a new chat, branches a chat or fires `CHAT_CHANGED` before `chatId` is resolved. Until the chat resolves, writes go to a throwaway in-memory container and are never persisted. Legacy `v1.5–v1.8.0` flat containers are migrated once when they provably belong to the opened chat and dropped otherwise; leftovers are visible and removable in the Context Monitor.
 2. **Async results are epoch-checked.** Every worker run captures `{epoch, chatSignature, mesId, swipeId}` before awaiting the model. On return, a stale token (chat switched, reply regenerated, message deleted, or an in-flight request aborted by `GENERATION_STARTED`) means the result is dropped on the floor — `saveStoryState()` refuses the write.
 3. **Regeneration is fingerprint-safe.** Snapshots now also store a fingerprint of the reply text, so regenerating in place, editing a message, or swiping rewinds the ledger to the snapshot from *before* that reply and re-syncs from the new prose.
 
