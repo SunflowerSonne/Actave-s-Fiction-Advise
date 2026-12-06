@@ -135,6 +135,12 @@ const DEFAULT_SETTINGS = Object.freeze({
         custom: true,
     },
     includeHiddenMessages: true, // hidden (narrator / system / comment) messages inside the tail reach the workers
+    // Cast dossier for workers (v1.14.0)
+    includeCharacterCard: true,   // description / personality / scenario from the active character card
+    includeUserPersona: true,     // the user persona description from SillyTavern
+    charNote: '',                 // author's own note about {{char}},
+    userNote: '',                 // author's own note about {{user}}
+    charContextBudget: 2200,      // characters, hard cap for the whole dossier block
     contextMessagesForPulse: 2,
     contextMessagesForDirector: 8,
     workers: DEFAULT_WORKER_SETTINGS,
@@ -284,6 +290,22 @@ const I18N = Object.freeze({
         loreBooksAuto: 'auto — nothing picked',
         loreBooksChosen: '{count} of {total} picked',
         ctxLore: 'Lore context',
+        extSecDossier: 'Character & User Dossier',
+        dossierIntro: 'What the workers know about the two people in the story. Without it they only see the ledger and guess the rest.',
+        chkIncludeCharCard: 'Send the character card (description / personality / scenario)',
+        chkIncludeUserPersona: 'Send the user persona description',
+        fieldCharNote: 'Your notes on {{char}}',
+        phCharNote: 'e.g. She never says her father\'s name aloud; speaks in clipped half-sentences when tired; will not enter the customs house.',
+        phUserNote: 'e.g. The protagonist is a foreign clerk with a limp and a forged passport; hides it from everyone.',
+        charNoteHint: 'Sent verbatim to every worker, above the card text — useful for what the card forgot, and for hard limits.',
+        fieldUserNote: 'Your notes on {{user}}',
+        userNoteHint: 'Same for the protagonist — what they are, what they hide, how they are addressed.',
+        fieldCharBudget: 'Dossier budget (characters)',
+        fieldDossierStatus: 'What goes out now',
+        dossierStatusLine: '{chars} chars in the dossier',
+        dossierEmpty: 'empty — workers get no dossier',
+        dossierHelp: 'The dossier is a worker-only block: it never enters your chat prompt and costs nothing in the outlet. Toggles above drop the card or the persona; your own notes are always sent when filled. The budget is a hard character cap for the whole block, applied after the individual field trims.',
+        ctxDossier: 'Cast dossier',
         fieldLoreMode: 'How entries are picked',
         loreModeRelevance: 'Relevance — rank the whole book against the scene',
         loreModeStrict: 'Strict — only entries SillyTavern itself would trigger',
@@ -903,6 +925,22 @@ const I18N = Object.freeze({
         loreBooksAuto: 'авто — ничего не выбрано',
         loreBooksChosen: 'выбрано: {count} из {total}',
         ctxLore: 'Лор-контекст',
+        extSecDossier: 'Досье персонажа и юзера',
+        dossierIntro: 'То, что воркеры знают о двух людях в истории. Без этого они видят только леджер и догадываются обо всём остальном.',
+        chkIncludeCharCard: 'Передавать карточку персонажа (описание / характер / сценарий)',
+        chkIncludeUserPersona: 'Передавать описание персоны юзера',
+        fieldCharNote: 'Твои заметки о {{char}}',
+        phCharNote: 'например: она никогда не произносит имя отца вслух; устав, говорит короткими обрывками; в таможню не войдёт.',
+        phUserNote: 'например: протагонист — заезжий писарь с хромотой и поддельным паспортом; скрывает это от всех.',
+        charNoteHint: 'Уходит всем воркерам дословно, выше текста карточки — для того, что карточка забыла, и для жёстких рамок.',
+        fieldUserNote: 'Твои заметки о {{user}}',
+        userNoteHint: 'То же для протагониста — кто он, что скрывает, как к нему обращаются.',
+        fieldCharBudget: 'Бюджет досье (символов)',
+        fieldDossierStatus: 'Что уходит сейчас',
+        dossierStatusLine: 'символов в досье: {chars}',
+        dossierEmpty: 'пусто — воркеры идут без досье',
+        dossierHelp: 'Досье — блок только для воркеров: он никогда не попадает в промпт чата и ничего не стоит в аутлете. Тумблеры выше убирают карточку или персону, свои заметки уходят всегда, если заполнены. Бюджет — жёсткий лимит символов на весь блок, применяется после обрезки отдельных полей.',
+        ctxDossier: 'Досье персонажа',
         fieldLoreMode: 'Как отбирать записи',
         loreModeRelevance: 'Релевантность — ранжировать всю книгу по сцене',
         loreModeStrict: 'Строго — только записи, которые активировала бы сама SillyTavern',
@@ -1485,6 +1523,10 @@ const HELP_TIPS = Object.freeze({
             title: 'Hidden messages in the worker context',
             body: 'In SillyTavern a hidden message is a system message — narrator lines, comments, and authorial notes. They are visible in the chat but never sent to the model as dialogue.\nWith this on, any hidden message sitting inside the recent tail reaches the workers as a [hidden:narrator] or [hidden:comment] line, so a note you typed for yourself actually informs the ledger instead of being ignored.\nHelp, welcome, slash-command, formatting and hotkey messages are always skipped: they are interface noise, not story.\nHidden messages do not eat into the context budget — the workers still get the full number of prose messages, plus whatever hidden lines fall inside that span.',
         },
+        dossier: {
+            title: 'What the workers know about the cast',
+            body: 'Background workers never see your character card unless you hand it to them — the dossier is that hand.\n• Character card: description, personality and scenario of the active character, trimmed to the budget. Switch it off if the card is bloated and you would rather describe the character yourself.\n• User persona: the persona description from SillyTavern, so the workers know who the protagonist is, not just their name.\n• Your notes: sent verbatim above the card text, with {{char}} and {{user}} replaced by the real names. This is where hard limits, speech habits and things the card forgot belong.\n• Budget: one hard character cap for the whole block, applied after each field is trimmed. The status line shows exactly how many characters currently go out.\nThe dossier is worker-only: it never enters the chat prompt, so it costs nothing in the outlet. The pulse worker gets a shorter version of the same block.',
+        },
         scene_draft: {
             title: 'Drafting a scene from your own words',
             body: 'The drafting table works like the Playwright\'s Desk, but for the scene card instead of the plot.\n• Write what you actually see: the place, the weather, who is there, the thing you want on stage. Rough Russian, half a sentence, a colour — anything works.\n• “draft scene” returns one filled card; “3 variants” returns three, differing in staging rather than in what you asked for.\n• Nothing is written until you press apply. Applying fills location, date/time, atmosphere, genre focus and notes; “apply + stage cue” also replaces the quiet instruction the prose model gets next turn.\n• Locked fields stay locked: a 🔒 location or clock is never overwritten by a draft.',
@@ -1694,6 +1736,10 @@ const HELP_TIPS = Object.freeze({
         hidden_messages: {
             title: 'Скрытые сообщения в контексте воркеров',
             body: 'В SillyTavern скрытое сообщение — это системное сообщение: narrator, комментарии и авторские заметки. В чате они видны, но модели как реплики не уходят.\nКогда это включено, любое скрытое сообщение внутри недавнего хвоста доходит до воркеров строкой [hidden:narrator] или [hidden:comment] — заметка, написанная для себя, действительно влияет на леджер, а не теряется.\nСправка, приветствие, slash-команды, форматирование и горячие клавиши отбрасываются всегда: это шум интерфейса, а не история.\nСкрытые сообщения не съедают бюджет контекста: воркеры по-прежнему получают полное число реплик прозы плюс скрытые строки внутри этого промежутка.',
+        },
+        dossier: {
+            title: 'Что воркеры знают о персонажах',
+            body: 'Фоновые воркеры не видят карточку персонажа, пока ты сам её не отдашь — досье и есть эта передача.\n• Карточка персонажа: описание, характер и сценарий активного персонажа, обрезанные по бюджету. Отключи, если карточка раздута и описать персонажа ты хочешь сам.\n• Персона юзера: описание персоны из SillyTavern — чтобы воркеры знали, кто протагонист, а не только его имя.\n• Твои заметки: уходят дословно выше текста карточки, с подстановкой {{char}} и {{user}} в реальные имена. Здесь место жёстким рамкам, речевым привычкам и тому, что карточка забыла.\n• Бюджет: один жёсткий лимит символов на весь блок, применяется после обрезки отдельных полей. Строка статуса показывает, сколько символов уходит сейчас.\nДосье — только для воркеров: в промпт чата оно не попадает и в аутлете ничего не стоит. Воркер pulse получает сокращённую версию этого же блока.',
         },
         scene_draft: {
             title: 'Сцена из твоих собственных слов',
@@ -4619,11 +4665,18 @@ function buildPulsePrompts(state, recentMessages, settings, { userName, charName
             ? 'TARGETED SCOPE: CHRONOLOGY & SCENE ONLY. Update ONLY "momentum", "scene" (concrete calendar date, weekday, 24h clock time, specific location, presentCharacters), and "newIntel"/"newUnresolved". Set "characterWeb": null and "knowledgeState": [].'
             : 'INCREMENTAL DELTA SYNC: Preserve unchanged fields with null/empty arrays. Advance clock time plausibly and keep concrete calendar date + weekday + 24h time.';
 
+    const pulseDossier = getCharacterSummary({
+        settings, userName, charName, compact: true,
+        budget: Math.max(300, Math.min(900, Number(settings.charContextBudget) || 2200)),
+    });
+
     const userPrompt = `${scopeBanner}
 
 PROTAGONIST (Human): ${userName}
 MAIN CHARACTER: ${charName}
-
+${pulseDossier ? `
+${pulseDossier}
+` : ''}
 CURRENT LEDGER JSON:
 ${JSON.stringify(compactCurrentState, null, 2)}
 
@@ -5358,26 +5411,72 @@ function safeGetSettings() {
     }
 }
 
-function getCharacterSummary() {
+/** Author notes may address the cast by macro: {{char}} / {{user}}. */
+function resolveDossierMacros(text, { userName = 'User', charName = 'Character' } = {}) {
+    return String(text || '')
+        .replace(/\{\{char\}\}/gi, charName)
+        .replace(/\{\{user\}\}/gi, userName);
+}
+
+function clipDossierText(text, limit) {
+    const value = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!value) return '';
+    return value.length > limit ? `${value.slice(0, Math.max(0, limit - 1)).trimEnd()}…` : value;
+}
+
+/**
+ * The dossier the workers get about the two people who matter: the character card and the user persona,
+ * plus the author's own notes, all capped by one character budget.
+ * options.compact — the short version used by the pulse worker.
+ */
+function getCharacterSummary(options = {}) {
+    const settings = options.settings || safeGetSettings() || {};
     const context = SillyTavern.getContext();
-    const parts = [];
+    const userName = options.userName || context?.name1 || 'User';
+    const charName = options.charName || context?.charName || context?.name2 || 'Character';
+    const compact = Boolean(options.compact);
+    const budget = Math.max(300, Number(options.budget ?? settings.charContextBudget) || 2200);
+
+    let card = {};
     try {
         if (typeof context.getCharacterCardFields === 'function') {
-            const fields = context.getCharacterCardFields();
-            if (fields?.description) parts.push(`Description: ${fields.description.slice(0, 1800)}`);
-            if (fields?.personality) parts.push(`Personality: ${fields.personality.slice(0, 800)}`);
-            if (fields?.scenario) parts.push(`Scenario: ${fields.scenario.slice(0, 800)}`);
-            if (fields?.persona) parts.push(`User Persona: ${fields.persona.slice(0, 600)}`);
+            card = context.getCharacterCardFields() || {};
         } else if (context.characterId !== undefined && context.characters?.[context.characterId]) {
             const ch = context.characters[context.characterId];
-            if (ch.description) parts.push(`Description: ${ch.description.slice(0, 1800)}`);
-            if (ch.personality) parts.push(`Personality: ${ch.personality.slice(0, 800)}`);
-            if (ch.scenario) parts.push(`Scenario: ${ch.scenario.slice(0, 800)}`);
+            card = { description: ch.description, personality: ch.personality, scenario: ch.scenario };
         }
     } catch {
         // Ignore when no character card is active
     }
-    return parts.join('\n\n');
+
+    const charBlock = [];
+    if (settings.includeCharacterCard !== false) {
+        if (card.description) charBlock.push(`Description: ${clipDossierText(card.description, compact ? 600 : 1500)}`);
+        if (card.personality) charBlock.push(`Personality: ${clipDossierText(card.personality, compact ? 320 : 700)}`);
+        if (card.scenario) charBlock.push(`Scenario: ${clipDossierText(card.scenario, compact ? 0 : 600)}`);
+    }
+    const charNote = resolveDossierMacros(settings.charNote, { userName, charName });
+    if (charNote.trim()) {
+        charBlock.push(`Author's notes on ${charName}: ${clipDossierText(charNote, compact ? 400 : 900)}`);
+    }
+
+    const userBlock = [];
+    if (settings.includeUserPersona !== false && card.persona) {
+        userBlock.push(`Persona: ${clipDossierText(card.persona, compact ? 320 : 800)}`);
+    }
+    const userNote = resolveDossierMacros(settings.userNote, { userName, charName });
+    if (userNote.trim()) {
+        userBlock.push(`Author's notes on ${userName}: ${clipDossierText(userNote, compact ? 400 : 900)}`);
+    }
+
+    const sections = [];
+    if (charBlock.length) sections.push(`MAIN CHARACTER — ${charName}\n${charBlock.join('\n')}`);
+    if (userBlock.length) sections.push(`PROTAGONIST — ${userName}\n${userBlock.join('\n')}`);
+    if (!sections.length) return '';
+
+    let text = `[CAST DOSSIER — WHO IS WHO]\n${sections.join('\n\n')}`;
+    if (text.length > budget) text = `${text.slice(0, Math.max(0, budget - 1)).trimEnd()}…`;
+    return text;
 }
 
 function mergeDeltaList(existingArr, addedArr = [], removedArr = []) {
@@ -6677,6 +6776,7 @@ const extOpenSections = {
     prompts: false,
     general: false,
     lore: false,
+    dossier: false,
     how: false,
 };
 
@@ -6943,6 +7043,12 @@ function renderConnectionEditorCard(conn) {
 function renderExtensionsControlCenterHtml() {
     const loreBookNames = getLoreBookNames();
     const loreStats = getLoreStats();
+    const dossierPreview = getCharacterSummary({
+        settings: getSettings(),
+        userName: SillyTavern.getContext()?.name1 || 'User',
+        charName: SillyTavern.getContext()?.name2 || 'Character',
+    });
+    const dossierChars = dossierPreview.length;
     const loreSelected = (Array.isArray(getSettings().loreBooks) ? getSettings().loreBooks : []).filter((n) => !loreBookNames.length || loreBookNames.includes(n));
     const loreSelectedCount = loreSelected.length;
     const loreSelectedSummary = loreSelectedCount
@@ -7300,6 +7406,41 @@ function renderExtensionsControlCenterHtml() {
             </div>
         </details>
 
+        <!-- 3c. Cast dossier: character card, user persona, author notes -->
+        <details id="afa_ext_sec_dossier" class="afa-ext-section" data-ext-sec="dossier" ${extOpenSections.dossier ? 'open' : ''}>
+            <summary class="afa-ext-summary">
+                <span>✦ ${escapeHtml(tr('extSecDossier'))}</span>
+            </summary>
+            <div class="afa-ext-body">
+                <div class="afa-sub-line" style="font-size:11.8px;opacity:0.78">${escapeHtml(tr('dossierIntro'))}</div>
+                <div class="afa-ext-grid">
+                    <label class="afa-check-row"><input type="checkbox" data-pref-check="includeCharacterCard" ${settings.includeCharacterCard !== false ? 'checked' : ''} /><span>${escapeHtml(tr('chkIncludeCharCard'))} ${helpIcon('dossier')}</span></label>
+                    <label class="afa-check-row"><input type="checkbox" data-pref-check="includeUserPersona" ${settings.includeUserPersona !== false ? 'checked' : ''} /><span>${escapeHtml(tr('chkIncludeUserPersona'))}</span></label>
+                </div>
+                <div class="afa-field">
+                    <span class="afa-field-label">${escapeHtml(tr('fieldCharNote'))}</span>
+                    <textarea class="afa-textarea" rows="3" data-pref-area="charNote" spellcheck="false" placeholder="${escapeHtml(tr('phCharNote'))}">${escapeHtml(String(settings.charNote || ''))}</textarea>
+                    <div class="afa-sub-line" style="font-size:11.4px;opacity:0.7">${escapeHtml(tr('charNoteHint'))}</div>
+                </div>
+                <div class="afa-field">
+                    <span class="afa-field-label">${escapeHtml(tr('fieldUserNote'))}</span>
+                    <textarea class="afa-textarea" rows="3" data-pref-area="userNote" spellcheck="false" placeholder="${escapeHtml(tr('phUserNote'))}">${escapeHtml(String(settings.userNote || ''))}</textarea>
+                    <div class="afa-sub-line" style="font-size:11.4px;opacity:0.7">${escapeHtml(tr('userNoteHint'))}</div>
+                </div>
+                <div class="afa-ext-grid">
+                    <div class="afa-field">
+                        <span class="afa-field-label">${escapeHtml(tr('fieldCharBudget'))}</span>
+                        <input type="number" min="300" max="6000" step="100" class="afa-input" data-pref-num="charContextBudget" value="${settings.charContextBudget ?? 2200}" />
+                    </div>
+                    <div class="afa-field">
+                        <span class="afa-field-label">${escapeHtml(tr('fieldDossierStatus'))}</span>
+                        <div class="afa-sub-line" style="font-size:11.8px;opacity:0.82">${escapeHtml(tr('dossierStatusLine', { chars: dossierChars }))}</div>
+                    </div>
+                </div>
+                <div class="afa-sub-line" style="font-size:11.8px;opacity:0.78">${escapeHtml(tr('dossierHelp'))}</div>
+            </div>
+        </details>
+
         <!-- 4. How Generation Works (Factual Architecture Overview) -->
         <details id="afa_ext_sec_how" class="afa-ext-section" data-ext-sec="how" ${extOpenSections.how ? 'open' : ''}>
             <summary class="afa-ext-summary">
@@ -7424,6 +7565,14 @@ function bindSettingsPanelEvents() {
             settings.customInjection = String(target.value || '').slice(0, 2400);
             saveSettings();
             refreshPromptInjection();
+            return;
+        }
+
+        const prefAreaKey = target.dataset?.prefArea;
+        if (prefAreaKey === 'charNote' || prefAreaKey === 'userNote') {
+            const settings = getSettings();
+            settings[prefAreaKey] = String(target.value || '').slice(0, 2400);
+            saveSettings();
             return;
         }
         const role = target.dataset?.promptRole;
@@ -9794,6 +9943,16 @@ function buildContextMonitorHtml() {
             <span>${escapeHtml(String(w.connectionMode || 'active'))} · ${escapeHtml(streamFlag ? tr('streamOn') : tr('streamOff'))}</span>
         </div>`;
     }).join('');
+
+    const dossierChars = getCharacterSummary({
+        settings,
+        userName: SillyTavern.getContext()?.name1 || 'User',
+        charName: SillyTavern.getContext()?.name2 || 'Character',
+    }).length;
+    const dossierRow = `<div class="afa-row-between" style="font-size:12.2px;padding:2px 0">
+        <span style="opacity:0.72">${escapeHtml(tr('ctxDossier'))}</span>
+        <span style="text-align:right;max-width:62%;overflow-wrap:anywhere">${escapeHtml(dossierChars ? tr('dossierStatusLine', { chars: dossierChars }) : tr('dossierEmpty'))}</span>
+    </div>`;
 
     const loreRow = `<div class="afa-row-between" style="font-size:12.2px;padding:2px 0">
         <span style="opacity:0.72">${escapeHtml(tr('ctxLore'))}</span>

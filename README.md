@@ -1,8 +1,14 @@
-# ✦ Actave's Fiction Advise `v1.13.2` ── .✦
+# ✦ Actave's Fiction Advise `v1.14.0` ── .✦
 
 Backstage dramaturgy, epistemic firewall, concrete chronology, and scene-paced Chekhov's mechanisms for **SillyTavern** — styled after the `Character Psyche` aesthetic.
 
 * **Default Language:** English (`EN`), with instant toggle to crisp, grounded Russian (`RU`) in the window header or Extensions drawer.
+* **Cast Dossier: Who Is Who (`v1.14.0`):** background workers used to know the ledger and almost nothing about the people in it.
+  * **Character card in the loop:** description, personality and scenario of the active character are now sent to the Stage Director, both Playwright's Desk workers, the Scene Drafting Table and (in shortened form) the Scene Sync worker. Each part can be switched off if the card is bloated.
+  * **User persona included:** the persona description from SillyTavern travels with it, so the workers know who the protagonist is — not just the name.
+  * **Your own notes about `{{char}}` and `{{user}}`:** two fields, sent verbatim above the card text, with the macros resolved to the real names. This is where hard limits, speech habits and everything the card forgot belongs.
+  * **One budget, visible:** a hard character cap for the whole block (2200 by default) is applied after each field is trimmed, and the settings panel plus the Context Monitor show exactly how many characters currently go out.
+  * **Worker-only:** the dossier never enters the chat prompt and costs nothing in the outlet — the prose model already has your card via SillyTavern itself.
 * **Multi-Book Picker You Can Actually Clear (`v1.13.2`):** the old `Ctrl`-click list is gone — every installed lorebook is now a checkbox row.
   * **Tick as many books as you like**, or none at all: the counter beside them shows `2 of 9 picked`, and `clear selection` drops you straight back to auto (global selection + chat book + the character book) while `select all` reads the whole library.
   * **Live, no flicker:** toggling updates the list in place — the panel is not rebuilt, so scroll position and focus stay put.
