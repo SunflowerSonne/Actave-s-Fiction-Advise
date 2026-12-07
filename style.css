@@ -152,113 +152,141 @@
     display: none !important;
 }
 
-/* --- Detached Context Monitor (v1.16.4) ---
-   Its own window, so it survives every repaint of the main panel and can be compared
-   side by side with the tabs: the monitor says what the ledger holds, the panel shows it. */
-.afa-ctx-window {
-    position: fixed;
-    left: min(calc(50vw + 348px), calc(100vw - 452px));
-    top: max(18px, 9vh);
-    width: min(430px, calc(100vw - 28px));
-    height: min(76vh, 620px);
-    min-width: 320px;
-    min-height: 280px;
-    max-width: calc(100vw - 16px);
-    max-height: calc(100vh - 16px);
-    z-index: 3045;
-    display: flex;
-    flex-direction: column;
-    background: linear-gradient(176deg, rgba(18, 20, 26, 0.97), rgba(9, 10, 14, 0.98));
-    border-left: 2px solid rgba(168, 190, 230, 0.34);
-    border-top: 1px solid rgba(210, 214, 238, 0.16);
-    border-right: 1px solid rgba(210, 214, 238, 0.10);
-    border-bottom: 1px solid rgba(210, 214, 238, 0.08);
-    border-radius: 3px 11px 5px 13px;
-    box-shadow: 0 22px 58px rgba(0, 0, 0, 0.62);
-    backdrop-filter: blur(16px);
-    color: rgba(225, 228, 240, 0.82);
-    font-family: 'Literata', Georgia, 'Times New Roman', serif;
-    font-size: 14px;
-    line-height: 1.5;
+/* --- Context Monitor panel (v1.17.0) ---
+   A collapsible panel at the very top of the main window body, above the tabs. It replaced the
+   detached window of v1.16.4, which could drift under other panels and had to be hunted for. */
+.afa-ctx-panel {
+    flex: 0 0 auto;
+    margin: 0 0 8px;
+    border: 1px solid rgba(168, 190, 230, 0.22);
+    border-left: 2px solid rgba(168, 190, 230, 0.42);
+    border-radius: 4px 11px 5px 4px;
+    background: rgba(14, 16, 22, 0.52);
     overflow: hidden;
 }
 
-.afa-ctx-window.afa-hidden {
-    display: none !important;
-}
-
-.afa-ctx-header {
+.afa-ctx-panel-head {
     display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 9px 40px 8px 14px;
-    border-bottom: 1px solid rgba(210, 214, 238, 0.09);
-    background: rgba(14, 15, 20, 0.62);
-    flex-shrink: 0;
-    position: relative;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 7px 12px;
+    background: transparent;
+    border: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
     user-select: none;
-    cursor: grab;
 }
 
-.afa-ctx-header:active {
-    cursor: grabbing;
+.afa-ctx-panel-head:hover {
+    background: rgba(168, 190, 230, 0.06);
 }
 
-.afa-ctx-drag {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
+.afa-ctx-chevron {
+    display: inline-block;
+    font-size: 11px;
+    color: rgba(168, 190, 230, 0.8);
+    transition: transform 0.15s ease;
+}
+
+.afa-ctx-chevron.is-open {
+    transform: rotate(90deg);
+}
+
+.afa-ctx-panel-sub {
+    font-size: 11.4px;
+    font-style: italic;
+    color: rgba(198, 203, 220, 0.55);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     min-width: 0;
 }
 
-.afa-ctx-title {
-    font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
-    font-size: 10.5px;
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
-    color: rgba(168, 190, 230, 0.92);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.afa-ctx-sub {
-    font-size: 11px;
-    font-style: italic;
-    color: rgba(198, 203, 220, 0.5);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.afa-ctx-close {
-    position: absolute;
-    top: 6px;
-    right: 8px;
-}
-
-.afa-ctx-body {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto;
-    overflow-x: hidden;
-    padding: 12px 14px 16px;
+.afa-ctx-panel-body {
+    padding: 0 10px 10px;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
+    border-top: 1px solid rgba(210, 214, 238, 0.08);
 }
 
-.afa-ctx-body > * {
+.afa-ctx-panel-body > * {
     flex: 0 0 auto;
 }
 
-@media (max-width: 1000px) {
-    .afa-ctx-window {
-        left: 14px;
-        top: calc(9vh + 24px);
-        width: min(430px, calc(100vw - 28px));
-    }
+.afa-ctx-panel-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding: 7px 2px 0;
+}
+
+/* The content is the old monitor's markup: tighter padding inside the main window */
+.afa-ctx-panel-body .afa-psyche-card {
+    margin: 0;
+}
+
+.afa-ctx-panel-body .afa-code-block {
+    max-height: 150px;
+}
+
+.afa-ghost-btn.is-active {
+    border-color: rgba(168, 190, 230, 0.55);
+    color: rgba(214, 226, 250, 0.98);
+    background: rgba(168, 190, 230, 0.12);
+}
+
+.afa-text-action.is-armed {
+    color: rgba(255, 214, 165, 0.98);
+    border-color: rgba(255, 196, 120, 0.6);
+    background: rgba(255, 176, 92, 0.14);
+}
+
+/* --- Dossier note scope selector (Extensions panel) --- */
+.afa-note-scope-row {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 2px 0 5px;
+}
+
+.afa-note-scope-btn {
+    padding: 2px 9px;
+    font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-size: 10.6px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: rgba(198, 203, 220, 0.7);
+    background: transparent;
+    border: 1px solid rgba(210, 214, 238, 0.16);
+    border-radius: 3px;
+    cursor: pointer;
+}
+
+.afa-note-scope-btn:hover:not(:disabled) {
+    color: rgba(225, 228, 240, 0.95);
+    border-color: rgba(210, 214, 238, 0.34);
+}
+
+.afa-note-scope-btn.is-active {
+    color: rgba(214, 226, 250, 0.98);
+    border-color: rgba(168, 190, 230, 0.6);
+    background: rgba(168, 190, 230, 0.14);
+}
+
+.afa-note-scope-btn:disabled {
+    opacity: 0.38;
+    cursor: not-allowed;
+}
+
+.afa-ext-summary-meta {
+    font-size: 11px;
+    font-style: italic;
+    opacity: 0.6;
 }
 
 /* --- Window Header (Draggable) --- */

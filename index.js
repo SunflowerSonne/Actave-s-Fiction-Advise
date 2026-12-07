@@ -7,7 +7,7 @@
 
 /* ================= Constants & Default Configuration ================= */
 
-const EXTENSION_VERSION = '1.16.6';
+const EXTENSION_VERSION = '1.17.0';
 const MODULE_NAME = 'actaves_fiction_advise';
 const EXTENSION_PROMPT_KEY = 'actaves_fiction_advise_prompt';
 const METADATA_KEY = 'actaves_fiction_advise_state_v1'; // Legacy flat container (v1.5 – v1.8.0)
@@ -101,10 +101,10 @@ const DEFAULT_SETTINGS = Object.freeze({
     windowPos: null,
     windowSize: null,
     pillPos: null,
-    // v1.16.4: the Context Monitor is its own window, so it can sit next to the main one.
+    // v1.16.4 and earlier: the Context Monitor was a detached window. The old flag is still declared so
+    // that settings files written by those versions keep parsing, but it is no longer read anywhere.
     ctxWindowOpen: false,
-    ctxPos: null,
-    ctxSize: null,
+    contextMonitorOpen: true,     // the context panel at the top of the main window (v1.17.0)
     spoilerShield: true,
     autoPulse: true,
     autoDirector: true,
@@ -142,16 +142,13 @@ const DEFAULT_SETTINGS = Object.freeze({
         custom: true,
     },
     includeHiddenMessages: true, // hidden (narrator / system / comment) messages inside the tail reach the workers
-    // Cast dossier for workers (v1.14.0)
+    // Cast dossier for workers (v1.14.0). Since v1.17.0 the card, the persona and the notes go out in
+    // full — the token budgets were removed. charNote / userNote are the SHARED notes; chat- and
+    // character-scoped notes live in chatMetadata and in the character card (see resolveDossierNote).
     includeCharacterCard: true,   // description / personality / scenario from the active character card
     includeUserPersona: true,     // the user persona description from SillyTavern
-    charNote: '',                 // author's own note about {{char}},
-    userNote: '',                 // author's own note about {{user}}
-    charDossierTokens: 400,       // tokens, hard cap for the CHARACTER side of the dossier
-    userDossierTokens: 240,       // tokens, hard cap for the USER side of the dossier
-    charDossierBudget: 1400,      // DEPRECATED (v1.14.1, characters) — only used to migrate old settings
-    userDossierBudget: 800,       // DEPRECATED (v1.14.1, characters) — only used to migrate old settings
-    charContextBudget: 2200,      // DEPRECATED (v1.14.0, characters) — only used to migrate old settings
+    charNote: '',                 // shared author's note about {{char}}
+    userNote: '',                 // shared author's note about {{user}}
     contextMessagesForPulse: 2,
     contextMessagesForDirector: 8,
     workers: DEFAULT_WORKER_SETTINGS,
@@ -331,13 +328,23 @@ const I18N = Object.freeze({
         charNoteHint: 'Sent verbatim to every worker, above the card text — useful for what the card forgot, and for hard limits.',
         fieldUserNote: 'Your notes on {{user}}',
         userNoteHint: 'Same for the protagonist — what they are, what they hide, how they are addressed.',
-        fieldCharBudget: 'Dossier budget (characters)',
-        fieldCharDossierBudget: 'Character side budget (tokens)',
-        fieldUserDossierBudget: 'User side budget (tokens)',
+        noteScopeShared: 'shared',
+        noteScopeChat: 'this chat',
+        noteScopeCharacter: 'this character',
+        noteScopeHint_chat: 'Store this note in the chat that is open now. It is used only here and never travels to another chat.',
+        noteScopeHint_character: 'Store this note on the character card. It is used in every chat with this character.',
+        noteScopeHint_shared: 'Store this note in the extension settings. It is used in every chat with every character.',
+        noteScopeNeedsChat: 'This chat has not been saved yet, so there is nowhere to keep a note. Send one message and try again.',
+        noteScopeNeedsCharacter: 'Notes can be pinned to a character only when a character card is open.',
+        noteSourceChat: 'this chat',
+        noteSourceCharacter: 'this character',
+        noteSourceShared: 'the shared note',
+        noteSourceNone: 'nothing — the note is empty in every scope',
+        noteActiveLine: 'In force now: {source}. The most specific filled note wins: this chat → this character → shared.',
         fieldDossierStatus: 'What goes out now',
-        dossierStatusLine: 'character: {char} / {charMax} tok · user: {user} / {userMax} tok',
+        dossierStatusLine: 'character: {char} tok · user: {user} tok · sent in full',
         dossierEmpty: 'empty — workers get no dossier',
-        dossierHelp: 'The dossier is a worker-only block: it never enters your chat prompt and costs nothing in the outlet. Toggles above drop the card or the persona; your own notes are always sent when filled. Both budgets are in tokens, counted with the same estimator the outlet uses: the character side and the user side are capped separately, so a bloated card can never squeeze the persona out. They are applied after the individual field trims.',
+        dossierHelp: 'The dossier is a worker-only block: it never enters your chat prompt and costs nothing in the outlet. The character card, the persona and your notes are sent in full — nothing is trimmed. If a card is too large for a worker, switch the card off above. The pulse worker gets the same complete dossier as the others.',
         ctxDossier: 'Cast dossier',
         fieldLoreMode: 'How entries are picked',
         loreModeRelevance: 'Relevance — rank the whole book against the scene',
@@ -428,22 +435,15 @@ const I18N = Object.freeze({
         labelFact: 'Fact',
         labelQuestion: 'Open Question',
 
-        sectionLedgerTools: '✦ Ledger Utilities & MemoryBook Export ── .✦',
-        btnMemoryBook: '📋 MemoryBook digest',
-        modalMemoryBookTitle: 'Clean Chronology Digest (MemoryBook Ready)',
-        btnCopyMemoryBook: 'Copy to Clipboard',
-        toastMemoryCopied: 'Chronology digest copied to clipboard.',
         toastUndone: 'Reverted to previous ledger snapshot.',
-        btnImportLegacy: 'import legacy trackers',
-        btnPreviewPrompt: 'inspect outgoing prompt',
         btnExportJson: 'export json',
-        sectionDiagnostics: '✦ Diagnostics & Action Log ── .✦',
-        diagnosticsTitle: 'Diagnostics & Action Log ── .✦',
+        sectionLedgerData: 'Ledger data',
+        extSecDiagnostics: 'Diagnostics & Action Log',
         logCount: '{count} entries',
         logIntro: 'Every worker call, ledger write and reconcile decision is recorded here — lengths and ids only, never your prompt text or API keys. Export it when a run fails, so the failure can be read instead of guessed.',
         btnExportLog: 'export log (json)',
         btnExportLogText: 'export log (txt)',
-        btnViewLog: 'view last entries',
+        btnViewLog: 'refresh entries',
         btnClearLog: 'clear log',
         modalClearLogTitle: 'Clear the action log?',
         modalClearLogBody: 'The recorded timeline of this session will be deleted. Nothing in your chat, ledger or settings is touched.',
@@ -521,7 +521,7 @@ const I18N = Object.freeze({
         diffPacing: 'pacing: {value}',
         diffNoChanges: 'no field changes (state confirmed as-is)',
         ctxBtn: 'Context',
-        ctxBtnHint: 'See exactly what this chat holds: ownership, stored ledger, injected prompt, leftover data from other chats. Opens in its own window — keep it next to the tabs to compare.',
+        ctxBtnHint: 'Show or hide the context panel at the very top of this window: what this chat holds, the stored ledger, the injected prompt and leftover data from other chats.',
         ctxLoreTraceTitle: 'Lorebook entries picked up by the extension',
         ctxLoreTraceExplain: 'The last scan for this chat. On a worker run these entries go into BACKGROUND workers, not directly into SillyTavern’s prose prompt. ↻ scans again without sending a model request; the next worker run scans anew.',
         ctxLoreDifferent: 'This lore digest belongs to background workers; SillyTavern selects lore for the prose model separately. It does not prove what the prose model saw.',
@@ -554,8 +554,8 @@ const I18N = Object.freeze({
         loreScanSkipped: 'The chat was still loading, so nothing was scanned. Try once more.',
         loreScanFailed: 'Scan failed: {error}',
         ctxTitle: 'Context Monitor',
-        ctxDragHint: 'Drag to move · double-click the corner to reset the size',
-        ctxDetachedHint: 'own window · stays open next to the panel',
+        ctxToggleHint: 'Show or hide the context panel at the top of this window',
+        ctxPanelHint: 'what this chat holds · the prompt that goes out',
         toastDisabled: 'The extension is switched off — turn it on in the Extensions drawer first',
         ctxBindingTitle: 'Chat binding',
         ctxModeLine: 'mode {mode}',
@@ -618,6 +618,8 @@ const I18N = Object.freeze({
         chronoFieldPart: 'Part of day',
         chronoFieldExtra: 'Extra note',
         chronoPartNone: '— none —',
+        phChronoDate: '14 November 1894, Wednesday',
+        phChronoExtra: 'optional note',
         chronoEditorHint: 'Filled fields are joined as “Date · HH:MM (part of day) · extra” — the same format the preset writes inline, so MemoryBooks keeps working.',
         chronoPreview: 'Result',
         chronoPreviewEmpty: '(empty)',
@@ -791,8 +793,6 @@ const I18N = Object.freeze({
         fieldQuestionText: 'Open Dramatic Question',
         phQuestionText: 'Why did Adrian deliberately lose the opening hand?',
 
-        toastNoLegacyFound: 'No legacy SCENE STATE / CHRONICLE comment blocks found in this chat.',
-        toastLegacyImported: 'Legacy trackers migrated into the ledger.',
         modalPreviewTitle: 'Outlet Token Budget & Prompt Inspector',
         previewEmpty: '(0 tokens — ledger is currently empty, nothing is injected into chat.)',
         tokSummaryTitle: 'Outgoing Outlet Footprint (<actave_fiction_advise>)',
@@ -1042,13 +1042,23 @@ const I18N = Object.freeze({
         charNoteHint: 'Уходит всем воркерам дословно, выше текста карточки — для того, что карточка забыла, и для жёстких рамок.',
         fieldUserNote: 'Твои заметки о {{user}}',
         userNoteHint: 'То же для протагониста — кто он, что скрывает, как к нему обращаются.',
-        fieldCharBudget: 'Бюджет досье (символов)',
-        fieldCharDossierBudget: 'Бюджет персонажа (токенов)',
-        fieldUserDossierBudget: 'Бюджет юзера (токенов)',
+        noteScopeShared: 'общая',
+        noteScopeChat: 'этот чат',
+        noteScopeCharacter: 'этот персонаж',
+        noteScopeHint_chat: 'Хранить заметку в открытом чате. Она действует только здесь и не переезжает в другие чаты.',
+        noteScopeHint_character: 'Хранить заметку в карточке персонажа. Она действует во всех чатах с этим персонажем.',
+        noteScopeHint_shared: 'Хранить заметку в настройках расширения. Она действует во всех чатах со всеми персонажами.',
+        noteScopeNeedsChat: 'Этот чат ещё не сохранён — заметке пока некуда записаться. Отправьте одно сообщение и повторите.',
+        noteScopeNeedsCharacter: 'Заметку можно закрепить за персонажем, только когда открыта его карточка.',
+        noteSourceChat: 'заметка этого чата',
+        noteSourceCharacter: 'заметка персонажа',
+        noteSourceShared: 'общая заметка',
+        noteSourceNone: 'ничего — заметка пуста во всех областях',
+        noteActiveLine: 'Сейчас действует: {source}. Побеждает самая конкретная заполненная заметка: этот чат → этот персонаж → общая.',
         fieldDossierStatus: 'Что уходит сейчас',
-        dossierStatusLine: 'персонаж: {char} / {charMax} ток. · юзер: {user} / {userMax} ток.',
+        dossierStatusLine: 'персонаж: {char} ток. · юзер: {user} ток. · уходит целиком',
         dossierEmpty: 'пусто — воркеры идут без досье',
-        dossierHelp: 'Досье — блок только для воркеров: он никогда не попадает в промпт чата и ничего не стоит в аутлете. Тумблеры выше убирают карточку или персону, свои заметки уходят всегда, если заполнены. Оба бюджета в токенах и считаются тем же оценщиком, что и аутлет: сторона персонажа и сторона юзера ограничиваются отдельно, поэтому раздутая карточка не вытеснит персону. Применяются после обрезки отдельных полей.',
+        dossierHelp: 'Досье — блок только для воркеров: он никогда не попадает в промпт чата и ничего не стоит в аутлете. Карточка персонажа, персона и твои заметки уходят целиком, без обрезки. Если карточка слишком велика для воркера — отключи её тумблером выше. Воркер «Сверить сцену» получает то же полное досье, что и остальные.',
         ctxDossier: 'Досье персонажа',
         fieldLoreMode: 'Как отбирать записи',
         loreModeRelevance: 'Релевантность — ранжировать всю книгу по сцене',
@@ -1139,22 +1149,15 @@ const I18N = Object.freeze({
         labelFact: 'Факт',
         labelQuestion: 'Вопрос',
 
-        sectionLedgerTools: '✦ Утилиты хроники и MemoryBook ── .✦',
-        btnMemoryBook: '📋 сводка для MemoryBook',
-        modalMemoryBookTitle: 'Хронологическая сводка сцены (для MemoryBook)',
-        btnCopyMemoryBook: 'Скопировать',
-        toastMemoryCopied: 'Хронологическая сводка скопирована в буфер обмена.',
         toastUndone: 'Возвращено предыдущее состояние хроники.',
-        btnImportLegacy: 'импорт старых трекеров',
-        btnPreviewPrompt: 'проверить промпт',
         btnExportJson: 'экспорт json',
-        sectionDiagnostics: '✦ Диагностика и журнал действий ── .✦',
-        diagnosticsTitle: 'Диагностика и журнал действий ── .✦',
+        sectionLedgerData: 'Данные хроники',
+        extSecDiagnostics: 'Диагностика и журнал действий',
         logCount: 'записей: {count}',
         logIntro: 'Здесь записывается каждый вызов воркера, каждая запись хроники и каждое решение о сверке с чатом — только размеры и идентификаторы, без текста промптов и без ключей API. Если прогон сорвался, экспортируйте журнал: причину будет видно, а не придётся угадывать.',
         btnExportLog: 'экспорт журнала (json)',
         btnExportLogText: 'экспорт журнала (txt)',
-        btnViewLog: 'последние записи',
+        btnViewLog: 'обновить записи',
         btnClearLog: 'очистить журнал',
         modalClearLogTitle: 'Очистить журнал действий?',
         modalClearLogBody: 'Записанная история сессии будет удалена. Чат, хроника и настройки не затрагиваются.',
@@ -1232,7 +1235,7 @@ const I18N = Object.freeze({
         diffPacing: 'темп: {value}',
         diffNoChanges: 'поля не изменились (состояние подтверждено)',
         ctxBtn: 'Контекст',
-        ctxBtnHint: 'Показать, что именно держит этот чат: владелец, сохранённая хроника, блок в промпте, остатки других чатов. Открывается отдельным окном — можно держать рядом с вкладками и сравнивать.',
+        ctxBtnHint: 'Показать или скрыть панель контекста в самом верху этого окна: что держит этот чат, сохранённая хроника, блок в промпте, остатки других чатов.',
         ctxLoreTraceTitle: 'Записи лорбуков, поднятые расширением',
         ctxLoreTraceExplain: 'Последний отбор в этом чате. При запуске фонового воркера эти записи идут ВОРКЕРАМ, не напрямую в основной промпт SillyTavern. ↻ проверит книги без запроса к модели; перед следующим запуском воркер проверит их ещё раз.',
         ctxLoreDifferent: 'Этот лор относится к фоновым воркерам. Для писательской модели SillyTavern отбирает World Info отдельно — этот экран не доказывает, что получила она.',
@@ -1265,8 +1268,8 @@ const I18N = Object.freeze({
         loreScanSkipped: 'Чат ещё загружался, проверить не удалось. Нажмите ещё раз.',
         loreScanFailed: 'Проверка не удалась: {error}',
         ctxTitle: 'Монитор контекста',
-        ctxDragHint: 'Тянуть за шапку · двойной клик по углу сбрасывает размер',
-        ctxDetachedHint: 'отдельное окно · остаётся открытым рядом с панелью',
+        ctxToggleHint: 'Показать или скрыть панель контекста наверху этого окна',
+        ctxPanelHint: 'что держит этот чат · какой блок уходит в промпт',
         toastDisabled: 'Расширение выключено — включите его в панели расширений',
         ctxBindingTitle: 'Привязка к чату',
         ctxModeLine: 'режим {mode}',
@@ -1329,6 +1332,8 @@ const I18N = Object.freeze({
         chronoFieldPart: 'Часть дня',
         chronoFieldExtra: 'Дополнительно',
         chronoPartNone: '— нет —',
+        phChronoDate: '14 ноября 1894, среда',
+        phChronoExtra: 'необязательная заметка',
         chronoEditorHint: 'Заполненные поля собираются как «Дата · ЧЧ:ММ (часть дня) · дополнительно» — ровно в том формате, что пишет пресет, поэтому MemoryBooks продолжит работать.',
         chronoPreview: 'Результат',
         chronoPreviewEmpty: '(пусто)',
@@ -1503,8 +1508,6 @@ const I18N = Object.freeze({
         fieldQuestionText: 'Неразрешённый вопрос истории',
         phQuestionText: 'Зачем Адриан намеренно сдал первую партию?',
 
-        toastNoLegacyFound: 'В текущем чате не найдено старых комментариев SCENE STATE / CHRONICLE.',
-        toastLegacyImported: 'Старые трекеры перенесены в хронику.',
         modalPreviewTitle: 'Бюджет токенов и инспектор аутлета',
         previewEmpty: '(0 токенов — хроника пока пуста, в промпт чата ничего не передаётся.)',
         tokSummaryTitle: 'Уходит в аутлет с ответом (<actave_fiction_advise>)',
@@ -1622,10 +1625,6 @@ const HELP_TIPS = Object.freeze({
             title: 'Pin Field (🔒)',
             body: 'Locks Calendar Date/Time or Location so automatic or manual Scene Sync will keep your pinned text unchanged until you unpin it.',
         },
-        memorybook: {
-            title: 'Chronology & MemoryBooks Integration',
-            body: 'MemoryBooks summarizes chat message ranges directly from chat text. Companion preset v1.8 places a clean 1-line [Date · Time · Location] stamp at the top of replies so MemoryBooks records exact chronology automatically — and this button exports a clean spoiler-free summary anytime.',
-        },
         dramaturgy: {
             title: 'Dramaturgy / Stage Director (Worker #2)',
             body: 'Calls the Stage Director worker to review the whole ledger:\n1. Sets recommended pacing (Natural Drift, Active Arc, or Aftermath).\n2. Advances up to 2 off-stage NPC/faction actions.\n3. Writes ONE spoiler-free instruction in "Active Stage Direction" for the next chat turn.',
@@ -1688,7 +1687,11 @@ const HELP_TIPS = Object.freeze({
         },
         dossier: {
             title: 'What the workers know about the cast',
-            body: 'Background workers never see your character card unless you hand it to them — the dossier is that hand.\n• Character card: description, personality and scenario of the active character, trimmed to the budget. Switch it off if the card is bloated and you would rather describe the character yourself.\n• User persona: the persona description from SillyTavern, so the workers know who the protagonist is, not just their name.\n• Your notes: sent verbatim above the card text, with {{char}} and {{user}} replaced by the real names. This is where hard limits, speech habits and things the card forgot belong.\n• Budget: one hard character cap for the whole block, applied after each field is trimmed. The status line shows exactly how many characters currently go out.\nThe dossier is worker-only: it never enters the chat prompt, so it costs nothing in the outlet. The pulse worker gets a shorter version of the same block.',
+            body: 'Background workers never see your character card unless you hand it to them — the dossier is that hand.\n• Character card: description, personality and scenario of the active character, sent in full. Switch it off if the card is too large for a worker and you would rather describe the character yourself.\n• User persona: the persona description from SillyTavern, so the workers know who the protagonist is, not just their name.\n• Your notes: sent verbatim above the card text, with {{char}} and {{user}} replaced by the real names. This is where hard limits, speech habits and things the card forgot belong.\n• Nothing is trimmed. There is no token budget: the status line only reports how large the block is.\nThe dossier is worker-only: it never enters the chat prompt, so it costs nothing in the outlet. Every worker, the pulse worker included, gets the same complete block.',
+        },
+        note_scopes: {
+            title: 'Where a note is stored',
+            body: 'Each of the two notes can live in one of three places, chosen by the row of buttons above it:\n• this chat — kept in the open chat only. It never travels to another chat.\n• this character — kept on the character card. It is used in every chat with this character.\n• shared — kept in the extension settings and used everywhere.\nThe most specific filled note wins: this chat → this character → shared. The line under the field always says which one is in force right now.\nA scope needs somewhere to write: a brand-new chat cannot hold a note until it has been saved once, and a character note needs an open character card.',
         },
         scene_draft: {
             title: 'Drafting a scene from your own words',
@@ -1718,9 +1721,9 @@ const HELP_TIPS = Object.freeze({
             title: 'Action Log & Diagnostics',
             body: 'The extension runs background workers on their own connection and writes into a ledger you cannot see directly. When something goes wrong (a worker fails, an arc looks wrong, data seems to come back from nowhere) the only reliable way to find out why is the recorded timeline.\n• What is recorded: worker start/end/error with role, mode, token limit, prompt length and elapsed time; every ledger save with the revision number, message id and arc count; every reconcile decision (snapshot restored / live state kept / rollback); every arc deletion, lorebook resolution and export.\n• What is NOT recorded: your message text, the prompt itself, or any API key.\n• Export: JSON contains the full timeline plus a snapshot of settings and the current arc list — attach that file to a bug report. TXT is the same timeline as plain lines.\n• The log survives a Tavern restart; it is kept per browser, not per chat, and holds the last 600 entries.',
         },
-        ledger_tools: {
-            title: 'Ledger Utilities',
-            body: '• Migrate Legacy Trackers: Imports <!--SCENE STATE / CHRONICLE--> blocks from older Sunflower\'s Jumble chats.\n• Inspect Outgoing Prompt: Shows the exact <actave_fiction_advise> block currently sent to the model.\n• Export / Import / Wipe: Manage state for this specific chat.',
+        ledger_data: {
+            title: 'Ledger data',
+            body: '• Export / Import: save this chat\'s ledger as a JSON file or load one back into this chat.\n• Wipe: reset the ledger of this specific chat to an empty state.',
         },
         desk_overview: {
             title: 'How the 4 Generation Buttons Work',
@@ -1800,7 +1803,7 @@ const HELP_TIPS = Object.freeze({
         },
         context_monitor: {
             title: 'Context Monitor (👁)',
-            body: 'Shows exactly what the extension holds right now, without guesswork:\n• Chat binding: which character, which chat file, which storage key the ledger is bound to, and when it was updated.\n• Stored data: scene, chronology, arcs, NPC knowledge, relations, snapshot/undo depth, pending manual sync.\n• Prompt block: the precise <actave_fiction_advise> text for the NEXT reply plus its token cost, and which transport + streaming each worker uses.\n• Foreign ledgers: any bucket left over from other chats inside this metadata, with one-click removal.\nButtons: ↻ Refresh, 🧽 Clear prompt block (the next reply goes out without Actave context), 🧹 Wipe this chat\'s ledger (double click to confirm).',
+            body: 'A panel at the very top of this window. The 👁 button in the header (or the panel\'s own title) shows or hides it; the choice is remembered.\nIt shows exactly what the extension holds right now, without guesswork:\n• Chat binding: which character, which chat file, which storage key the ledger is bound to, and when it was updated.\n• Stored data: scene, chronology, arcs, NPC knowledge, relations, snapshot/undo depth, pending manual sync.\n• Prompt block: the precise <actave_fiction_advise> text for the NEXT reply plus its token cost, and which transport + streaming each worker uses.\n• Foreign ledgers: any bucket left over from other chats inside this metadata, with one-click removal.\nButtons: Refresh, Clear prompt block (the next reply goes out without Actave context), Wipe this chat\'s ledger (click twice to confirm).',
         },
         run_feedback: {
             title: 'Success / Failure Reports',
@@ -1839,10 +1842,6 @@ const HELP_TIPS = Object.freeze({
         lock_field: {
             title: 'Закрепление поля (🔒)',
             body: 'Защищает дату/время или локацию от перезаписи при авто-сверке, пока замок включён.',
-        },
-        memorybook: {
-            title: 'Связка с расширением MemoryBooks',
-            body: 'MemoryBooks создаёт воспоминания, читая видимый текст выбранных сообщений чата. В обновлённом пресете v1.8 модель ставит компактную строку [Дата · Время · Локация] в начале ответа — благодаря этому и MemoryBooks, и наше расширение фиксируют точную календарную хронологию без мусора из крючков и сеток отношений.',
         },
         dramaturgy: {
             title: 'Драматургия / Режиссёр (Воркер №2)',
@@ -1906,7 +1905,11 @@ const HELP_TIPS = Object.freeze({
         },
         dossier: {
             title: 'Что воркеры знают о персонажах',
-            body: 'Фоновые воркеры не видят карточку персонажа, пока ты сам её не отдашь — досье и есть эта передача.\n• Карточка персонажа: описание, характер и сценарий активного персонажа, обрезанные по бюджету. Отключи, если карточка раздута и описать персонажа ты хочешь сам.\n• Персона юзера: описание персоны из SillyTavern — чтобы воркеры знали, кто протагонист, а не только его имя.\n• Твои заметки: уходят дословно выше текста карточки, с подстановкой {{char}} и {{user}} в реальные имена. Здесь место жёстким рамкам, речевым привычкам и тому, что карточка забыла.\n• Бюджет: один жёсткий лимит символов на весь блок, применяется после обрезки отдельных полей. Строка статуса показывает, сколько символов уходит сейчас.\nДосье — только для воркеров: в промпт чата оно не попадает и в аутлете ничего не стоит. Воркер pulse получает сокращённую версию этого же блока.',
+            body: 'Фоновые воркеры не видят карточку персонажа, пока ты сам её не отдашь — досье и есть эта передача.\n• Карточка персонажа: описание, характер и сценарий активного персонажа — целиком. Отключи, если карточка слишком велика для воркера и описать персонажа ты хочешь сам.\n• Персона юзера: описание персоны из SillyTavern — чтобы воркеры знали, кто протагонист, а не только его имя.\n• Твои заметки: уходят дословно выше текста карточки, с подстановкой {{char}} и {{user}} в реальные имена. Здесь место жёстким рамкам, речевым привычкам и тому, что карточка забыла.\n• Ничего не обрезается. Бюджета токенов нет: строка статуса лишь показывает, насколько велик блок.\nДосье — только для воркеров: в промпт чата оно не попадает и в аутлете ничего не стоит. Каждый воркер, включая pulse, получает один и тот же полный блок.',
+        },
+        note_scopes: {
+            title: 'Где хранится заметка',
+            body: 'Каждая из двух заметок может лежать в одном из трёх мест — его выбирает ряд кнопок над полем:\n• этот чат — хранится только в открытом чате и не переезжает в другие чаты.\n• этот персонаж — хранится в карточке персонажа и действует во всех чатах с ним.\n• общая — хранится в настройках расширения и действует везде.\nПобеждает самая конкретная заполненная заметка: этот чат → этот персонаж → общая. Строка под полем всегда показывает, какая действует сейчас.\nОбласти нужно, куда записаться: новый чат не сможет хранить заметку, пока не сохранён хотя бы раз, а заметка персонажа требует открытой карточки.',
         },
         scene_draft: {
             title: 'Сцена из твоих собственных слов',
@@ -1936,9 +1939,9 @@ const HELP_TIPS = Object.freeze({
             title: 'Журнал действий и диагностика',
             body: 'Расширение запускает фоновых воркеров на отдельном подключении и пишет в хронику, которую напрямую не видно. Когда что-то ломается (воркер упал, арка выглядит не так, данные «взялись из ниоткуда») единственный надёжный способ понять причину — записанная хронология.\n• Что записывается: старт/конец/ошибка воркера с ролью, режимом, лимитом токенов, длиной промпта и временем работы; каждое сохранение хроники с номером ревизии, id сообщения и числом арок; каждое решение о сверке с чатом (восстановлен снимок / оставлено живое состояние / откат); каждое удаление арки, выбор лорбуков и экспорт.\n• Что НЕ записывается: текст сообщений, сам промпт и любые ключи API.\n• Экспорт: в JSON попадает вся хронология плюс снимок настроек и текущий список арок — такой файл можно приложить к отчёту об ошибке. TXT — та же хронология строками.\n• Журнал переживает перезапуск Tavern, ведётся на браузер, а не на чат, и хранит последние 600 записей.',
         },
-        ledger_tools: {
-            title: 'Инструменты хроники',
-            body: '• Перенести старые трекеры: импортирует блоки <!--SCENE STATE / CHRONICLE--> из старых чатов Sunflower\'s Jumble.\n• Проверить блок промпта: показывает точный текст <actave_fiction_advise>, который уходит в промпт прямо сейчас.\n• Экспорт / Импорт / Сброс: управление хроникой текущего чата.',
+        ledger_data: {
+            title: 'Данные хроники',
+            body: '• Экспорт / Импорт: сохранить хронику этого чата в JSON-файл или загрузить файл обратно в этот чат.\n• Очистить хронику чата: сбросить хронику именно этого чата в пустое состояние.',
         },
         desk_overview: {
             title: 'Как работают 4 кнопки генерации на Столе драматурга',
@@ -2018,7 +2021,7 @@ const HELP_TIPS = Object.freeze({
         },
         context_monitor: {
             title: 'Монитор контекста (👁)',
-            body: 'Показывает без догадок, что расширение держит в памяти прямо сейчас:\n• Привязка: персонаж, файл чата, ключ хранилища, время обновления.\n• Что сохранено: сцена, хронология, арки, знания NPC, связи, глубина снимков и отмен, ожидающая ручная сверка.\n• Блок в промпте: точный текст <actave_fiction_advise> для СЛЕДУЮЩЕГО ответа и его стоимость в токенах, а также какой транспорт и стриминг у каждого воркера.\n• Чужие хроники: любые блоки других чатов в этих метаданных — с удалением в один клик.\nКнопки: ↻ Обновить, 🧽 Очистить блок в промпте (следующий ответ уйдёт без контекста Актаве), 🧹 Очистить хронику этого чата (двойной клик для подтверждения).',
+            body: 'Панель в самом верху этого окна. Кнопка 👁 в шапке (или заголовок самой панели) показывает или прячет её; выбор запоминается.\nОна показывает без догадок, что расширение держит в памяти прямо сейчас:\n• Привязка: персонаж, файл чата, ключ хранилища, время обновления.\n• Что сохранено: сцена, хронология, арки, знания NPC, связи, глубина снимков и отмен, ожидающая ручная сверка.\n• Блок в промпте: точный текст <actave_fiction_advise> для СЛЕДУЮЩЕГО ответа и его стоимость в токенах, а также какой транспорт и стриминг у каждого воркера.\n• Чужие хроники: любые блоки других чатов в этих метаданных — с удалением в один клик.\nКнопки: Обновить, Очистить блок в промпте (следующий ответ уйдёт без контекста Актаве), Очистить хронику этого чата (два клика для подтверждения).',
         },
         run_feedback: {
             title: 'Отчёт об успехе и ошибках',
@@ -3108,238 +3111,6 @@ function localizeChronologyText(text, target = null) {
     return out;
 }
 
-function formatMemoryBookDigest(state) {
-    const sc = state?.scene || {};
-    const intel = state?.chronicle?.keyIntel || [];
-    const isRu = getUiLang() === 'ru';
-    const lines = [];
-
-    if (isRu) {
-        lines.push(`[Сцена ${toRoman(sc.sceneNumber || 1)}]`);
-        lines.push(`Дата и время: ${sc.dateTime || 'не указано'}`);
-        lines.push(`Локация: ${sc.location || 'не указана'}`);
-        if (sc.presentCharacters?.length) {
-            lines.push(`Участники: ${sc.presentCharacters.map((c) => `${c.name}${c.status ? ` (${c.status})` : ''}`).join(', ')}`);
-        }
-        if (intel.length > 0) {
-            lines.push('Ключевые установленные факты:');
-            for (const it of intel) {
-                lines.push(`- ${it.item}${it.meaning ? ` (${it.meaning})` : ''}`);
-            }
-        }
-    } else {
-        lines.push(`[Scene ${toRoman(sc.sceneNumber || 1)}]`);
-        lines.push(`Date & Time: ${sc.dateTime || 'unspecified'}`);
-        lines.push(`Location: ${sc.location || 'unspecified'}`);
-        if (sc.presentCharacters?.length) {
-            lines.push(`Present: ${sc.presentCharacters.map((c) => `${c.name}${c.status ? ` (${c.status})` : ''}`).join(', ')}`);
-        }
-        if (intel.length > 0) {
-            lines.push('Established Facts:');
-            for (const it of intel) {
-                lines.push(`- ${it.item}${it.meaning ? ` (${it.meaning})` : ''}`);
-            }
-        }
-    }
-    return lines.join('\n');
-}
-
-function importLegacyTrackersFromChat(chatArray) {
-    if (!Array.isArray(chatArray) || chatArray.length === 0) return null;
-
-    let rawScene = null;
-    let rawWeb = null;
-    let rawChronicle = null;
-    let rawKnowledge = null;
-
-    const extractBlock = (text, commentLabel, summaryLabel) => {
-        const cRe = new RegExp(`<!--\\s*${commentLabel}([\\s\\S]*?)-->`, 'i');
-        const cMatch = text.match(cRe);
-        if (cMatch) return cMatch[1].trim();
-
-        const dRe = new RegExp(`<details>\\s*<summary>\\s*${summaryLabel}\\s*<\\/summary>\\s*<pre[^>]*>([\\s\\S]*?)<\\/pre>\\s*<\\/details>`, 'i');
-        const dMatch = text.match(dRe);
-        if (dMatch) return dMatch[1].trim();
-        return null;
-    };
-
-    for (let i = chatArray.length - 1; i >= 0; i--) {
-        const text = chatArray[i]?.mes || '';
-        if (!text) continue;
-        if (!rawScene) rawScene = extractBlock(text, 'SCENE STATE', 'Scene State');
-        if (!rawWeb) rawWeb = extractBlock(text, 'CHARACTER WEB', 'Character Web');
-        if (!rawChronicle) rawChronicle = extractBlock(text, 'CHRONICLE', 'Chronicle');
-        if (!rawKnowledge) rawKnowledge = extractBlock(text, 'KNOWLEDGE STATE', 'Knowledge State');
-        if (rawScene && rawWeb && rawChronicle && rawKnowledge) break;
-    }
-
-    if (!rawScene && !rawWeb && !rawChronicle && !rawKnowledge) {
-        return null;
-    }
-
-    const imported = createEmptyStoryState();
-
-    if (rawScene) {
-        const dt = rawScene.match(/\[Date\/Time\]:\s*(.*)/i);
-        const loc = rawScene.match(/\[Location\]:\s*(.*)/i);
-        const atm = rawScene.match(/\[Atmosphere\]:\s*(.*)/i);
-        if (dt) imported.scene.dateTime = dt[1].trim();
-        if (loc) imported.scene.location = loc[1].trim();
-        if (atm) imported.scene.atmosphere = atm[1].trim();
-
-        const presBlock = rawScene.split(/\[Characters Present\]:/i)[1];
-        if (presBlock) {
-            const lines = presBlock.split('\n').map((l) => l.trim()).filter((l) => l && l !== '--' && !l.startsWith('Name |'));
-            for (const line of lines) {
-                const parts = line.split('|').map((p) => p.trim());
-                if (parts[0]) {
-                    imported.scene.presentCharacters.push({
-                        name: parts[0],
-                        status: parts[1] || '',
-                        condition: parts[2] || '',
-                        notes: parts.slice(3).join(' | ') || '',
-                    });
-                }
-            }
-        }
-    }
-
-    if (rawWeb) {
-        const lines = rawWeb.split('\n').map((l) => l.trim()).filter(Boolean);
-        let inShifts = false;
-        for (const line of lines) {
-            if (/^\[Recent Shifts\]/i.test(line)) {
-                inShifts = true;
-                const inline = line.replace(/^\[Recent Shifts\]:?/i, '').trim();
-                if (inline && !/^any relationship/i.test(inline)) {
-                    imported.characterWeb.recentShifts.push(inline);
-                }
-                continue;
-            }
-            if (inShifts) {
-                if (line !== '--') imported.characterWeb.recentShifts.push(line.replace(/^[-•]\s*/, ''));
-                continue;
-            }
-            const edgeMatch = line.match(/^\[?([^\]\->]+?)\s*->\s*([^\]:]+?)\]?:\s*(.+)$/);
-            if (edgeMatch) {
-                const [, from, to, rest] = edgeMatch;
-                if (from.trim().toLowerCase() === 'name') continue;
-                const cols = rest.split('|').map((c) => c.trim());
-                imported.characterWeb.edges.push({
-                    id: uid('edge'),
-                    from: from.trim(),
-                    to: to.trim(),
-                    relationship: cols[0] || '',
-                    attitude: cols[1] || '',
-                    tensionTrust: cols[2] || '',
-                });
-            }
-        }
-    }
-
-    if (rawKnowledge) {
-        const lines = rawKnowledge.split('\n').map((l) => l.trim()).filter((l) => l && l !== '--' && !/^\[Characters\]/i.test(l) && !/^Name\s*\|/i.test(l));
-        for (const line of lines) {
-            const parts = line.split('|').map((p) => p.trim());
-            if (parts.length >= 2 && parts[0]) {
-                const splitItems = (s) => (s ? s.split(/;\s*|\s*\/\s*/).map((x) => x.trim()).filter((x) => x && x !== '-' && x.toLowerCase() !== 'none') : []);
-                imported.knowledgeState.characters.push({
-                    name: parts[0],
-                    knows: splitItems(parts[1]),
-                    doesNotKnow: splitItems(parts[2]),
-                    believesIncorrectly: splitItems(parts[3]),
-                    secretAgenda: '',
-                });
-            }
-        }
-    }
-
-    if (rawChronicle) {
-        const stMatch = rawChronicle.match(/\[Story Type\]:\s*(.*)/i);
-        if (stMatch && stMatch[1].trim()) {
-            imported.chronicle.storyType = stMatch[1].trim();
-        }
-
-        const parseSectionLines = (headerRegex) => {
-            const match = rawChronicle.match(headerRegex);
-            if (!match) return [];
-            return match[1]
-                .split('\n')
-                .map((l) => l.trim())
-                .filter((l) => l && l !== '--' && !/^(?:Arc|Item|Question|Who)\s*\|/i.test(l));
-        };
-
-        const activeLines = parseSectionLines(/\[Active\]:([\s\S]*?)(?=\n\[|$)/i);
-        for (const line of activeLines) {
-            const parts = line.split('|').map((p) => p.trim());
-            if (parts[0]) {
-                imported.chronicle.threads.push({
-                    id: uid('arc'),
-                    title: parts[0],
-                    publicHint: parts[0],
-                    origin: 'user',
-                    spoilerHidden: false,
-                    status: 'active',
-                    phase: 'seed',
-                    secretPayoff: parts[1] || '',
-                    requiredSeeds: 2,
-                    plantedBreadcrumbs: [],
-                    lastPlantedScene: 0,
-                    currentBreadcrumb: {
-                        clue: parts[2] || parts[1] || parts[0],
-                        opportunityWindow: 'When the rhythm of the scene permits',
-                    },
-                    payoffWindow: 'When sufficient setups have accumulated and a fitting dramatic beat arrives',
-                    lastShift: parts[2] || '',
-                });
-            }
-        }
-
-        const intelLines = parseSectionLines(/\[Key Intel\]:([\s\S]*?)(?=\n\[|$)/i);
-        for (const line of intelLines) {
-            const parts = line.split('|').map((p) => p.trim());
-            if (parts[0]) {
-                imported.chronicle.keyIntel.push({
-                    id: uid('intel'),
-                    item: parts[0],
-                    origin: parts[1] || '',
-                    meaning: parts[2] || '',
-                });
-            }
-        }
-
-        const unresLines = parseSectionLines(/\[Unresolved\]:([\s\S]*?)(?=\n\[|$)/i);
-        for (const line of unresLines) {
-            const parts = line.split('|').map((p) => p.trim());
-            if (parts[0]) {
-                imported.chronicle.unresolved.push({
-                    id: uid('unres'),
-                    question: parts[0],
-                    whyItMatters: parts[1] || '',
-                });
-            }
-        }
-
-        const offLines = parseSectionLines(/\[Off-screen[^\]]*\]:([\s\S]*?)(?=\n\[|$)/i);
-        for (const line of offLines.slice(0, 2)) {
-            const parts = line.split('|').map((p) => p.trim());
-            if (parts[0]) {
-                imported.chronicle.offScreen.push({
-                    id: uid('off'),
-                    who: parts[0],
-                    doing: parts[1] || '',
-                    connectionToUser: parts[2] || '',
-                    heat: 1,
-                });
-            }
-        }
-    }
-
-    imported.lastProcessedMesId = chatArray.length - 1;
-    imported.lastProcessedSwipeId = chatArray[chatArray.length - 1]?.swipe_id ?? 0;
-    return imported;
-}
-
 /* ================= Multi-Backend Connection Router ================= */
 
 let internalCallDepth = 0;
@@ -3414,39 +3185,254 @@ function describeJsonFailure(err, rawText) {
     return message;
 }
 
+/* ---- Lenient JSON recovery ------------------------------------------------
+ * Models regularly wrap the payload in prose or fences, sprinkle in comments,
+ * smart punctuation, bare keys or one trailing comma. Every one of those is
+ * repairable locally, and a background sync must not die on it with
+ * "Expected property name or '}' in JSON at position 15".
+ */
+
+const AFA_JSON_SMART_OPEN = /[“”„‟«»]/g;
+const AFA_JSON_SMART_CLOSE = /[‘’]/g;
+
+/** Removes slash-slash and slash-star comments while respecting string literals. */
+function stripJsonComments(text) {
+    let out = '';
+    let inStr = false;
+    let esc = false;
+    for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (inStr) {
+            out += ch;
+            if (esc) esc = false;
+            else if (ch === '\\') esc = true;
+            else if (ch === '"') inStr = false;
+            continue;
+        }
+        if (ch === '"') {
+            inStr = true;
+            out += ch;
+            continue;
+        }
+        if (ch === '/' && text[i + 1] === '/') {
+            while (i < text.length && text[i] !== '\n') i++;
+            continue;
+        }
+        if (ch === '/' && text[i + 1] === '*') {
+            const end = text.indexOf('*/', i + 2);
+            i = end === -1 ? text.length : end + 1;
+            continue;
+        }
+        out += ch;
+    }
+    return out;
+}
+
+/** Quotes bare object keys ({momentum: "x"}) outside string literals. */
+function quoteJsonKeys(text) {
+    let out = '';
+    let inStr = false;
+    let esc = false;
+    for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (inStr) {
+            out += ch;
+            if (esc) esc = false;
+            else if (ch === '\\') esc = true;
+            else if (ch === '"') inStr = false;
+            continue;
+        }
+        if (ch === '"') {
+            inStr = true;
+            out += ch;
+            continue;
+        }
+        if (ch === '{' || ch === ',' || ch === '[' || ch === '\n') {
+            const rest = text.slice(i + 1);
+            const m = rest.match(/^(\s*)([A-Za-z_][\w$-]*)\s*:/);
+            if (m) {
+                out += ch + m[1] + `"${m[2]}"`;
+                i += m[0].length - 1;
+                continue;
+            }
+        }
+        out += ch;
+    }
+    return out;
+}
+
+/** Converts single-quoted strings to double-quoted; only safe when no double quotes exist at all. */
+function singleToDoubleQuotes(text) {
+    if (text.includes('"')) return text;
+    let out = '';
+    let inS = false;
+    let esc = false;
+    for (const ch of text) {
+        if (inS) {
+            if (esc) {
+                out += ch;
+                esc = false;
+            } else if (ch === '\\') {
+                out += ch;
+                esc = true;
+            } else if (ch === "'") {
+                out += '"';
+                inS = false;
+            } else if (ch === '"') {
+                out += '\\"';
+            } else {
+                out += ch;
+            }
+        } else if (ch === "'") {
+            out += '"';
+            inS = true;
+        } else {
+            out += ch;
+        }
+    }
+    return out;
+}
+
+/**
+ * The object/array that opens at or after `start`, balanced and string-aware.
+ * Leading prose before the first bracket is skipped; returns null when nothing opens or it never closes.
+ */
+function sliceBalancedJson(text, start = 0) {
+    let depth = 0;
+    let inStr = false;
+    let esc = false;
+    let opened = false;
+    for (let i = Math.max(0, start); i < text.length; i++) {
+        const ch = text[i];
+        if (inStr) {
+            if (esc) esc = false;
+            else if (ch === '\\') esc = true;
+            else if (ch === '"') inStr = false;
+            continue;
+        }
+        if (!opened && ch !== '{' && ch !== '[') continue; // prose before the payload
+        if (ch === '"') {
+            inStr = true;
+            continue;
+        }
+        if (ch === '{' || ch === '[') {
+            depth++;
+            if (!opened) {
+                opened = true;
+                start = i;
+            }
+        } else if (ch === '}' || ch === ']') {
+            depth--;
+            if (depth === 0) return text.slice(start, i + 1);
+            if (depth < 0) return null;
+        }
+    }
+    return null; // unterminated — the truncation note in describeJsonFailure explains it
+}
+
+/** A model that double-encoded its JSON returns a string containing the JSON — unwrap it. */
+function unwrapParsedJson(parsed) {
+    let out = parsed;
+    let guard = 0;
+    while (typeof out === 'string' && guard < 3) {
+        let inner;
+        try {
+            inner = JSON.parse(out);
+        } catch {
+            break;
+        }
+        if (inner === undefined || typeof inner === 'string') break;
+        out = inner;
+        guard += 1;
+    }
+    return out;
+}
+
+function repairJsonCandidate(candidate) {
+    const passes = [
+        // A doubled comma ("heat": 1,,) is the single most common slip and the one behind the
+        // "Expected property name or '}' at position 15" report: collapse runs of commas first.
+        (s) => s.replace(/,\s*,+/g, ','),
+        (s) => s.replace(/,\s*([}\]])/g, '$1'), // trailing commas — the classic
+        (s) => s.replace(/[,\uFF0C\uFF64]\s*([}\]])/g, '$1'),
+        (s) => stripJsonComments(s),
+        (s) => s.replace(AFA_JSON_SMART_OPEN, '"').replace(AFA_JSON_SMART_CLOSE, "'").replace(/：/g, ':').replace(/，/g, ','),
+        (s) => quoteJsonKeys(s),
+        (s) => singleToDoubleQuotes(s),
+        // No \b before the sign: there is no word boundary between ":" and "-", so ":-Infinity" would be missed
+        (s) => s.replace(/-?Infinity/g, 'null').replace(/\bNaN\b/g, 'null'),
+    ];
+    let out = candidate;
+    for (const pass of passes) {
+        out = pass(out);
+        try {
+            return { ok: true, value: JSON.parse(out) };
+        } catch {
+            // keep repairing
+        }
+    }
+    // One heavy combined pass for replies that break several rules at once
+    let mixed = stripJsonComments(out);
+    mixed = mixed.replace(/,\s*([}\]])/g, '$1');
+    mixed = mixed.replace(AFA_JSON_SMART_OPEN, '"').replace(AFA_JSON_SMART_CLOSE, "'").replace(/：/g, ':').replace(/，/g, ',');
+    mixed = quoteJsonKeys(mixed);
+    try {
+        return { ok: true, value: JSON.parse(mixed) };
+    } catch (err) {
+        return { ok: false, err };
+    }
+}
+
 function extractJsonObject(rawText) {
     if (!rawText) throw new Error('Empty response from model');
-    let cleaned = String(rawText)
+    const text = String(rawText)
+        .replace(/^\uFEFF/, '')
+        .replace(/[\u200B\u200C\u200D\u2060]/g, '')
         .replace(/<think>[\s\S]*?<\/think>/gi, '')
         .replace(/<reasoning>[\s\S]*?<\/reasoning>/gi, '')
         .trim();
 
-    const fenceMatch = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
-    if (fenceMatch) {
-        cleaned = fenceMatch[1].trim();
+    // Happy path costs nothing
+    try {
+        return unwrapParsedJson(JSON.parse(text));
+    } catch {
+        // fall through to recovery
     }
 
-    try {
-        return JSON.parse(cleaned);
-    } catch (firstErr) {
-        const firstBrace = cleaned.indexOf('{');
-        const lastBrace = cleaned.lastIndexOf('}');
-        if (firstBrace !== -1 && lastBrace > firstBrace) {
-            const slice = cleaned.slice(firstBrace, lastBrace + 1);
-            try {
-                return JSON.parse(slice);
-            } catch {
-                const fixed = slice.replace(/,\s*([}\]])/g, '$1');
-                try {
-                    return JSON.parse(fixed);
-                } catch (lastErr) {
-                    // A cut-off generation is the usual culprit — say so instead of "invalid JSON"
-                    throw new Error(describeJsonFailure(lastErr, cleaned));
-                }
-            }
-        }
-        throw new Error(describeJsonFailure(firstErr, cleaned));
+    const candidates = [];
+    // Fenced blocks — prefer one whose content starts with an object. A truncated reply may
+    // leave the fence unclosed, so also strip just the opening marker.
+    for (const m of text.matchAll(/```(?:json)?\s*\n?([\s\S]*?)```/gi)) {
+        if (m[1] && m[1].trim()) candidates.push(m[1]);
     }
+    const unclosedFence = text.match(/^```(?:json)?\s*\n?([\s\S]+)$/i);
+    if (unclosedFence && !/```/.test(unclosedFence[1])) candidates.push(unclosedFence[1]);
+    candidates.push(text);
+    // Balanced slices from each '{' — prose-wrapped payloads, leading commentary, trailing notes
+    let idx = text.indexOf('{');
+    let scanned = 0;
+    while (idx !== -1 && scanned < 24) {
+        const slice = sliceBalancedJson(text, idx);
+        if (slice && slice.length > 1) candidates.push(slice);
+        idx = text.indexOf('{', idx + 1);
+        scanned += 1;
+    }
+
+    let lastErr = null;
+    for (const candidate of candidates) {
+        try {
+            return unwrapParsedJson(JSON.parse(candidate));
+        } catch (err) {
+            lastErr = err;
+        }
+        const repaired = repairJsonCandidate(candidate);
+        if (repaired.ok) {
+            return unwrapParsedJson(repaired.value);
+        }
+        lastErr = repaired.err;
+    }
+
+    throw new Error(describeJsonFailure(lastErr || new Error('Model did not return valid JSON'), text));
 }
 
 function getAvailableConnectionProfiles() {
@@ -3990,8 +3976,6 @@ function buildActionLogExport({ format = 'json' } = {}) {
             ),
             autoGenerateHooks: Boolean(settings.autoGenerateHooks),
             maxActiveThreads: settings.maxActiveThreads,
-            charDossierTokens: settings.charDossierTokens,
-            userDossierTokens: settings.userDossierTokens,
             loreBooks: Array.isArray(settings.loreBooks) ? settings.loreBooks : [],
         },
         chatState: (() => {
@@ -4212,6 +4196,34 @@ async function callWorkerLLM(role, { systemPrompt, userPrompt, signal = null }) 
             } catch {
                 // Non-fatal
             }
+        }
+    }
+}
+
+/**
+ * Worker call + lenient JSON parse. A reply the local repair cannot save gets ONE silent retry
+ * with a corrective instruction appended — background syncs should recover on their own instead
+ * of showing "Expected property name or '}' in JSON at position 15" after every generation.
+ */
+async function callWorkerLLMJson(role, { systemPrompt, userPrompt, signal = null, hint = '' } = {}) {
+    const first = await callWorkerLLM(role, { systemPrompt, userPrompt, signal });
+    try {
+        return { text: first, json: extractJsonObject(first), repaired: false };
+    } catch (firstErr) {
+        const nudge = [
+            'CRITICAL FORMAT FIX — your previous reply was NOT parseable as JSON:',
+            String(firstErr?.message || firstErr || '').slice(0, 240),
+            'Return ONLY one raw JSON object. No markdown fences, no comments, no prose before or after it, no trailing commas. Use double quotes for every key and every string value, and keep the exact schema from the original request.',
+            hint ? `Reminder: ${hint}` : '',
+        ].filter(Boolean).join('\n');
+
+        logEvent('worker.json-retry', { role, message: String(firstErr?.message || firstErr || '').slice(0, 200) }, 'warn');
+        const second = await callWorkerLLM(role, { systemPrompt, userPrompt: `${userPrompt}\n\n${nudge}`, signal });
+        try {
+            return { text: second, json: extractJsonObject(second), repaired: true };
+        } catch (secondErr) {
+            logEvent('worker.json-failed', { role, message: String(secondErr?.message || secondErr || '').slice(0, 200) }, 'error');
+            throw new Error(unwrapError(secondErr), { cause: secondErr });
         }
     }
 }
@@ -6370,76 +6382,156 @@ function resolveDossierMacros(text, { userName = 'User', charName = 'Character' 
         .replace(/\{\{user\}\}/gi, userName);
 }
 
-function clipDossierText(text, limit) {
-    const value = String(text || '').replace(/\s+/g, ' ').trim();
-    if (!value) return '';
-    if (!limit || limit <= 0) return value;
-    return value.length > limit ? `${value.slice(0, Math.max(0, limit - 1)).trimEnd()}…` : value;
+/** Collapses runs of whitespace so a card written with wide spacing still reads as one block. */
+function tidyDossierText(text) {
+    return String(text || '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
-/** Hard cap for one side of the dossier, in TOKENS, with the truncation kept visible. */
-function capDossierSectionToTokens(section, tokenBudget) {
-    let text = String(section || '');
-    if (!text) return '';
-    const budget = Number(tokenBudget);
-    if (!Number.isFinite(budget) || budget <= 0) return text;
+/* ---- Note scopes ------------------------------------------------------------
+ * Notes used to live only in the global extension settings, so they followed the user into every
+ * chat and every character. They can now be pinned to one character or one chat as well, and the
+ * most specific non-empty note wins: this chat → this character → shared (global).
+ */
+const NOTE_SCOPE_CHAT_KEY = 'afa_dossier_notes';
 
-    let guard = 0;
-    while (estimateTokensSync(text) > budget && guard < 16) {
-        const current = estimateTokensSync(text);
-        const ratio = budget / Math.max(1, current);
-        const nextLen = Math.max(0, Math.floor(text.length * ratio) - 1);
-        if (nextLen <= 0) return '';
-        text = `${text.slice(0, nextLen).trimEnd()}…`;
-        guard += 1;
+function cleanNoteText(value) {
+    return String(value ?? '').slice(0, 20000);
+}
+
+function getCharacterNoteKey() {
+    const context = SillyTavern.getContext();
+    const chId = context?.characterId;
+    if (chId !== undefined && chId !== null && String(chId).trim() !== '') return `char:${chId}`;
+    return `name:${String(context?.name2 || '').trim().toLowerCase()}`;
+}
+
+/** Chat-scoped notes travel with the chat file, exactly like the lorebook pin does. */
+function readChatNoteBinding() {
+    try {
+        const raw = SillyTavern.getContext()?.chatMetadata?.[NOTE_SCOPE_CHAT_KEY];
+        return raw && typeof raw === 'object' ? raw : null;
+    } catch {
+        return null;
     }
-    return text;
 }
 
 /**
- * Two independent budgets, both in TOKENS: the character side and the user side never compete for room.
- * Older character-based settings (v1.14.1 per side, v1.14.0 total) are migrated instead of dropped.
+ * Character-scoped notes live in the character card's own data (data.extensions), so they follow
+ * the character wherever it is used. Returns the live binding object, or null when there is no
+ * character to attach it to.
  */
-function resolveDossierBudgets(settings = {}) {
-    const clampTokens = (value, fallback) => {
-        const n = Number(value);
-        if (!Number.isFinite(n) || n <= 0) return fallback;
-        return Math.max(60, Math.min(4000, Math.round(n)));
-    };
-
-    const hasTokens = Number(settings.charDossierTokens) > 0 || Number(settings.userDossierTokens) > 0;
-    if (hasTokens) {
-        return {
-            charBudget: clampTokens(settings.charDossierTokens, 400),
-            userBudget: clampTokens(settings.userDossierTokens, 240),
-        };
+function getCharNoteBinding(createIfMissing = false) {
+    try {
+        const context = SillyTavern.getContext();
+        const chId = context?.characterId;
+        if (chId === undefined || chId === null || chId === '') return null;
+        const character = typeof context.getOneCharacter === 'function'
+            ? context.getOneCharacter(chId)
+            : context.characters?.[chId];
+        const data = character?.data;
+        if (!data || typeof data !== 'object') return null;
+        if (!data.extensions || typeof data.extensions !== 'object') {
+            if (!createIfMissing) return null;
+            data.extensions = {};
+        }
+        const ext = data.extensions;
+        if (!ext[NOTE_SCOPE_CHAT_KEY] || typeof ext[NOTE_SCOPE_CHAT_KEY] !== 'object') {
+            if (!createIfMissing) return null;
+            ext[NOTE_SCOPE_CHAT_KEY] = {};
+        }
+        return ext[NOTE_SCOPE_CHAT_KEY];
+    } catch {
+        return null;
     }
-
-    const charsToTokens = (chars) => Math.max(60, Math.round(Number(chars) / 4));
-    if (Number(settings.charDossierBudget) > 0 || Number(settings.userDossierBudget) > 0) {
-        return {
-            charBudget: clampTokens(charsToTokens(settings.charDossierBudget || 1400), 400),
-            userBudget: clampTokens(charsToTokens(settings.userDossierBudget || 800), 240),
-        };
-    }
-
-    const legacyTotal = Number(settings.charContextBudget);
-    if (Number.isFinite(legacyTotal) && legacyTotal > 0) {
-        const totalTokens = charsToTokens(legacyTotal);
-        const charBudget = Math.round(totalTokens * 0.65);
-        return { charBudget: clampTokens(charBudget, 400), userBudget: clampTokens(totalTokens - charBudget, 240) };
-    }
-
-    return { charBudget: 400, userBudget: 240 };
 }
 
+/**
+ * The note that is in force for one side ('charNote' | 'userNote').
+ * Resolution order: this chat → this character → the shared note in the extension settings.
+ */
+function resolveDossierNote(kind, settings = null, { userName = 'User', charName = 'Character' } = {}) {
+    const chatNotes = readChatNoteBinding();
+    const chatText = cleanNoteText(chatNotes?.[kind]);
+    if (chatText.trim()) return { text: resolveDossierMacros(chatText, { userName, charName }), source: 'chat' };
+
+    const charNotes = getCharNoteBinding(false);
+    const charText = cleanNoteText(charNotes?.[kind]);
+    if (charText.trim()) return { text: resolveDossierMacros(charText, { userName, charName }), source: 'character' };
+
+    const shared = cleanNoteText((settings || safeGetSettings() || {})?.[kind]);
+    if (shared.trim()) return { text: resolveDossierMacros(shared, { userName, charName }), source: 'shared' };
+    return { text: '', source: 'none' };
+}
+
+/**
+ * Stores one note in the chosen scope.
+ *   'shared'    — extension settings (every chat, every character)
+ *   'character' — the active character's card data
+ *   'chat'      — the active chat's metadata
+ * A note stored with an empty value is removed from that scope instead of shadowing lower ones
+ * with nothing. Returns false when the scope is not available (no character / no saved chat).
+ */
+function setDossierNote(kind, scope, value) {
+    const text = cleanNoteText(value);
+    if (scope === 'character') {
+        if (!getCharNoteBinding(true)) return false;
+        const binding = getCharNoteBinding(false);
+        if (!binding) return false;
+        if (text.trim()) binding[kind] = text;
+        else delete binding[kind];
+        try {
+            const context = SillyTavern.getContext();
+            if (typeof context.saveCharacterDebounced === 'function') context.saveCharacterDebounced();
+            else if (typeof context.saveCharacter === 'function') context.saveCharacter();
+        } catch {
+            // Non-fatal: the note is kept in memory for this session
+        }
+        logEvent('note.scope-set', { kind, scope, empty: !text.trim() });
+        return true;
+    }
+    if (scope === 'chat') {
+        try {
+            const context = SillyTavern.getContext();
+            const meta = context?.chatMetadata;
+            if (!meta || typeof meta !== 'object' || !String(context?.chatId || '')) return false;
+            const binding = readChatNoteBinding() || {};
+            if (text.trim()) binding[kind] = text;
+            else delete binding[kind];
+            if (typeof context.updateChatMetadata === 'function') {
+                context.updateChatMetadata({ [NOTE_SCOPE_CHAT_KEY]: { ...binding } });
+            } else {
+                meta[NOTE_SCOPE_CHAT_KEY] = { ...binding };
+            }
+            if (typeof context.saveMetadata === 'function') context.saveMetadata();
+            else if (typeof context.saveMetadataDebounced === 'function') context.saveMetadataDebounced();
+        } catch (err) {
+            logEvent('note.scope-failed', { kind, scope, message: String(err?.message || err).slice(0, 160) }, 'error');
+            return false;
+        }
+        logEvent('note.scope-set', { kind, scope, empty: !text.trim() });
+        return true;
+    }
+
+    // shared
+    const settings = getSettings();
+    settings[kind] = text;
+    saveSettings();
+    logEvent('note.scope-set', { kind, scope: 'shared', empty: !text.trim() });
+    return true;
+}
+
+/**
+ * Builds the worker dossier: the character card, the user persona and the author's notes.
+ * Everything is sent in full — there is no token budget and no per-field trimming. A card that is
+ * too large for a worker is the author's call to make with the two include-toggles, not something
+ * the extension should silently cut.
+ * options.compact is kept for older callers; it no longer shortens anything.
+ */
 function buildDossierSections(options = {}) {
     const settings = options.settings || safeGetSettings() || {};
     const context = SillyTavern.getContext();
     const userName = options.userName || context?.name1 || 'User';
     const charName = options.charName || context?.name2 || 'Character';
-    const compact = Boolean(options.compact);
-    const { charBudget, userBudget } = resolveDossierBudgets(settings);
 
     let card = {};
     try {
@@ -6455,38 +6547,42 @@ function buildDossierSections(options = {}) {
 
     const charBlock = [];
     if (settings.includeCharacterCard !== false) {
-        if (card.description) charBlock.push(`Description: ${clipDossierText(card.description, compact ? 600 : 2000)}`);
-        if (card.personality) charBlock.push(`Personality: ${clipDossierText(card.personality, compact ? 300 : 800)}`);
-        if (card.scenario) charBlock.push(`Scenario: ${clipDossierText(card.scenario, compact ? 0 : 600)}`);
+        if (card.description) charBlock.push(`Description: ${tidyDossierText(card.description)}`);
+        if (card.personality) charBlock.push(`Personality: ${tidyDossierText(card.personality)}`);
+        if (card.scenario) charBlock.push(`Scenario: ${tidyDossierText(card.scenario)}`);
     }
-    const charNote = resolveDossierMacros(settings.charNote, { userName, charName });
-    if (charNote.trim()) {
-        charBlock.push(`Author's notes on ${charName}: ${clipDossierText(charNote, compact ? 400 : 1400)}`);
+    const charNote = resolveDossierNote('charNote', settings, { userName, charName });
+    if (charNote.text.trim()) {
+        charBlock.push(`Author's notes on ${charName}: ${tidyDossierText(charNote.text)}`);
     }
 
     const userBlock = [];
     if (settings.includeUserPersona !== false && card.persona) {
-        userBlock.push(`Persona: ${clipDossierText(card.persona, compact ? 300 : 900)}`);
+        userBlock.push(`Persona: ${tidyDossierText(card.persona)}`);
     }
-    const userNote = resolveDossierMacros(settings.userNote, { userName, charName });
-    if (userNote.trim()) {
-        userBlock.push(`Author's notes on ${userName}: ${clipDossierText(userNote, compact ? 400 : 1200)}`);
+    const userNote = resolveDossierNote('userNote', settings, { userName, charName });
+    if (userNote.text.trim()) {
+        userBlock.push(`Author's notes on ${userName}: ${tidyDossierText(userNote.text)}`);
     }
 
-    const charSection = charBlock.length
-        ? capDossierSectionToTokens(`MAIN CHARACTER — ${charName}\n${charBlock.join('\n')}`, compact ? Math.min(charBudget, 220) : charBudget)
-        : '';
-    const userSection = userBlock.length
-        ? capDossierSectionToTokens(`PROTAGONIST — ${userName}\n${userBlock.join('\n')}`, compact ? Math.min(userBudget, 140) : userBudget)
-        : '';
+    const charSection = charBlock.length ? `MAIN CHARACTER — ${charName}\n${charBlock.join('\n')}` : '';
+    const userSection = userBlock.length ? `PROTAGONIST — ${userName}\n${userBlock.join('\n')}` : '';
 
-    return { charSection, userSection, charBudget, userBudget, userName, charName };
+    return {
+        charSection,
+        userSection,
+        charBudget: 0,
+        userBudget: 0,
+        charNoteSource: charNote.source,
+        userNoteSource: userNote.source,
+        userName,
+        charName,
+    };
 }
 
 /**
  * The dossier the workers get about the two people who matter: the character card and the user persona,
- * plus the author's own notes. Each side is capped by its own token budget.
- * options.compact — the short version used by the pulse worker.
+ * plus the author's own notes — all in full.
  */
 function getCharacterSummary(options = {}) {
     const { charSection, userSection } = buildDossierSections(options);
@@ -6496,7 +6592,7 @@ function getCharacterSummary(options = {}) {
 }
 
 function getDossierStats(options = {}) {
-    const { charSection, userSection, charBudget, userBudget } = buildDossierSections(options);
+    const { charSection, userSection, charBudget, userBudget, charNoteSource, userNoteSource } = buildDossierSections(options);
     const charTokens = charSection ? estimateTokensSync(charSection) : 0;
     const userTokens = userSection ? estimateTokensSync(userSection) : 0;
     return {
@@ -6506,6 +6602,8 @@ function getDossierStats(options = {}) {
         userTokens,
         charBudget,
         userBudget,
+        charNoteSource,
+        userNoteSource,
         total: charTokens + userTokens,
         totalChars: charSection.length + userSection.length,
     };
@@ -7263,10 +7361,8 @@ async function runPulseCycle({ manual = false, forceDirector = false, scope = 'a
             scope,
         });
 
-        const rawReply = await callWorkerLLM('pulse', { systemPrompt, userPrompt, signal });
+        const { json: pulseJson } = await callWorkerLLMJson('pulse', { systemPrompt, userPrompt, signal });
         if (!isChatTokenLive(token)) return discardStaleResult(token, state);
-
-        const pulseJson = extractJsonObject(rawReply);
 
         state = applyArcTombstones(
             applyPulseResult(stateForWorkerMerge(state, 'pulse'), pulseJson, lastMesIdx, { scope, inlineStamp }),
@@ -7292,13 +7388,12 @@ async function runPulseCycle({ manual = false, forceDirector = false, scope = 'a
                 triggerReason: dirDecision.reason,
             });
 
-            const rawDirReply = await callWorkerLLM('director', {
+            const { json: dirJson } = await callWorkerLLMJson('director', {
                 systemPrompt: dirPrompts.systemPrompt,
                 userPrompt: dirPrompts.userPrompt,
                 signal,
             });
             if (!isChatTokenLive(token)) return discardStaleResult(token, state);
-            const dirJson = extractJsonObject(rawDirReply);
             state = applyArcTombstones(applyDirectorResult(stateForWorkerMerge(state, 'director'), dirJson, settings));
             await saveStoryState(state, { recordSnapshot: true, mesId: lastMesIdx, swipeId, token });
         }
@@ -7377,9 +7472,8 @@ async function runDirectorOnly(reason = null) {
             triggerReason: reason || tr('reasonManualDirector'),
         });
 
-        const rawReply = await callWorkerLLM('director', { systemPrompt, userPrompt, signal });
+        const { json: dirJson } = await callWorkerLLMJson('director', { systemPrompt, userPrompt, signal });
         if (!isChatTokenLive(token)) return discardStaleResult(token);
-        const dirJson = extractJsonObject(rawReply);
 
         state = applyArcTombstones(applyDirectorResult(stateForWorkerMerge(state, 'director'), dirJson, settings));
         await saveStoryState(state, {
@@ -7469,10 +7563,9 @@ OVERRIDE FOR THIS RUN — STAGE CUE ONLY:
 - Return "arcUpdates": [], "offScreen": [], "newArc": null, and leave "storyType"/"pacingMode" untouched.
 - "writerInstruction" must be a spoiler-free, concrete cue the prose writer can follow on the next turn.`;
 
-        const raw = await callWorkerLLM('director', { systemPrompt, userPrompt: cuePrompt, signal });
+        const { json } = await callWorkerLLMJson('director', { systemPrompt, userPrompt: cuePrompt, signal });
         if (!isChatTokenLive(token)) return discardStaleResult(token);
 
-        const json = extractJsonObject(raw);
         applyDirectorBriefOnly(state, json);
 
         await saveStoryState(state, {
@@ -7566,9 +7659,8 @@ async function workshopCreateThreadFromIdea(arg1, arg2) {
             charName: context.name2 || 'Character',
         });
 
-        const rawReply = await callWorkerLLM('workshop', { systemPrompt, userPrompt, signal });
+        const { json: parsed } = await callWorkerLLMJson('workshop', { systemPrompt, userPrompt, signal });
         if (!isChatTokenLive(token)) return discardStaleResult(token);
-        const parsed = extractJsonObject(rawReply);
         const setupObj = parsed.currentSetup || parsed.currentBreadcrumb || {};
 
         const newArc = {
@@ -7658,9 +7750,8 @@ async function workshopBrainstorm({ blindTwist = false, blindInsert = false, use
 
         const { systemPrompt, userPrompt } = buildWorkshopBrainstormPrompts(promptArgs);
 
-        const rawReply = await callWorkerLLM('workshop', { systemPrompt, userPrompt, signal });
+        const { json: parsed } = await callWorkerLLMJson('workshop', { systemPrompt, userPrompt, signal });
         if (!isChatTokenLive(token)) return discardStaleResult(token);
-        const parsed = extractJsonObject(rawReply);
         const rawProposals = Array.isArray(parsed.proposals)
             ? parsed.proposals
             : (parsed && typeof parsed === 'object' && parsed.title ? [parsed] : []);
@@ -7677,13 +7768,12 @@ async function workshopBrainstorm({ blindTwist = false, blindInsert = false, use
                     ...promptArgs,
                     repair: { draft: rawProposals.length ? rawProposals : normalizedProposals, problems },
                 });
-                const repairReply = await callWorkerLLM('workshop', {
+                const { json: repairParsed } = await callWorkerLLMJson('workshop', {
                     systemPrompt: repairPrompts.systemPrompt,
                     userPrompt: repairPrompts.userPrompt,
                     signal,
                 });
                 if (!isChatTokenLive(token)) return discardStaleResult(token);
-                const repairParsed = extractJsonObject(repairReply);
                 const repaired = normalizeBrainstormProposals(
                     Array.isArray(repairParsed.proposals) ? repairParsed.proposals : [],
                     settings,
@@ -7767,10 +7857,9 @@ async function sceneDraftWorker({ brief = '', count = 1, withCue = false } = {})
             charName: context.name2 || 'Character',
         });
 
-        const rawReply = await callWorkerLLM('director', { systemPrompt, userPrompt, signal });
+        const { json: parsed } = await callWorkerLLMJson('director', { systemPrompt, userPrompt, signal });
         if (!isChatTokenLive(token)) return discardStaleResult(token);
 
-        const parsed = extractJsonObject(rawReply);
         const rawDrafts = Array.isArray(parsed.drafts)
             ? parsed.drafts
             : (parsed && typeof parsed === 'object' && (parsed.location || parsed.atmosphere) ? [parsed] : []);
@@ -7860,6 +7949,7 @@ const extOpenSections = {
     general: false,
     lore: false,
     dossier: false,
+    diagnostics: false,
     how: false,
 };
 
@@ -8234,7 +8324,120 @@ function renderConnectionEditorCard(conn) {
     `;
 }
 
+/* ---- Dossier notes with a scope selector ----------------------------------- */
+
+const NOTE_SCOPES = Object.freeze(['chat', 'character', 'shared']);
+
+/** Which scope the editor for one note is currently showing (kept across panel repaints). */
+const noteScopeSelection = { charNote: 'shared', userNote: 'shared' };
+
+function isNoteScopeAvailable(scope) {
+    if (scope === 'chat') return Boolean(String(SillyTavern.getContext()?.chatId || ''));
+    if (scope === 'character') return Boolean(getCharNoteBinding(false)) || getCharNoteBinding(true) !== null;
+    return true;
+}
+
+/** The raw text stored in ONE scope — unlike resolveDossierNote this never falls through. */
+function readDossierNoteFromScope(kind, scope) {
+    if (scope === 'chat') return cleanNoteText(readChatNoteBinding()?.[kind]);
+    if (scope === 'character') return cleanNoteText(getCharNoteBinding(false)?.[kind]);
+    return cleanNoteText(getSettings()?.[kind]);
+}
+
+function describeNoteSource(source) {
+    return tr(source === 'chat' ? 'noteSourceChat' : source === 'character' ? 'noteSourceCharacter' : source === 'shared' ? 'noteSourceShared' : 'noteSourceNone');
+}
+
+/**
+ * One note field (about {{char}} or about {{user}}) with a scope selector above it.
+ * The selector decides WHERE the text is stored: in this chat, on this character, or shared.
+ */
+function renderDossierNoteHtml(kind, labelKey, placeholderKey, hintKey, settings, identity) {
+    const scope = NOTE_SCOPES.includes(noteScopeSelection[kind]) ? noteScopeSelection[kind] : 'shared';
+    const userName = SillyTavern.getContext()?.name1 || 'User';
+    const charName = identity?.charName || 'Character';
+    const effective = resolveDossierNote(kind, settings, { userName, charName });
+    const storedText = readDossierNoteFromScope(kind, scope);
+    const charLabel = kind === 'charNote' ? charName : userName;
+    const scopeButtons = NOTE_SCOPES.map((s) => {
+        const available = isNoteScopeAvailable(s);
+        const label = s === 'chat'
+            ? tr('noteScopeChat', { chat: identity?.chatId || '' })
+            : s === 'character'
+                ? tr('noteScopeCharacter', { char: charLabel })
+                : tr('noteScopeShared');
+        const title = available ? tr(`noteScopeHint_${s}`) : tr(s === 'chat' ? 'noteScopeNeedsChat' : 'noteScopeNeedsCharacter');
+        return `<button type="button" class="afa-note-scope-btn ${scope === s ? 'is-active' : ''}" data-note-scope="${s}" data-note-kind="${kind}" ${available ? '' : 'disabled'} title="${escapeHtml(title)}">${escapeHtml(label)}</button>`;
+    }).join('');
+
+    return `
+            <div class="afa-field" data-note-field="${kind}">
+            <span class="afa-field-label">${escapeHtml(tr(labelKey))} ${helpIcon('note_scopes')}</span>
+            <div class="afa-note-scope-row">${scopeButtons}</div>
+            <textarea class="afa-textarea" rows="3" data-note-area="${kind}" spellcheck="false" placeholder="${escapeHtml(tr(placeholderKey))}">${escapeHtml(storedText)}</textarea>
+            <div class="afa-sub-line" style="font-size:11.4px;opacity:0.7" data-note-active>
+                ${escapeHtml(tr('noteActiveLine', { source: describeNoteSource(effective.source) }))}
+            </div>
+            <div class="afa-sub-line" style="font-size:11.4px;opacity:0.7">${escapeHtml(tr(hintKey))}</div>
+        </div>`;
+}
+
+/* ---- Diagnostics & Action Log (Extensions panel) --------------------------- */
+
+/** The last entries as plain rows — newest first, errors and warnings highlighted. */
+function buildActionLogViewHtml(limit = 40) {
+    const entries = getActionLog().slice(-limit).reverse();
+    if (!entries.length) return `<div class="afa-sub-line">${escapeHtml(tr('logEmpty'))}</div>`;
+    return entries
+        .map((e) => {
+            const data = e.data && Object.keys(e.data).length ? JSON.stringify(e.data) : '';
+            const cls = e.level === 'error' ? 'is-error' : (e.level === 'warn' ? 'is-warn' : '');
+            return `<div class="afa-log-row ${cls}"><span class="afa-log-time">${escapeHtml(String(e.t).slice(11, 19))}</span><span class="afa-log-type">${escapeHtml(e.type)}</span><span class="afa-log-data">${escapeHtml(data)}</span></div>`;
+        })
+        .join('');
+}
+
+/** Rewrites only the "which note is in force" line under a note editor — no panel rebuild, so focus stays. */
+function paintNoteActiveLine(fieldEl, kind) {
+    if (!fieldEl || typeof fieldEl.querySelector !== 'function') return;
+    const line = fieldEl.querySelector('[data-note-active]');
+    if (!line) return;
+    const context = SillyTavern.getContext();
+    const effective = resolveDossierNote(kind, getSettings(), {
+        userName: context?.name1 || 'User',
+        charName: context?.name2 || 'Character',
+    });
+    line.textContent = tr('noteActiveLine', { source: describeNoteSource(effective.source) });
+}
+
+/** Replaces one note editor in place after its scope changed (keeps the rest of the panel untouched). */
+function repaintNoteField(kind) {
+    const body = document.getElementById('afa_ext_settings_body');
+    if (!body || typeof body.querySelector !== 'function') return;
+    const current = body.querySelector(`[data-note-field="${kind}"]`);
+    if (!current) return;
+    const holder = document.createElement('div');
+    holder.innerHTML = renderDossierNoteHtml(
+        kind,
+        kind === 'charNote' ? 'fieldCharNote' : 'fieldUserNote',
+        kind === 'charNote' ? 'phCharNote' : 'phUserNote',
+        kind === 'charNote' ? 'charNoteHint' : 'userNoteHint',
+        getSettings(),
+        getChatIdentity(),
+    );
+    const next = holder.firstElementChild;
+    if (next) {
+        current.replaceWith(next);
+        const area = next.querySelector?.('[data-note-area]');
+        if (area) {
+            area.focus();
+            mountFieldTokenCounters(next);
+        }
+    }
+}
+
 function renderExtensionsControlCenterHtml() {
+    const identity = getChatIdentity();
     const loreBookNames = getLoreBookNames();
     const loreStats = getLoreStats();
     const dossierStats = getDossierStats({
@@ -8637,31 +8840,31 @@ function renderExtensionsControlCenterHtml() {
                     <label class="afa-check-row"><input type="checkbox" data-pref-check="includeCharacterCard" ${settings.includeCharacterCard !== false ? 'checked' : ''} /><span>${escapeHtml(tr('chkIncludeCharCard'))} ${helpIcon('dossier')}</span></label>
                     <label class="afa-check-row"><input type="checkbox" data-pref-check="includeUserPersona" ${settings.includeUserPersona !== false ? 'checked' : ''} /><span>${escapeHtml(tr('chkIncludeUserPersona'))}</span></label>
                 </div>
-                <div class="afa-field">
-                    <span class="afa-field-label">${escapeHtml(tr('fieldCharNote'))}</span>
-                    <textarea class="afa-textarea" rows="3" data-pref-area="charNote" spellcheck="false" placeholder="${escapeHtml(tr('phCharNote'))}">${escapeHtml(String(settings.charNote || ''))}</textarea>
-                    <div class="afa-sub-line" style="font-size:11.4px;opacity:0.7">${escapeHtml(tr('charNoteHint'))}</div>
-                </div>
-                <div class="afa-field">
-                    <span class="afa-field-label">${escapeHtml(tr('fieldUserNote'))}</span>
-                    <textarea class="afa-textarea" rows="3" data-pref-area="userNote" spellcheck="false" placeholder="${escapeHtml(tr('phUserNote'))}">${escapeHtml(String(settings.userNote || ''))}</textarea>
-                    <div class="afa-sub-line" style="font-size:11.4px;opacity:0.7">${escapeHtml(tr('userNoteHint'))}</div>
-                </div>
-                <div class="afa-ext-grid">
-                    <div class="afa-field">
-                        <span class="afa-field-label">${escapeHtml(tr('fieldCharDossierBudget'))}</span>
-                        <input type="number" min="60" max="4000" step="20" class="afa-input" data-pref-num="charDossierTokens" value="${dossierStats.charBudget}" />
-                    </div>
-                    <div class="afa-field">
-                        <span class="afa-field-label">${escapeHtml(tr('fieldUserDossierBudget'))}</span>
-                        <input type="number" min="60" max="4000" step="20" class="afa-input" data-pref-num="userDossierTokens" value="${dossierStats.userBudget}" />
-                    </div>
-                </div>
+                ${renderDossierNoteHtml('charNote', 'fieldCharNote', 'phCharNote', 'charNoteHint', settings, identity)}
+                ${renderDossierNoteHtml('userNote', 'fieldUserNote', 'phUserNote', 'userNoteHint', settings, identity)}
                 <div class="afa-field">
                     <span class="afa-field-label">${escapeHtml(tr('fieldDossierStatus'))}</span>
-                    <div class="afa-sub-line" style="font-size:11.8px;opacity:0.82">${escapeHtml(tr('dossierStatusLine', { char: dossierStats.charTokens, charMax: dossierStats.charBudget, user: dossierStats.userTokens, userMax: dossierStats.userBudget }))}</div>
+                    <div class="afa-sub-line" style="font-size:11.8px;opacity:0.82">${escapeHtml(tr('dossierStatusLine', { char: dossierStats.charTokens, user: dossierStats.userTokens }))}</div>
                 </div>
                 <div class="afa-sub-line" style="font-size:11.8px;opacity:0.78">${escapeHtml(tr('dossierHelp'))}</div>
+            </div>
+        </details>
+
+        <!-- 3d. Diagnostics & Action Log -->
+        <details id="afa_ext_sec_diagnostics" class="afa-ext-section" data-ext-sec="diagnostics" ${extOpenSections.diagnostics ? 'open' : ''}>
+            <summary class="afa-ext-summary">
+                <span>✦ ${escapeHtml(tr('extSecDiagnostics'))}</span>
+                <span class="afa-ext-summary-meta">${escapeHtml(tr('logCount', { count: getActionLog().length }))}</span>
+            </summary>
+            <div class="afa-ext-body" data-ext-diagnostics>
+                <div class="afa-sub-line" style="font-size:11.8px;opacity:0.78">${escapeHtml(tr('logIntro'))}</div>
+                <div class="afa-card-actions" style="border-top:none;padding-top:0">
+                    <button type="button" class="afa-text-action is-accent" data-ext-action="log-export" data-format="json">${escapeHtml(tr('btnExportLog'))}</button>
+                    <button type="button" class="afa-text-action" data-ext-action="log-export" data-format="text">${escapeHtml(tr('btnExportLogText'))}</button>
+                    <button type="button" class="afa-text-action" data-ext-action="log-refresh">${escapeHtml(tr('btnViewLog'))}</button>
+                    <button type="button" class="afa-text-action is-danger" data-ext-action="log-clear" style="margin-left:auto">${escapeHtml(tr('btnClearLog'))}</button>
+                </div>
+                <div class="afa-log-view" data-ext-log-view>${buildActionLogViewHtml(40)}</div>
             </div>
         </details>
 
@@ -8794,13 +8997,16 @@ function bindSettingsPanelEvents() {
             return;
         }
 
-        const prefAreaKey = target.dataset?.prefArea;
-        if (prefAreaKey === 'charNote' || prefAreaKey === 'userNote') {
-            const settings = getSettings();
-            settings[prefAreaKey] = String(target.value || '').slice(0, 2400);
-            saveSettings();
+        // Notes are stored in the scope the editor is showing, not only in the shared settings
+        const noteKind = target.dataset?.noteArea;
+        if (noteKind === 'charNote' || noteKind === 'userNote') {
+            const scope = noteScopeSelection[noteKind] || 'shared';
+            if (setDossierNote(noteKind, scope, target.value)) {
+                paintNoteActiveLine(target.closest?.('[data-note-field]'), noteKind);
+            }
             return;
         }
+
         const role = target.dataset?.promptRole;
         if (role) {
             const settings = getSettings();
@@ -9009,6 +9215,20 @@ function bindSettingsPanelEvents() {
             return;
         }
 
+        // Switch WHERE a note is stored; the textarea then shows that scope's own text.
+        const scopeBtn = e.target?.closest?.('[data-note-scope]');
+        if (scopeBtn && !scopeBtn.disabled) {
+            const kind = scopeBtn.dataset.noteKind;
+            const nextScope = scopeBtn.dataset.noteScope;
+            if (!isNoteScopeAvailable(nextScope)) {
+                notify('warning', tr(nextScope === 'chat' ? 'noteScopeNeedsChat' : 'noteScopeNeedsCharacter'));
+                return;
+            }
+            noteScopeSelection[kind] = nextScope;
+            repaintNoteField(kind);
+            return;
+        }
+
         const actionEl = e.target?.closest?.('[data-ext-action]');
         if (!actionEl) {
             if (pendingDeleteConnId) {
@@ -9024,6 +9244,34 @@ function bindSettingsPanelEvents() {
         const settings = getSettings();
 
         switch (action) {
+            case 'log-export': {
+                downloadActionLog({ format: actionEl.dataset.format === 'text' ? 'text' : 'json' });
+                break;
+            }
+
+            case 'log-refresh': {
+                extOpenSections.diagnostics = true;
+                const view = body.querySelector?.('[data-ext-log-view]');
+                if (view) view.innerHTML = buildActionLogViewHtml(40);
+                const count = body.querySelector?.('#afa_ext_sec_diagnostics .afa-ext-summary-meta');
+                if (count) count.textContent = tr('logCount', { count: getActionLog().length });
+                break;
+            }
+
+            case 'log-clear': {
+                extOpenSections.diagnostics = true;
+                const okClear = await openSheet({
+                    title: tr('modalClearLogTitle'),
+                    bodyHtml: `<div class="afa-psyche-prose">${escapeHtml(tr('modalClearLogBody'))}</div>`,
+                    confirmLabel: tr('btnClearLog'),
+                });
+                if (!okClear) break;
+                clearActionLog();
+                notify('info', tr('toastLogCleared'));
+                rerenderExtensionsPanel();
+                break;
+            }
+
             case 'scan-lore': {
                 // Reads the books again (no model call), repaints only the trace block, and says
                 // out loud what came back — a click that silently does nothing reads as a broken button.
@@ -9423,8 +9671,7 @@ function attachResizable(win, sizeKey = 'windowSize', posKey = 'windowPos') {
         const s = getSettings();
         s[sizeKey] = null;
         saveSettings();
-        if (sizeKey === 'windowSize') applySavedPositions();
-        else applyContextWindowPositions();
+        applySavedPositions();
         autoFitCompactTextareas(win);
     });
 }
@@ -9661,11 +9908,8 @@ function syncFloatingVisibility() {
     if (!s.enabled) {
         win.classList.add('afa-hidden');
         pill.classList.add('afa-hidden');
-        const ctxWin = document.getElementById('afa_ctx_window');
-        if (ctxWin) ctxWin.classList.add('afa-hidden');
         return;
     }
-    syncContextWindow();
 
     const isOpen = s.windowOpen !== false;
     if (isOpen) {
@@ -9763,35 +10007,6 @@ function mountGlobalUI() {
         }
     }
 
-    if (!document.getElementById('afa_ctx_window')) {
-        const ctx = document.createElement('div');
-        ctx.id = 'afa_ctx_window';
-        ctx.className = 'afa-ctx-window afa-hidden';
-        document.body.appendChild(ctx);
-
-        attachDraggable(ctx, '.afa-ctx-drag', 'ctxPos', null);
-        attachResizable(ctx, 'ctxSize', 'ctxPos');
-
-        if (typeof ctx.addEventListener === 'function') {
-            ctx.addEventListener('click', (e) => {
-                if (e.target?.closest?.('[data-ctx-close]')) {
-                    setContextWindowOpen(false);
-                    return;
-                }
-                const btn = e.target?.closest?.('[data-ctx-action]');
-                if (!btn) return;
-                e.preventDefault();
-                handleContextAction(btn.dataset.ctxAction);
-            });
-            ctx.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape') {
-                    e.stopPropagation();
-                    setContextWindowOpen(false);
-                }
-            });
-        }
-    }
-
     if (!statusListenerBound) {
         statusListenerBound = true;
         onEngineStatusChange((st) => {
@@ -9811,7 +10026,6 @@ function mountGlobalUI() {
 }
 
 function updateWindowStatusLine() {
-    refreshContextWindowIfStale();
     const el = document.getElementById('afa_status_line');
     if (!el) return;
     const st = getEngineStatus();
@@ -10016,7 +10230,7 @@ function renderDrawer() {
                         ${escapeHtml(tr('headerTokPill', { prefix: breakdown.exact ? '' : '~', count: tokCount }))}
                     </button>
                     ${helpIcon('token_budget')}
-                    <button type="button" class="afa-ghost-btn" data-action="open-context-monitor" title="${escapeHtml(tr('ctxBtnHint'))}">
+                    <button type="button" class="afa-ghost-btn ${isContextMonitorOpen() ? 'is-active' : ''}" data-action="toggle-context-monitor" title="${escapeHtml(tr('ctxToggleHint'))}">
                         👁 ${escapeHtml(tr('ctxBtn'))}
                     </button>
                     ${helpIcon('context_monitor')}
@@ -10073,6 +10287,7 @@ function renderDrawer() {
         </div>
 
         <div class="afa-win-body">
+            ${renderContextPanelHtml()}
             ${tabBody}
         </div>
         <div class="afa-resize-handle" title="${escapeHtml(tr('resizeHint'))}"></div>
@@ -10631,33 +10846,12 @@ function renderSceneTab(state, settings, breakdown = null) {
 
         ${renderEvidenceList(intel, unresolved)}
 
-        <div class="afa-psyche-card" style="margin-top:4px">
-            <div class="afa-entry-top">
-                <span class="afa-psyche-tag">${escapeHtml(tr('sectionLedgerTools'))} ${helpIcon('ledger_tools')} ${helpIcon('memorybook')}</span>
-            </div>
-            <div class="afa-card-actions" style="border-top:none;padding-top:0">
-                <button type="button" class="afa-text-action is-accent" data-action="open-memorybook-card">${escapeHtml(tr('btnMemoryBook'))}</button>
-                <button type="button" class="afa-text-action" data-action="import-legacy">${escapeHtml(tr('btnImportLegacy'))}</button>
-                <button type="button" class="afa-text-action" data-action="preview-injection">${escapeHtml(tr('btnPreviewPrompt'))}</button>
+        <div class="afa-section-bar">
+            <span class="afa-section-title">${escapeHtml(tr('sectionLedgerData'))} ${helpIcon('ledger_data')}</span>
+            <div class="afa-btn-cluster">
                 <button type="button" class="afa-text-action" data-action="export-state">${escapeHtml(tr('btnExportJson'))}</button>
                 <button type="button" class="afa-text-action" data-action="import-state">${escapeHtml(tr('btnImportJson'))}</button>
-                <button type="button" class="afa-text-action is-danger" data-action="reset-state" style="margin-left:auto">${escapeHtml(tr('btnResetChat'))}</button>
-            </div>
-        </div>
-
-        <div class="afa-psyche-card" style="margin-top:4px">
-            <div class="afa-entry-top">
-                <span class="afa-psyche-tag">${escapeHtml(tr('sectionDiagnostics'))} ${helpIcon('action_log')}</span>
-                <span class="afa-entry-meta" id="afa_log_count">${escapeHtml(tr('logCount', { count: getActionLog().length }))}</span>
-            </div>
-            <div class="afa-sub-line">
-                ${escapeHtml(tr('logIntro'))}
-            </div>
-            <div class="afa-card-actions" style="border-top:none;padding-top:0">
-                <button type="button" class="afa-text-action is-accent" data-action="export-log">${escapeHtml(tr('btnExportLog'))}</button>
-                <button type="button" class="afa-text-action" data-action="export-log-text">${escapeHtml(tr('btnExportLogText'))}</button>
-                <button type="button" class="afa-text-action" data-action="open-log-view">${escapeHtml(tr('btnViewLog'))}</button>
-                <button type="button" class="afa-text-action is-danger" data-action="clear-log" style="margin-left:auto">${escapeHtml(tr('btnClearLog'))}</button>
+                <button type="button" class="afa-text-action is-danger" data-action="reset-state">${escapeHtml(tr('btnResetChat'))}</button>
             </div>
         </div>
     `;
@@ -11410,165 +11604,71 @@ function buildContextMonitorHtml() {
             <div class="afa-sub-line" style="font-size:11.8px;opacity:0.78">${escapeHtml(tr('ctxForeignExplain'))}</div>
             ${foreignHtml}
         </div>
-
-        <div class="afa-btn-cluster" style="flex-wrap:wrap;gap:8px">
-            <button type="button" class="afa-ghost-btn" data-ctx-action="refresh">↻ ${escapeHtml(tr('ctxRefresh'))}</button>
-            <button type="button" class="afa-ghost-btn" data-ctx-action="clear-prompt">🧽 ${escapeHtml(tr('ctxClearPrompt'))}</button>
-            <button type="button" class="afa-ghost-btn is-cancel" data-ctx-action="wipe-current">
-                🧹 ${escapeHtml(tr('ctxWipeCurrent'))}
-            </button>
-        </div>
     `;
 }
 
-/* ================= Context Monitor (detached window, v1.16.4) =================
- * It used to be an in-window sheet. That sheet lived inside the window template, so every repaint
- * (a save, a chat switch, a tab click, wiping the chat) destroyed it while its promise stayed
- * unresolved — the 👁 button then looked dead. It is now its own window: independent of the main
- * window repaint cycle, draggable, resizable, and openable next to the tabs for a side-by-side look.
+/* ================= Context Monitor (panel at the top of the main window, v1.17.0) =================
+ * v1.16.4 made the monitor a detached window; it drifted under the main window or behind the
+ * Extensions panel, and the user had to hunt for it. It is now a collapsible panel at the very top
+ * of the main window's body — always above the tabs, always inside the window it describes.
+ * It is part of the window template again, which is safe now that dialogs live in a detached sheet
+ * host (see renderDrawer): there is no pending promise inside this markup.
  */
 
 let ctxWipeArmed = false;
-let ctxRenderedFor = '';
 
-function isContextWindowOpen() {
-    const el = document.getElementById('afa_ctx_window');
-    return Boolean(el) && !el.classList.contains('afa-hidden');
+function isContextMonitorOpen() {
+    return getSettings().contextMonitorOpen !== false;
 }
 
-function applyContextWindowPositions() {
-    const el = document.getElementById('afa_ctx_window');
-    if (!el || !el.style) return;
+function setContextMonitorOpen(open, { persist = true } = {}) {
     const s = getSettings();
-    const size = s.ctxSize;
-    if (size && typeof size.width === 'number' && typeof size.height === 'number') {
-        const vw = Math.max(400, globalThis.innerWidth || 1200);
-        const vh = Math.max(360, globalThis.innerHeight || 800);
-        el.style.width = `${Math.max(320, Math.min(vw - 16, Math.round(size.width)))}px`;
-        el.style.height = `${Math.max(280, Math.min(vh - 16, Math.round(size.height)))}px`;
-    } else {
-        el.style.width = '';
-        el.style.height = '';
-    }
-    if (s.ctxPos && typeof s.ctxPos.left === 'number' && typeof s.ctxPos.top === 'number') {
-        const p = clampPosition(s.ctxPos.left, s.ctxPos.top, el.offsetWidth || 430, 64);
-        el.style.left = `${p.left}px`;
-        el.style.top = `${p.top}px`;
-        el.style.right = 'auto';
-    } else {
-        el.style.left = '';
-        el.style.top = '';
-    }
-}
-
-function renderContextWindow() {
-    const el = document.getElementById('afa_ctx_window');
-    if (!el) return;
-    const prevScroll = el.querySelector?.('.afa-ctx-body')?.scrollTop || 0;
-
-    el.innerHTML = `
-        <div class="afa-ctx-header">
-            <div class="afa-ctx-drag" title="${escapeHtml(tr('ctxDragHint'))}">
-                <span class="afa-ctx-title">✦ ${escapeHtml(tr('ctxTitle'))} ── .✦</span>
-                <span class="afa-ctx-sub">${escapeHtml(tr('ctxDetachedHint'))}</span>
-            </div>
-            <button type="button" class="afa-close-btn afa-ctx-close" data-ctx-close="1" title="${escapeHtml(tr('closeHint'))}">✕</button>
-        </div>
-        <div class="afa-ctx-body">${buildContextMonitorHtml()}</div>
-        <div class="afa-resize-handle" title="${escapeHtml(tr('resizeHint'))}"></div>
-    `;
-
-    if (prevScroll > 0) {
-        const nextBody = el.querySelector?.('.afa-ctx-body');
-        if (nextBody) nextBody.scrollTop = prevScroll;
-    }
-    mountFieldTokenCounters(el);
-    paintContextWipeButton();
-    ctxRenderedFor = String(SillyTavern.getContext()?.chatId || '');
-}
-
-/**
- * A reload shows the monitor before SillyTavern resolves which chat is open. This re-renders it
- * once the chat really exists — but only when the answer changed, so it never fights the user.
- */
-function refreshContextWindowIfStale() {
-    if (!isContextWindowOpen()) return;
-    const chatId = String(SillyTavern.getContext()?.chatId || '');
-    if (chatId === ctxRenderedFor) return;
-    renderContextWindow();
-}
-
-function paintContextWipeButton() {
-    const el = document.getElementById('afa_ctx_window');
-    const btn = el?.querySelector?.('[data-ctx-action="wipe-current"]');
-    if (!btn) return;
-    btn.textContent = ctxWipeArmed ? `⚠ ${tr('ctxWipeConfirm')}` : `🧹 ${tr('ctxWipeCurrent')}`;
-    btn.classList.toggle('is-armed', ctxWipeArmed);
-}
-
-function setContextWindowOpen(open, { persist = true } = {}) {
-    const el = document.getElementById('afa_ctx_window');
-    if (!el) return false;
-    if (open) {
-        if (!getSettings().enabled) return false;
-        el.classList.remove('afa-hidden');
-        ctxWipeArmed = false;
-        applyContextWindowPositions();
-        renderContextWindow();
-    } else {
-        el.classList.add('afa-hidden');
-        ctxWipeArmed = false;
-    }
-    if (persist) {
-        const s = getSettings();
-        s.ctxWindowOpen = Boolean(open);
-        saveSettings();
-    }
-    return true;
+    s.contextMonitorOpen = Boolean(open);
+    if (persist) saveSettings();
+    ctxWipeArmed = false;
 }
 
 /** A plain toggle: no promises, no await, nothing to get stuck on. */
-function toggleContextWindow() {
-    return setContextWindowOpen(!isContextWindowOpen());
+function toggleContextMonitor() {
+    setContextMonitorOpen(!isContextMonitorOpen());
+    renderDrawer();
 }
 
-/** Opens/closes the monitor to match the settings without re-rendering it on every status tick. */
-function syncContextWindow() {
-    const el = document.getElementById('afa_ctx_window');
-    if (!el) return;
-    const s = getSettings();
-    if (!s.enabled || !s.ctxWindowOpen) {
-        el.classList.add('afa-hidden');
-        return;
-    }
-    const wasHidden = el.classList.contains('afa-hidden');
-    el.classList.remove('afa-hidden');
-    applyContextWindowPositions();
-    if (wasHidden) renderContextWindow();
+/** The monitor's own toolbar row — sits at the right end of the context panel header. */
+function renderContextMonitorToolbarHtml() {
+    return `
+        <div class="afa-ctx-tools">
+            <button type="button" class="afa-text-action" data-ctx-action="refresh">${escapeHtml(tr('ctxRefresh'))}</button>
+            <button type="button" class="afa-text-action" data-ctx-action="clear-prompt">${escapeHtml(tr('ctxClearPrompt'))}</button>
+            <button type="button" class="afa-text-action is-danger ${ctxWipeArmed ? 'is-armed' : ''}" data-ctx-action="wipe-current">
+                ${escapeHtml(ctxWipeArmed ? tr('ctxWipeConfirm') : tr('ctxWipeCurrent'))}
+            </button>
+        </div>`;
+}
+
+/** The collapsible panel itself. Rendered by renderDrawer above the tab body. */
+function renderContextPanelHtml() {
+    return `
+        <div class="afa-ctx-panel" data-ctx-panel>
+            <button type="button" class="afa-ctx-panel-head" data-action="toggle-context-monitor" title="${escapeHtml(tr('ctxToggleHint'))}">
+                <span class="afa-ctx-chevron ${isContextMonitorOpen() ? 'is-open' : ''}">▸</span>
+                <span class="afa-psyche-tag is-bright">👁 ${escapeHtml(tr('ctxTitle'))}</span>
+                <span class="afa-ctx-panel-sub">${escapeHtml(tr('ctxPanelHint'))}</span>
+            </button>
+            ${isContextMonitorOpen() ? `
+                <div class="afa-ctx-panel-body">
+                    <div class="afa-ctx-panel-toolbar">${renderContextMonitorToolbarHtml()}</div>
+                    ${buildContextMonitorHtml()}
+                </div>
+            ` : ''}
+        </div>`;
 }
 
 async function handleContextAction(action) {
     if (action !== 'wipe-current') ctxWipeArmed = false;
 
     if (action === 'refresh') {
-        renderContextWindow();
-        return;
-    }
-
-    if (action === 'scan-lore') {
-        const expected = currentChatSignature();
-        loreBookCache.clear(); // manual diagnostics must read the current books, not a 45-second cache
-        const button = document.querySelector?.('[data-ctx-action="scan-lore"]');
-        if (button) button.disabled = true;
-        try {
-            await refreshLoreContext(getSettings(), getStoryState(), { reason: 'manual' });
-            // A late async load must not draw the old chat's results over the new one.
-            if (expected !== currentChatSignature()) return;
-            renderContextWindow();
-        } catch (err) {
-            console.warn("[Actave's Fiction Advise] Lore scan failed:", err);
-            if (button) button.disabled = false;
-        }
+        renderDrawer();
         return;
     }
 
@@ -11577,21 +11677,27 @@ async function handleContextAction(action) {
         clearDepthExtensionPrompt();
         refreshPromptInjection();
         notify('success', tr('toastPromptCleared'));
-        renderContextWindow();
+        renderDrawer();
         return;
     }
 
     if (action === 'purge-foreign') {
         const removed = purgeForeignStores();
         notify(removed > 0 ? 'success' : 'info', tr('toastForeignPurged', { count: removed }));
-        renderContextWindow();
+        renderDrawer();
         return;
     }
 
     if (action === 'wipe-current') {
+        // Two clicks: the first only arms the button, the second really wipes this chat's ledger.
         if (!ctxWipeArmed) {
             ctxWipeArmed = true;
-            paintContextWipeButton();
+            const win = document.getElementById('afa_window');
+            const btn = win?.querySelector?.('[data-ctx-action="wipe-current"]');
+            if (btn) {
+                btn.textContent = tr('ctxWipeConfirm');
+                btn.classList.add('is-armed');
+            }
             return;
         }
         cancelCurrentGeneration({ silent: true });
@@ -11603,8 +11709,6 @@ async function handleContextAction(action) {
         refreshPromptInjection();
         notify('success', tr('toastChatLedgerWiped'));
         ctxWipeArmed = false;
-        // The monitor stays open and shows the wiped state; the main window repaints independently.
-        renderContextWindow();
         renderDrawer();
         updatePillContent();
     }
@@ -11701,6 +11805,15 @@ async function handleWindowClick(e) {
         return;
     }
 
+    // Toolbar of the context panel (refresh / clear prompt / wipe). The panel is part of the window,
+    // so its buttons reach this handler instead of the listener the detached window used to have.
+    const ctxBtn = e.target?.closest?.('[data-ctx-action]');
+    if (ctxBtn) {
+        e.preventDefault();
+        await handleContextAction(ctxBtn.dataset.ctxAction);
+        return;
+    }
+
     const actionEl = e.target?.closest?.('[data-action]');
     if (!actionEl) return;
 
@@ -11728,12 +11841,8 @@ async function handleWindowClick(e) {
             break;
         }
 
-        case 'open-context-monitor': {
-            if (!settings.enabled) {
-                notify('warning', tr('toastDisabled'));
-                break;
-            }
-            toggleContextWindow();
+        case 'toggle-context-monitor': {
+            toggleContextMonitor();
             break;
         }
 
@@ -11810,25 +11919,6 @@ async function handleWindowClick(e) {
             state.scene.lockLocation = !state.scene.lockLocation;
             await saveStoryState(state);
             renderDrawer();
-            break;
-        }
-
-        case 'open-memorybook-card': {
-            const digest = formatMemoryBookDigest(state);
-            const res = await openSheet({
-                title: tr('modalMemoryBookTitle'),
-                bodyHtml: `<textarea name="digest" class="afa-textarea" rows="8">${escapeHtml(digest)}</textarea>`,
-                confirmLabel: tr('btnCopyMemoryBook'),
-                cancelLabel: tr('btnClose'),
-            });
-            if (res && res.digest !== undefined) {
-                try {
-                    await navigator.clipboard?.writeText?.(String(res.digest));
-                    notify('success', tr('toastMemoryCopied'));
-                } catch {
-                    notify('info', tr('toastMemoryCopied'));
-                }
-            }
             break;
         }
 
@@ -12353,70 +12443,12 @@ async function handleWindowClick(e) {
             break;
         }
 
-        case 'import-legacy': {
-            const context = SillyTavern.getContext();
-            const imported = importLegacyTrackersFromChat(context.chat);
-            if (!imported) {
-                notify('warning', tr('toastNoLegacyFound'));
-                break;
-            }
-            await saveStoryState(imported, { recordSnapshot: true });
-            refreshPromptInjection();
-            renderDrawer();
-            notify('success', tr('toastLegacyImported'));
-            break;
-        }
-
-        case 'open-token-budget':
-        case 'preview-injection': {
+        case 'open-token-budget': {
             await openTokenBudgetModal();
             break;
         }
 
-        case 'export-log': {
-            downloadActionLog({ format: 'json' });
-            break;
-        }
-
-        case 'export-log-text': {
-            downloadActionLog({ format: 'text' });
-            break;
-        }
-
-        case 'clear-log': {
-            const okClear = await openSheet({
-                title: tr('modalClearLogTitle'),
-                bodyHtml: `<div class="afa-psyche-prose">${escapeHtml(tr('modalClearLogBody'))}</div>`,
-                confirmLabel: tr('btnClearLog'),
-            });
-            if (!okClear) break;
-            clearActionLog();
-            notify('info', tr('toastLogCleared'));
-            renderDrawer();
-            break;
-        }
-
-        case 'open-log-view': {
-            const entries = getActionLog().slice(-120).reverse();
-            const rows = entries.length
-                ? entries
-                    .map((e) => {
-                        const data = e.data && Object.keys(e.data).length ? JSON.stringify(e.data) : '';
-                        const cls = e.level === 'error' ? 'is-error' : (e.level === 'warn' ? 'is-warn' : '');
-                        return `<div class="afa-log-row ${cls}"><span class="afa-log-time">${escapeHtml(String(e.t).slice(11, 19))}</span><span class="afa-log-type">${escapeHtml(e.type)}</span><span class="afa-log-data">${escapeHtml(data)}</span></div>`;
-                    })
-                    .join('')
-                : `<div class="afa-sub-line">${escapeHtml(tr('logEmpty'))}</div>`;
-            await openSheet({
-                title: tr('diagnosticsTitle'),
-                bodyHtml: `<div class="afa-log-view">${rows}</div>`,
-                cancelLabel: tr('btnClose'),
-                hideOk: true,
-            });
-            break;
-        }
-
-                case 'export-state': {
+        case 'export-state': {
             const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
@@ -12882,9 +12914,6 @@ function handleChatChanged() {
             }
             loreBookCache.clear();
             if (document.getElementById('afa_ext_settings_body')) rerenderExtensionsPanel();
-            // The monitor is its own window now, so a chat switch must repaint it explicitly —
-            // it lives outside the main window's render cycle.
-            refreshContextWindowIfStale();
         } catch {
             // Panel not mounted
         }
@@ -12924,7 +12953,6 @@ function wireEvents() {
             });
             ensureAllUiMounted();
             refreshPromptInjection();
-            refreshContextWindowIfStale();
         });
     }
 
