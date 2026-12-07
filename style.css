@@ -154,7 +154,8 @@
 
 /* --- Window Header (Draggable) --- */
 .afa-win-header {
-    padding: 12px 16px 10px 16px;
+    position: relative;
+    padding: 12px 48px 10px 16px;
     border-bottom: 1px solid rgba(210, 214, 238, 0.09);
     background: rgba(14, 15, 20, 0.55);
     flex-shrink: 0;
@@ -195,6 +196,7 @@
 }
 
 .afa-status-whisper {
+    min-height: 1.4em;
     font-family: 'Literata', Georgia, serif;
     font-size: 12.5px;
     color: rgba(215, 220, 235, 0.56);
@@ -263,17 +265,30 @@
     color: rgba(226, 154, 148, 0.88);
 }
 
+/* v1.16.0: the jumping header had one root cause — the width of a pill changed when its label
+   changed (АВТО → СОАВТОР, shield on/off), so the row rewrapped and the header grew a line.
+   Fixed-width state pills and a constant-width shield label keep the row geometry identical in
+   both states, so the toolbar wraps once and then never moves. */
 .afa-win-controls {
     display: flex;
     align-items: center;
     gap: 5px;
     flex-wrap: wrap;
-    /* Must be allowed to shrink, otherwise the row overflows the window instead of wrapping */
     flex: 1 1 auto;
     min-width: 0;
     max-width: 100%;
     justify-content: flex-end;
     row-gap: 5px;
+}
+
+/* Toggling a state pill must not move its neighbours: fixed width, centred label, constant border */
+.afa-ctrl-pill.is-state {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 15ch;
+    text-align: center;
+    border-left: 2px solid transparent;
 }
 
 /* --- Quiet Editorial Buttons & Pills --- */
@@ -326,6 +341,18 @@
     border-radius: 4px;
     cursor: pointer;
     transition: all 0.15s ease;
+}
+
+/* Standalone top-corner close: pinned to the header corner, outside the toolbar flow */
+.afa-win-close {
+    position: absolute;
+    top: 7px;
+    right: 10px;
+    z-index: 5;
+    width: 24px;
+    height: 24px;
+    font-size: 13px;
+    line-height: 1;
 }
 
 .afa-close-btn:hover {
@@ -1390,4 +1417,49 @@
 .afa-text-action:disabled {
     opacity: 0.38;
     cursor: default;
+}
+
+/* --- Diagnostics: action log viewer (v1.16.0) --- */
+.afa-log-view {
+    max-height: 60vh;
+    overflow-y: auto;
+    font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+    font-size: 11px;
+    line-height: 1.55;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.afa-log-row {
+    display: grid;
+    grid-template-columns: 62px 132px 1fr;
+    gap: 8px;
+    padding: 2px 6px;
+    border-left: 2px solid rgba(210, 214, 238, 0.10);
+    color: rgba(212, 216, 234, 0.78);
+    overflow-wrap: anywhere;
+}
+
+.afa-log-row.is-warn {
+    border-left-color: rgba(212, 188, 140, 0.55);
+    color: rgba(226, 210, 180, 0.88);
+}
+
+.afa-log-row.is-error {
+    border-left-color: rgba(226, 154, 148, 0.65);
+    color: rgba(232, 172, 166, 0.92);
+}
+
+.afa-log-time {
+    color: rgba(200, 204, 224, 0.42);
+}
+
+.afa-log-type {
+    letter-spacing: 0.04em;
+    text-transform: lowercase;
+}
+
+.afa-log-data {
+    color: rgba(200, 204, 224, 0.56);
 }

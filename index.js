@@ -7,6 +7,7 @@
 
 /* ================= Constants & Default Configuration ================= */
 
+const EXTENSION_VERSION = '1.16.2';
 const MODULE_NAME = 'actaves_fiction_advise';
 const EXTENSION_PROMPT_KEY = 'actaves_fiction_advise_prompt';
 const METADATA_KEY = 'actaves_fiction_advise_state_v1'; // Legacy flat container (v1.5 – v1.8.0)
@@ -109,7 +110,9 @@ const DEFAULT_SETTINGS = Object.freeze({
     maxActiveThreads: 4,
     defaultRequiredSeeds: 2,
     briefRepair: true, // one automatic redraft when the model ignored the author's brief
-    stateLanguage: 'en', // 'en' (default) | 'ru' | 'match'
+    // v1.16.1: 'match' is the sane default — a Russian chat used to get an English ledger out of the
+    // box, which reads as a bug. Hard locks ('en' / 'ru') stay one dropdown click away.
+    stateLanguage: 'match', // 'match' (default) | 'en' | 'ru'
     // Lorebooks / World Info access for background workers (v1.12.0)
     loreEnabled: true,
     loreBooks: [],              // explicit picks; empty = auto-detect the books active in this chat
@@ -173,7 +176,7 @@ const I18N = Object.freeze({
 
         // Header controls
         shieldOn: '✦ Spoiler Shield',
-        shieldOff: '✧ Co-Author',
+        shieldOff: '✧ Spoiler Shield',
         shieldHint: 'Toggle Spoiler Shield (seal unripened twists behind the curtain) vs Co-Author view (inspect the entire mechanism openly)',
         tokUnit: 'tok',
         headerTokPill: '⚡ {prefix}{count} tok',
@@ -421,6 +424,20 @@ const I18N = Object.freeze({
         btnImportLegacy: 'import legacy trackers',
         btnPreviewPrompt: 'inspect outgoing prompt',
         btnExportJson: 'export json',
+        sectionDiagnostics: '✦ Diagnostics & Action Log ── .✦',
+        diagnosticsTitle: 'Diagnostics & Action Log ── .✦',
+        logCount: '{count} entries',
+        logIntro: 'Every worker call, ledger write and reconcile decision is recorded here — lengths and ids only, never your prompt text or API keys. Export it when a run fails, so the failure can be read instead of guessed.',
+        btnExportLog: 'export log (json)',
+        btnExportLogText: 'export log (txt)',
+        btnViewLog: 'view last entries',
+        btnClearLog: 'clear log',
+        modalClearLogTitle: 'Clear the action log?',
+        modalClearLogBody: 'The recorded timeline of this session will be deleted. Nothing in your chat, ledger or settings is touched.',
+        toastLogCleared: 'Action log cleared.',
+        toastLogExported: 'Log saved as {filename}',
+        toastLogExportFailed: 'Could not save the log — your browser blocked the download.',
+        logEmpty: 'Nothing recorded yet. Run Scene Sync or Dramaturgy and come back.',
         btnImportJson: 'import json',
         btnResetChat: 'wipe chat ledger',
 
@@ -609,6 +626,12 @@ const I18N = Object.freeze({
         langOptEn: 'English',
         langOptRu: 'Русский',
         langOptMatch: 'Match chat prose',
+        langEffective: 'next run writes in {lang} — {source}',
+        langSourceLock: 'hard lock',
+        langSourceLedger: 'the ledger already has this language',
+        langSourceChat: 'taken from the chat, the ledger has none yet',
+        langSourceFallback: 'nothing detected, default',
+        langOfFields: 'of {count} filled fields',
         fieldInjectionMode: 'Prompt Placement Mode',
         injOptAuto: 'Auto ({{actave_advise}} / {{outlet}} or Depth)',
         injOptDepth: 'Always inject at In-Chat Depth',
@@ -821,7 +844,7 @@ const I18N = Object.freeze({
 
         // Header controls
         shieldOn: '✦ Защита от спойлеров',
-        shieldOff: '✧ Соавтор',
+        shieldOff: '✧ Защита от спойлеров',
         shieldHint: 'Переключить защиту от спойлеров (скрыть нераскрытые развязки) или режим Соавтора (полный доступ ко всем полям)',
         tokUnit: 'ток.',
         headerTokPill: '⚡ {prefix}{count} ток.',
@@ -1069,6 +1092,20 @@ const I18N = Object.freeze({
         btnImportLegacy: 'импорт старых трекеров',
         btnPreviewPrompt: 'проверить промпт',
         btnExportJson: 'экспорт json',
+        sectionDiagnostics: '✦ Диагностика и журнал действий ── .✦',
+        diagnosticsTitle: 'Диагностика и журнал действий ── .✦',
+        logCount: 'записей: {count}',
+        logIntro: 'Здесь записывается каждый вызов воркера, каждая запись хроники и каждое решение о сверке с чатом — только размеры и идентификаторы, без текста промптов и без ключей API. Если прогон сорвался, экспортируйте журнал: причину будет видно, а не придётся угадывать.',
+        btnExportLog: 'экспорт журнала (json)',
+        btnExportLogText: 'экспорт журнала (txt)',
+        btnViewLog: 'последние записи',
+        btnClearLog: 'очистить журнал',
+        modalClearLogTitle: 'Очистить журнал действий?',
+        modalClearLogBody: 'Записанная история сессии будет удалена. Чат, хроника и настройки не затрагиваются.',
+        toastLogCleared: 'Журнал действий очищен.',
+        toastLogExported: 'Журнал сохранён как {filename}',
+        toastLogExportFailed: 'Не удалось сохранить журнал — браузер заблокировал скачивание.',
+        logEmpty: 'Пока пусто. Запустите «Сверить сцену» или «Драматургию» и вернитесь сюда.',
         btnImportJson: 'импорт json',
         btnResetChat: 'очистить хронику чата',
 
@@ -1258,6 +1295,12 @@ const I18N = Object.freeze({
         langOptEn: 'English',
         langOptRu: 'Русский',
         langOptMatch: 'Под язык чата',
+        langEffective: 'следующий прогон пишет по-{lang} — {source}',
+        langSourceLock: 'жёсткий замок',
+        langSourceLedger: 'язык уже задан хроникой',
+        langSourceChat: 'взято из чата, в хронике языка ещё нет',
+        langSourceFallback: 'ничего не определено, по умолчанию',
+        langOfFields: 'из {count} заполненных полей',
         fieldInjectionMode: 'Подача в общий промпт',
         injOptAuto: 'Авто ({{actave_advise}} / {{outlet}} или глубина)',
         injOptDepth: 'Всегда на глубину чата (In-Chat Depth)',
@@ -1581,6 +1624,10 @@ const HELP_TIPS = Object.freeze({
             title: 'Established Facts & Open Questions',
             body: 'Persistent story memory:\n• Facts: Concrete clues or promises established on-screen.\n• Open Questions: Mysteries the prose AI should keep alive without rushing to answer prematurely.',
         },
+        action_log: {
+            title: 'Action Log & Diagnostics',
+            body: 'The extension runs background workers on their own connection and writes into a ledger you cannot see directly. When something goes wrong (a worker fails, an arc looks wrong, data seems to come back from nowhere) the only reliable way to find out why is the recorded timeline.\n• What is recorded: worker start/end/error with role, mode, token limit, prompt length and elapsed time; every ledger save with the revision number, message id and arc count; every reconcile decision (snapshot restored / live state kept / rollback); every arc deletion, lorebook resolution and export.\n• What is NOT recorded: your message text, the prompt itself, or any API key.\n• Export: JSON contains the full timeline plus a snapshot of settings and the current arc list — attach that file to a bug report. TXT is the same timeline as plain lines.\n• The log survives a Tavern restart; it is kept per browser, not per chat, and holds the last 600 entries.',
+        },
         ledger_tools: {
             title: 'Ledger Utilities',
             body: '• Migrate Legacy Trackers: Imports <!--SCENE STATE / CHRONICLE--> blocks from older Sunflower\'s Jumble chats.\n• Inspect Outgoing Prompt: Shows the exact <actave_fiction_advise> block currently sent to the model.\n• Export / Import / Wipe: Manage state for this specific chat.',
@@ -1603,7 +1650,7 @@ const HELP_TIPS = Object.freeze({
         },
         state_lang: {
             title: 'Ledger / State Language',
-            body: 'Controls the language in which background workers write scene descriptions, character knowledge, and writer instructions (English, Russian, or Match Chat).\nThis setting WINS over the language of the chat: with English selected the ledger stays English even when the story itself is written in Russian. Every worker prompt carries the rule twice — in the system prompt and as a final lock at the end of the request — and stale ledger entries in another language are rewritten on the next sync.',
+            body: 'Controls the language in which background workers write scene descriptions, character knowledge, and writer instructions.\n• English / Русский — a hard lock. It WINS over the chat: with English selected the ledger stays English even when the story is written in Russian, and stale fields in another language are rewritten on the next sync.\n• Match chat prose — decided per run and shown under the dropdown: an empty ledger takes the language of the chat, but once the book has its own language the LEDGER wins, so a single English line in a Russian chat cannot drag the whole ledger with it. A book never changes language mid-way unless you lock it.\nEvery decision is recorded in the action log as “lang.resolved”, with the source and the vote count.',
         },
         injection_mode: {
             title: 'Prompt Injection Mode',
@@ -1795,6 +1842,10 @@ const HELP_TIPS = Object.freeze({
             title: 'Установленные факты и открытые вопросы',
             body: 'Долговременная память истории:\n• Факты: найденные улики, детали и данные обещания.\n• Открытые вопросы: загадки истории с инструкцией для ИИ не давать на них поспешных ответов раньше времени.',
         },
+        action_log: {
+            title: 'Журнал действий и диагностика',
+            body: 'Расширение запускает фоновых воркеров на отдельном подключении и пишет в хронику, которую напрямую не видно. Когда что-то ломается (воркер упал, арка выглядит не так, данные «взялись из ниоткуда») единственный надёжный способ понять причину — записанная хронология.\n• Что записывается: старт/конец/ошибка воркера с ролью, режимом, лимитом токенов, длиной промпта и временем работы; каждое сохранение хроники с номером ревизии, id сообщения и числом арок; каждое решение о сверке с чатом (восстановлен снимок / оставлено живое состояние / откат); каждое удаление арки, выбор лорбуков и экспорт.\n• Что НЕ записывается: текст сообщений, сам промпт и любые ключи API.\n• Экспорт: в JSON попадает вся хронология плюс снимок настроек и текущий список арок — такой файл можно приложить к отчёту об ошибке. TXT — та же хронология строками.\n• Журнал переживает перезапуск Tavern, ведётся на браузер, а не на чат, и хранит последние 600 записей.',
+        },
         ledger_tools: {
             title: 'Инструменты хроники',
             body: '• Перенести старые трекеры: импортирует блоки <!--SCENE STATE / CHRONICLE--> из старых чатов Sunflower\'s Jumble.\n• Проверить блок промпта: показывает точный текст <actave_fiction_advise>, который уходит в промпт прямо сейчас.\n• Экспорт / Импорт / Сброс: управление хроникой текущего чата.',
@@ -1817,7 +1868,7 @@ const HELP_TIPS = Object.freeze({
         },
         state_lang: {
             title: 'Язык хроники и ремарок',
-            body: 'На каком языке фоновые воркеры будут заполнять поля сцены, знаний NPC и инструкции для писательской модели (English, Русский или под язык последних сообщений чата).\nНастройка ПЕРЕБИВАЕТ язык чата: при выбранном English хроника остаётся английской, даже если сама история пишется по-русски. Правило дублируется в каждом запросе воркера — в системном промпте и финальным замком в конце, а старые записи на другом языке переписываются при следующей синхронизации.',
+            body: 'На каком языке фоновые воркеры заполняют поля сцены, знаний NPC и инструкции для писательской модели.\n• English / Русский — жёсткий замок. Он ПЕРЕБИВАЕТ язык чата: при English хроника остаётся английской, даже если история пишется по-русски, а старые поля на другом языке переписываются при следующей синхронизации.\n• Под язык чата — решается на каждый прогон и показано под списком: пустая хроника берёт язык чата, но как только у книги есть свой язык, побеждает ХРОНИКА — одна английская реплика в русском чате не утащит за собой весь леджер. Язык книги не меняется на полпути, пока вы не поставите замок.\nКаждое решение пишется в журнал как «lang.resolved» — с источником и числом голосов.',
         },
         injection_mode: {
             title: 'Режим вставки в промпт',
@@ -2063,6 +2114,9 @@ function createEmptyStoryState() {
     return {
         version: 1,
         updatedAt: null,
+        // v1.16.0: monotonic edit counter. Snapshots remember the revision they captured so a
+        // stale snapshot can never overwrite newer user edits (deleted arcs coming back to life).
+        revision: 0,
         lastProcessedMesId: -1,
         lastProcessedSwipeId: 0,
         scene: {
@@ -2339,6 +2393,9 @@ function createEmptyStore(identity = null) {
             : null,
         createdAt: new Date().toISOString(),
         current: createEmptyStoryState(),
+        // v1.16.0: ids of arcs the user deleted on purpose. Worker output and snapshot restores
+        // may never re-introduce them.
+        deletedArcIds: [],
         snapshots: [],
         undoStack: [],
         lastRun: null,
@@ -2606,6 +2663,8 @@ async function saveStoryState(newState, { recordSnapshot = false, mesId = null, 
     if (!store) return false;
 
     newState.updatedAt = new Date().toISOString();
+    // Monotonic: the revision of the state being written is always >= the stored one.
+    newState.revision = Math.max(Number(store.current?.revision) || 0, Number(newState.revision) || 0) + 1;
     if (mesId !== null && mesId !== undefined) {
         newState.lastProcessedMesId = mesId;
     }
@@ -2618,6 +2677,13 @@ async function saveStoryState(newState, { recordSnapshot = false, mesId = null, 
     }
 
     store.current = deepClone(newState);
+    logEvent('state.saved', {
+        rev: newState.revision,
+        mesId: newState.lastProcessedMesId,
+        swipeId: newState.lastProcessedSwipeId,
+        arcs: Array.isArray(newState.chronicle?.threads) ? newState.chronicle.threads.length : 0,
+        snapshot: Boolean(recordSnapshot),
+    });
 
     if (recordSnapshot && mesId !== null && mesId >= 0) {
         const sId = swipeId ?? 0;
@@ -2629,6 +2695,7 @@ async function saveStoryState(newState, { recordSnapshot = false, mesId = null, 
             mesId,
             swipeId: sId,
             timestamp: Date.now(),
+            revision: newState.revision,
             fingerprint: messageFingerprint(chatArr[mesId]?.mes || ''),
             state: deepClone(newState),
         };
@@ -2663,6 +2730,80 @@ function messageFingerprint(text) {
     return `${raw.length}:${hash.toString(36)}`;
 }
 
+/* ================= Deleted-Arc Tombstones (v1.16.0) =================
+ * A ledger state can be re-applied from three different places (snapshots, undo, worker output).
+ * If the user deleted an arc, every one of those paths could bring it back — which is exactly the
+ * "arc came back out of nowhere after a Tavern restart" report. Tombstones are the single source of
+ * truth for "this arc is gone", and they are filtered on every path that re-applies saved data.
+ */
+function getArcTombstones(store = null) {
+    const s = store || ensureChatContainer();
+    if (!s) return [];
+    if (!Array.isArray(s.deletedArcIds)) s.deletedArcIds = [];
+    return s.deletedArcIds;
+}
+
+function normalizeArcTitleKey(title) {
+    return String(title || '').trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 120);
+}
+
+function markArcDeleted(id, title = '') {
+    if (!id) return;
+    const store = ensureChatContainer();
+    if (!store) return;
+    const list = getArcTombstones(store);
+    if (!list.includes(id)) list.push(id);
+    // Keep the list bounded — only the most recent deletions matter.
+    if (list.length > 300) store.deletedArcIds = list.slice(-300);
+    // Titles guard against the worker re-introducing the same arc under a fresh id.
+    if (title) {
+        const key = normalizeArcTitleKey(title);
+        if (key) {
+            if (!Array.isArray(store.deletedArcTitles)) store.deletedArcTitles = [];
+            if (!store.deletedArcTitles.includes(key)) store.deletedArcTitles.push(key);
+            if (store.deletedArcTitles.length > 300) store.deletedArcTitles = store.deletedArcTitles.slice(-300);
+        }
+    }
+    if (typeof logEvent === 'function') logEvent('arc.deleted', { id, title });
+}
+
+function clearArcTombstone(id, title = '') {
+    const store = ensureChatContainer();
+    if (!store) return;
+    if (Array.isArray(store.deletedArcIds)) store.deletedArcIds = store.deletedArcIds.filter((x) => x !== id);
+    if (title && Array.isArray(store.deletedArcTitles)) {
+        const key = normalizeArcTitleKey(title);
+        store.deletedArcTitles = store.deletedArcTitles.filter((x) => x !== key);
+    }
+}
+
+/** Drops every arc the user deleted from a state object (in place) and reports how many died. */
+function applyArcTombstones(state) {
+    if (!state || !state.chronicle || !Array.isArray(state.chronicle.threads)) return state;
+    const dead = getArcTombstones();
+    const storeRef = ensureChatContainer();
+    const deadTitles = Array.isArray(storeRef?.deletedArcTitles) ? storeRef.deletedArcTitles : [];
+    if (!dead.length && !deadTitles.length) return state;
+    const before = state.chronicle.threads.length;
+    state.chronicle.threads = state.chronicle.threads.filter(
+        (t) => t && !dead.includes(t.id) && !deadTitles.includes(normalizeArcTitleKey(t.title)),
+    );
+    if (state.activeBrief?.targetThreadId && dead.includes(state.activeBrief.targetThreadId)) {
+        state.activeBrief = {
+            mode: 'breathe',
+            targetThreadId: null,
+            writerInstruction: '',
+            opportunityWindow: '',
+            generatedAtScene: state.scene?.sceneNumber || 1,
+        };
+    }
+    const removed = before - state.chronicle.threads.length;
+    if (removed > 0 && typeof logEvent === 'function') {
+        logEvent('persist.tombstone-filter', { removed, tombstones: dead.length });
+    }
+    return state;
+}
+
 function reconcileTimelineWithChat() {
     const context = SillyTavern.getContext();
     const store = ensureChatContainer();
@@ -2688,7 +2829,8 @@ function reconcileTimelineWithChat() {
         const earlier = [...store.snapshots]
             .filter((s) => s.mesId < lastIdx)
             .sort((a, b) => b.mesId - a.mesId)[0];
-        store.current = earlier ? deepClone(earlier.state) : createEmptyStoryState();
+        store.current = applyArcTombstones(earlier ? deepClone(earlier.state) : createEmptyStoryState());
+        if (typeof logEvent === 'function') logEvent('reconcile.rollback', { toMesId: earlier ? earlier.mesId : null });
         // Never let stale snapshots of the regenerated message resurrect old prose info
         store.snapshots = store.snapshots.filter((s) => s.mesId < lastIdx);
         store.undoStack = Array.isArray(store.undoStack) ? store.undoStack : [];
@@ -2702,7 +2844,18 @@ function reconcileTimelineWithChat() {
         if (exactSnap.fingerprint && exactSnap.fingerprint !== liveFingerprint) {
             return rollBackToEarlier();
         }
-        store.current = deepClone(exactSnap.state);
+        // v1.16.0: the saved snapshot is only allowed to win when nothing newer exists.
+        // Any manual edit (arc deleted, arc renamed, note added) bumps `revision`, so the live
+        // ledger stays authoritative and deleted content cannot be re-applied on reload.
+        const liveRev = Number(store.current?.revision) || 0;
+        const snapRev = Number(exactSnap.revision) || 0;
+        // Nothing newer to learn from the snapshot: the live ledger was written at or after it.
+        // (This also stops the log from filling up with a restore line on every state read.)
+        if (liveRev >= snapRev) {
+            return false;
+        }
+        store.current = applyArcTombstones(deepClone(exactSnap.state));
+        if (typeof logEvent === 'function') logEvent('reconcile.snapshot-restore', { liveRev, snapRev, key: exactKey });
         if (typeof context.saveMetadataDebounced === 'function') context.saveMetadataDebounced();
         return true;
     }
@@ -2751,6 +2904,9 @@ async function undoStoryState() {
         return null;
     }
     const prev = store.undoStack.pop();
+    if (prev && prev.chronicle && Array.isArray(prev.chronicle.threads)) {
+        for (const t of prev.chronicle.threads) clearArcTombstone(t?.id);
+    }
     const context = SillyTavern.getContext();
     const chat = context.chat || [];
     const lastIdx = chat.length - 1;
@@ -3153,6 +3309,21 @@ function extractTextFromResponse(resp) {
     return String(resp);
 }
 
+/**
+ * Turns a parse failure into something a user can act on. A truncated generation (reasoning models
+ * spend the same budget) is by far the most common cause of "Unexpected end of JSON input".
+ */
+function describeJsonFailure(err, rawText) {
+    const text = String(rawText || '').trim();
+    const message = String(err?.message || err || '');
+    const looksCut = /end of (json )?input|unterminated|expected ','|after property value|unexpected end/i.test(message);
+    const openBraces = (text.match(/{/g) || []).length - (text.match(/}/g) || []).length;
+    if (looksCut || openBraces > 0) {
+        return `${message} — the reply looks truncated (${text.length} chars). Raise the worker's token limit or switch the worker to a non-reasoning model.`;
+    }
+    return message;
+}
+
 function extractJsonObject(rawText) {
     if (!rawText) throw new Error('Empty response from model');
     let cleaned = String(rawText)
@@ -3167,7 +3338,7 @@ function extractJsonObject(rawText) {
 
     try {
         return JSON.parse(cleaned);
-    } catch {
+    } catch (firstErr) {
         const firstBrace = cleaned.indexOf('{');
         const lastBrace = cleaned.lastIndexOf('}');
         if (firstBrace !== -1 && lastBrace > firstBrace) {
@@ -3176,10 +3347,15 @@ function extractJsonObject(rawText) {
                 return JSON.parse(slice);
             } catch {
                 const fixed = slice.replace(/,\s*([}\]])/g, '$1');
-                return JSON.parse(fixed);
+                try {
+                    return JSON.parse(fixed);
+                } catch (lastErr) {
+                    // A cut-off generation is the usual culprit — say so instead of "invalid JSON"
+                    throw new Error(describeJsonFailure(lastErr, cleaned));
+                }
             }
         }
-        throw new Error('Model did not return valid JSON');
+        throw new Error(describeJsonFailure(firstErr, cleaned));
     }
 }
 
@@ -3579,6 +3755,259 @@ async function sendSavedConnectionRequest(conn, messages, maxTokens, temperature
     return extractTextFromResponse(json);
 }
 
+
+/* ================= Diagnostics: Action Log (v1.16.0) =================
+ * Background workers run on their own connection, fail silently-ish and write into a ledger the
+ * user cannot inspect. When something goes wrong the only useful artefact is a timeline of what the
+ * extension actually did. This ring buffer records every meaningful step (worker call, prompt size,
+ * apply, save, reconcile decision, lore resolution, user edits) and can be exported as a JSON file
+ * that can be dropped into a bug report.
+ *
+ * Privacy: prompts and message text are NEVER stored — only lengths, ids, flags and counts.
+ * API keys and connection secrets are never touched here.
+ */
+const ACTION_LOG_MAX = 600;
+const ACTION_LOG_KEY = 'afa_action_log_v1';
+let actionLog = [];
+let actionLogLoaded = false;
+let actionLogFlushTimer = null;
+
+function loadActionLog() {
+    if (actionLogLoaded) return;
+    actionLogLoaded = true;
+    try {
+        const raw = globalThis.localStorage?.getItem(ACTION_LOG_KEY);
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) actionLog = parsed.slice(-ACTION_LOG_MAX);
+        }
+    } catch {
+        // localStorage may be unavailable (private mode / sandboxed iframe) — memory-only is fine
+    }
+}
+
+function persistActionLog() {
+    if (actionLogFlushTimer) return;
+    actionLogFlushTimer = setTimeout(() => {
+        actionLogFlushTimer = null;
+        try {
+            globalThis.localStorage?.setItem(ACTION_LOG_KEY, JSON.stringify(actionLog));
+        } catch {
+            // Non-fatal
+        }
+    }, 1200);
+}
+
+/**
+ * Records one line of the action log.
+ * @param {string} type  dotted event name, e.g. 'worker.end'
+ * @param {object} data  small serialisable payload (no prompt text, no keys)
+ * @param {'info'|'warn'|'error'} level
+ */
+function logEvent(type, data = {}, level = 'info') {
+    try {
+        loadActionLog();
+        const entry = {
+            t: new Date().toISOString(),
+            ms: Date.now(),
+            type: String(type || 'event'),
+            level: ['info', 'warn', 'error'].includes(level) ? level : 'info',
+        };
+        try {
+            const id = getChatIdentity();
+            entry.chat = id?.chatId || null;
+            entry.char = id?.charName || null;
+        } catch {
+            entry.chat = null;
+        }
+        if (data && typeof data === 'object') {
+            const clean = {};
+            for (const [k, v] of Object.entries(data)) {
+                if (v === undefined || v === null) continue;
+                if (typeof v === 'string') clean[k] = v.length > 240 ? `${v.slice(0, 240)}…` : v;
+                else if (typeof v === 'number' || typeof v === 'boolean') clean[k] = v;
+                else if (Array.isArray(v)) clean[k] = v.slice(0, 12).map((x) => (typeof x === 'object' ? String(x?.id || x?.title || '…') : String(x).slice(0, 80)));
+                else if (typeof v === 'object') clean[k] = JSON.stringify(v).slice(0, 240);
+                else clean[k] = String(v).slice(0, 120);
+            }
+            entry.data = clean;
+        }
+        actionLog.push(entry);
+        if (actionLog.length > ACTION_LOG_MAX) actionLog = actionLog.slice(-ACTION_LOG_MAX);
+        persistActionLog();
+        return entry;
+    } catch {
+        return null;
+    }
+}
+
+function getActionLog() {
+    loadActionLog();
+    return actionLog.slice();
+}
+
+function clearActionLog() {
+    actionLog = [];
+    actionLogLoaded = true;
+    try {
+        globalThis.localStorage?.setItem(ACTION_LOG_KEY, '[]');
+    } catch {
+        // Non-fatal
+    }
+    logEvent('log.cleared', {});
+}
+
+function buildActionLogExport({ format = 'json' } = {}) {
+    loadActionLog();
+    const context = (() => {
+        try {
+            return SillyTavern.getContext();
+        } catch {
+            return null;
+        }
+    })();
+    const settings = getSettings();
+    const meta = {
+        exportedAt: new Date().toISOString(),
+        extension: "Actave's Fiction Advise",
+        version: EXTENSION_VERSION,
+        uiLanguage: getUiLang(),
+        chatId: (() => {
+            try {
+                return getChatIdentity().chatId;
+            } catch {
+                return null;
+            }
+        })(),
+        character: context?.name2 || null,
+        userName: context?.name1 || null,
+        userAgent: String(globalThis.navigator?.userAgent || '').slice(0, 200),
+        settings: {
+            enabled: Boolean(settings.enabled),
+            generationMode: settings.generationMode,
+            spoilerShield: Boolean(settings.spoilerShield),
+            workers: Object.fromEntries(
+                Object.entries(settings.workers || {}).map(([k, v]) => [
+                    k,
+                    {
+                        connectionMode: v?.connectionMode || 'active',
+                        model: v?.model || '',
+                        maxTokens: v?.maxTokens,
+                        streaming: Boolean(v?.streaming),
+                        // never include api keys / base urls that may embed credentials
+                    },
+                ]),
+            ),
+            autoGenerateHooks: Boolean(settings.autoGenerateHooks),
+            maxActiveThreads: settings.maxActiveThreads,
+            charDossierTokens: settings.charDossierTokens,
+            userDossierTokens: settings.userDossierTokens,
+            loreBooks: Array.isArray(settings.loreBooks) ? settings.loreBooks : [],
+        },
+        chatState: (() => {
+            try {
+                const st = getStoryState();
+                const store = ensureChatContainer();
+                return {
+                    revision: st?.revision,
+                    sceneNumber: st?.scene?.sceneNumber,
+                    arcs: (st?.chronicle?.threads || []).map((t) => ({
+                        id: t.id,
+                        title: t.title,
+                        status: t.status,
+                        phase: t.phase,
+                        origin: t.origin,
+                    })),
+                    lastProcessedMesId: st?.lastProcessedMesId,
+                    lastProcessedSwipeId: st?.lastProcessedSwipeId,
+                    snapshots: (store?.snapshots || []).map((sn) => ({ key: sn.key, mesId: sn.mesId, revision: sn.revision })),
+                    tombstones: store?.deletedArcIds || [],
+                    tombstonedTitles: store?.deletedArcTitles || [],
+                    undoSteps: Array.isArray(store?.undoStack) ? store.undoStack.length : 0,
+                };
+            } catch {
+                return null;
+            }
+        })(),
+        entries: actionLog.length,
+    };
+
+    if (format === 'text') {
+        const lines = actionLog.map((e) => {
+            const data = e.data && Object.keys(e.data).length ? ` ${JSON.stringify(e.data)}` : '';
+            return `${e.t} ${e.level.toUpperCase().padEnd(5)} ${e.type}${data}`;
+        });
+        const head = [
+            `# Actave's Fiction Advise — action log (v${EXTENSION_VERSION})`,
+            `# exported: ${meta.exportedAt}`,
+            `# chat: ${meta.chatId || 'n/a'} · character: ${meta.character || 'n/a'}`,
+            '',
+        ];
+        return `${head.concat(lines).join('\n')}\n`;
+    }
+
+    return JSON.stringify({ meta, log: actionLog }, null, 2);
+}
+
+function downloadActionLog({ format = 'json' } = {}) {
+    const body = buildActionLogExport({ format });
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    const safeChat = String((() => {
+        try {
+            return getChatIdentity().chatId || 'chat';
+        } catch {
+            return 'chat';
+        }
+    })())
+        .replace(/[^\w.-]+/g, '_')
+        .slice(0, 60);
+    const filename = `afa-log_${safeChat}_${stamp}.${format === 'text' ? 'txt' : 'json'}`;
+    try {
+        const blob = new Blob([body], { type: format === 'text' ? 'text/plain;charset=utf-8' : 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        a.rel = 'noopener';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+            try {
+                a.remove();
+                URL.revokeObjectURL(url);
+            } catch {
+                // Non-fatal
+            }
+        }, 1500);
+        logEvent('log.exported', { filename, entries: actionLog.length, format });
+        notify('success', tr('toastLogExported', { filename }));
+        return true;
+    } catch (err) {
+        logEvent('log.export-failed', { error: String(err && err.message) }, 'error');
+        notify('error', tr('toastLogExportFailed'));
+        return false;
+    }
+}
+
+/* Global safety nets: an exception inside a worker chain used to vanish into the console. */
+function installActionLogHooks() {
+    try {
+        if (globalThis.__afaLogHooksInstalled) return;
+        globalThis.__afaLogHooksInstalled = true;
+        globalThis.addEventListener?.('unhandledrejection', (ev) => {
+            const reason = ev?.reason;
+            logEvent('error.unhandled-rejection', { message: String(reason?.message || reason || '').slice(0, 240) }, 'error');
+        });
+        globalThis.addEventListener?.('error', (ev) => {
+            const msg = ev?.message || ev?.error?.message;
+            if (!msg) return;
+            logEvent('error.uncaught', { message: String(msg).slice(0, 240) }, 'error');
+        });
+    } catch {
+        // Non-fatal
+    }
+}
+
 async function callWorkerLLM(role, { systemPrompt, userPrompt, signal = null }) {
     const context = SillyTavern.getContext();
     const settings = getSettings();
@@ -3610,6 +4039,16 @@ async function callWorkerLLM(role, { systemPrompt, userPrompt, signal = null }) 
 
     internalCallDepth++;
     clearDepthExtensionPrompt();
+    const logStartedAt = Date.now();
+    logEvent('worker.start', {
+        role,
+        mode,
+        streaming,
+        maxTokens,
+        temperature,
+        systemChars: (systemPrompt || '').length,
+        userChars: (userPrompt || '').length,
+    });
     try {
         if (mode === 'profile') {
             const profileId = workerCfg.profileId;
@@ -3635,7 +4074,9 @@ async function callWorkerLLM(role, { systemPrompt, userPrompt, signal = null }) 
                     temperature,
                 },
             );
-            return await coerceWorkerResponse(res);
+            const out = await coerceWorkerResponse(res);
+            logEvent('worker.end', { role, mode, ms: Date.now() - logStartedAt, chars: String(out || '').length });
+            return out;
         }
 
         if (mode === 'saved') {
@@ -3643,10 +4084,12 @@ async function callWorkerLLM(role, { systemPrompt, userPrompt, signal = null }) 
             if (!conn) {
                 throw new Error(`Role "${role}" is set to Saved Connection mode, but the selected preset does not exist`);
             }
-            return await sendSavedConnectionRequest(conn, messages, maxTokens, temperature, signal, {
+            const out = await sendSavedConnectionRequest(conn, messages, maxTokens, temperature, signal, {
                 streaming,
                 onDelta,
             });
+            logEvent('worker.end', { role, mode, ms: Date.now() - logStartedAt, chars: String(out || '').length });
+            return out;
         }
 
         if (typeof context.generateRaw !== 'function') {
@@ -3660,9 +4103,17 @@ async function callWorkerLLM(role, { systemPrompt, userPrompt, signal = null }) 
             responseLength: maxTokens,
             signal: signal || undefined,
         });
-        return extractTextFromResponse(rawRes);
+        const text = extractTextFromResponse(rawRes);
+        logEvent('worker.end', { role, mode, ms: Date.now() - logStartedAt, chars: String(text || '').length });
+        return text;
     } catch (err) {
-        throw new Error(unwrapError(err), { cause: err });
+        const message = unwrapError(err);
+        logEvent(
+            'worker.error',
+            { role, mode, ms: Date.now() - logStartedAt, message: String(message || '').slice(0, 300), aborted: Boolean(signal?.aborted) },
+            'error',
+        );
+        throw new Error(message, { cause: err });
     } finally {
         internalCallDepth = Math.max(0, internalCallDepth - 1);
         if (internalCallDepth === 0) {
@@ -3737,6 +4188,11 @@ function getChatLoreBooks() {
 }
 
 function setChatLoreBooks(names, { persist = true } = {}) {
+    try {
+        logEvent('lore.chat-pin', { names: (Array.isArray(names) ? names : []).slice(0, 8) });
+    } catch {
+        // Non-fatal
+    }
     try {
         const ctx = SillyTavern.getContext();
         const meta = ctx?.chatMetadata;
@@ -3993,7 +4449,10 @@ async function refreshLoreContext(settings = null, state = null) {
     };
 
     const cfg = settings || getSettings();
-    if (!cfg.loreEnabled) return emptySnapshot();
+    if (!cfg.loreEnabled) {
+        const snap = emptySnapshot();
+        return snap;
+    }
 
     const selection = resolveLoreBookSelection(cfg);
     const chosen = selection.names;
@@ -4041,6 +4500,14 @@ async function refreshLoreContext(settings = null, state = null) {
     const budget = cfg.loreMaxTokens === 0 || cfg.loreMaxTokens === '0' ? 0 : (Number(cfg.loreMaxTokens) || 700);
     const digest = buildLoreDigest(ranked, { maxTokens: budget });
 
+    logEvent('lore.resolved', {
+        source,
+        books: digest.used,
+        entries: all.length,
+        used: digest.tokens,
+        budget,
+        mode,
+    });
     loreSnapshot = {
         text: digest.text,
         tokens: digest.tokens,
@@ -4064,6 +4531,163 @@ function getLoreStats() {
 }
 
 /* ================= Prompts — Actave's Backstage Mechanism ================= */
+
+
+/* ================= Ledger Language Resolution (v1.16.2) =================
+ * `stateLanguage` has three values: 'en', 'ru' (hard locks) and 'match'.
+ * 'match' used to mean "follow the chat prose, always" — which is unstable: a bilingual chat, an OOC
+ * line in English, or a chat that switched language would drag the ledger with it, and a book started
+ * in English would start answering in Russian the moment the scene was written in Russian.
+ *
+ * The rule now:
+ *   1. A hard lock always wins.
+ *   2. 'match' + an established ledger → the ledger's own language wins. A book never changes language
+ *      mid-way because one scene was written in something else.
+ *   3. 'match' + an empty/fresh ledger (or a ledger with no clear majority) → the chat prose decides.
+ * Every decision is written to the action log as `lang.resolved`, so "why did it answer in English?"
+ * has an answer instead of a guess.
+ */
+function detectScriptLanguage(text) {
+    const raw = String(text || '');
+    const cyr = (raw.match(/[\u0400-\u04FF]/g) || []).length;
+    const lat = (raw.match(/[A-Za-z]/g) || []).length;
+    const letters = cyr + lat;
+    if (letters < 8) return null;
+    if (cyr / letters >= 0.7) return 'ru';
+    if (lat / letters >= 0.7) return 'en';
+    return null;
+}
+
+/** Collects the human-readable (non-id, non-enum) strings of a ledger for language voting. */
+function collectLedgerStrings(state) {
+    const out = [];
+    const push = (v) => {
+        if (typeof v === 'string' && v.trim()) out.push(v.trim());
+    };
+    if (!state || typeof state !== 'object') return out;
+    const scene = state.scene || {};
+    push(scene.dateTime);
+    push(scene.location);
+    push(scene.atmosphere);
+    push(scene.sceneNotes);
+    (scene.presentCharacters || []).forEach((c) => { push(c?.status); push(c?.condition); push(c?.notes); });
+    ((state.characterWeb || {}).edges || []).forEach((e) => { push(e?.relationship); push(e?.attitude); });
+    ((state.knowledgeState || {}).characters || []).forEach((c) => {
+        push(c?.secretAgenda);
+        (c?.knows || []).forEach(push);
+        (c?.doesNotKnow || []).forEach(push);
+        (c?.believesIncorrectly || []).forEach(push);
+    });
+    const chron = state.chronicle || {};
+    (chron.keyIntel || []).forEach((i) => { push(i?.item); push(i?.meaning); });
+    (chron.unresolved || []).forEach((u) => { push(u?.question); push(u?.whyItMatters); });
+    (chron.offScreen || []).forEach((o) => { push(o?.doing); push(o?.connectionToUser); });
+    (chron.threads || []).forEach((t) => {
+        push(t?.title);
+        push(t?.publicHint);
+        push(t?.secretPayoff);
+        push(t?.currentBreadcrumb?.clue);
+        push(t?.currentBreadcrumb?.opportunityWindow);
+        push(t?.payoffWindow);
+    });
+    push(state.activeBrief?.writerInstruction);
+    push(state.activeBrief?.opportunityWindow);
+    return out;
+}
+
+function detectLedgerLanguage(state) {
+    const votes = { en: 0, ru: 0 };
+    let considered = 0;
+    for (const str of collectLedgerStrings(state)) {
+        const lang = detectScriptLanguage(str);
+        if (!lang) continue;
+        votes[lang] += 1;
+        considered += 1;
+    }
+    if (!considered) return { lang: null, considered: 0, share: 0 };
+    const winner = votes.ru >= votes.en ? 'ru' : 'en';
+    return { lang: winner, considered, share: votes[winner] / considered, votes };
+}
+
+let lastLoggedLanguage = '';
+/**
+ * @returns {{lang: 'en'|'ru', source: 'lock'|'ledger'|'chat'|'fallback', considered?: number, share?: number}}
+ */
+function resolveWorkerLanguage(settings = null, state = null, chatText = null) {
+    const cfg = settings || getSettings();
+    const pref = cfg.stateLanguage || 'match';
+    if (pref === 'en' || pref === 'ru') {
+        return { lang: pref, source: 'lock' };
+    }
+
+    const st = state || getStoryState();
+    const ledger = detectLedgerLanguage(st);
+    if (ledger.lang && ledger.considered >= 4 && ledger.share >= 0.65) {
+        const out = { lang: ledger.lang, source: 'ledger', considered: ledger.considered, share: Math.round(ledger.share * 100) / 100 };
+        logLanguageOnce(out, pref, st);
+        return out;
+    }
+
+    let chatLang = null;
+    try {
+        // Prefer the very excerpt the worker is about to receive, so the promised
+        // language and the prompt can never disagree.
+        const sample = (typeof chatText === 'string' && chatText.trim())
+            ? chatText
+            : getRecentChatExcerpt(4);
+        chatLang = detectScriptLanguage(sample);
+    } catch {
+        chatLang = null;
+    }
+    const out = chatLang
+        ? { lang: chatLang, source: 'chat', considered: ledger.considered, share: Math.round((ledger.share || 0) * 100) / 100 }
+        : { lang: 'en', source: 'fallback', considered: ledger.considered, share: Math.round((ledger.share || 0) * 100) / 100 };
+    logLanguageOnce(out, pref, st);
+    return out;
+}
+
+function logLanguageOnce(resolved, pref, state) {
+    const key = `${pref}|${resolved.lang}|${resolved.source}|${Number(state?.revision) || 0}`;
+    if (key === lastLoggedLanguage) return;
+    lastLoggedLanguage = key;
+    if (typeof logEvent === 'function') {
+        logEvent('lang.resolved', {
+            pref,
+            lang: resolved.lang,
+            source: resolved.source,
+            ledgerVotes: resolved.considered,
+            ledgerShare: resolved.share,
+            revision: Number(state?.revision) || 0,
+        });
+    }
+}
+
+/** Human-readable "this is the language the next run will actually use, and why". */
+function getEffectiveLanguageLine(settings = null) {
+    const cfg = settings || getSettings();
+    let resolved;
+    try {
+        resolved = resolveWorkerLanguage(cfg, getStoryState());
+    } catch {
+        return '';
+    }
+    const name = resolved.lang === 'ru' ? 'Русский' : 'English';
+    const sourceKey = {
+        lock: 'langSourceLock',
+        ledger: 'langSourceLedger',
+        chat: 'langSourceChat',
+        fallback: 'langSourceFallback',
+    }[resolved.source] || 'langSourceFallback';
+    const share = resolved.source === 'ledger' && resolved.considered
+        ? ` · ${Math.round((resolved.share || 0) * 100)}% ${tr('langOfFields', { count: resolved.considered })}`
+        : '';
+    return tr('langEffective', { lang: name, source: tr(sourceKey) }) + share;
+}
+
+/** The effective language code used by every worker prompt. */
+function workerLang(settings = null, state = null, chatText = null) {
+    return resolveWorkerLanguage(settings, state, chatText).lang;
+}
 
 function langTargetName(stateLanguage) {
     if (stateLanguage === 'ru') return 'Russian';
@@ -4690,8 +5314,8 @@ function resolveWorkerSystemPrompt(roleKey, settings, vars = {}) {
  * Supports targeted scope: 'all' | 'scene' | 'cast'
  */
 function buildPulsePrompts(state, recentMessages, settings, { userName, charName, scope = 'all' }) {
-    const langRule = langInstruction(settings.stateLanguage);
-    const dtExample = langDateExample(settings.stateLanguage);
+    const langRule = langInstruction(workerLang(settings, state, recentMessages));
+    const dtExample = langDateExample(workerLang(settings, state, recentMessages));
 
     const activeBriefInfo = scope !== 'cast' && state.activeBrief?.targetThreadId
         ? {
@@ -4804,7 +5428,7 @@ Return a single JSON object matching this exact delta schema:
   }
 }
 
-${langLock(settings.stateLanguage)}`;
+${langLock(workerLang(settings, state, recentMessages))}`;
 
     return { systemPrompt, userPrompt };
 }
@@ -4813,7 +5437,7 @@ ${langLock(settings.stateLanguage)}`;
  * Worker #2: Actave as Backstage Playwright (Stage Direction)
  */
 function buildDirectorPrompts(state, recentMessages, charContext, settings, { userName, charName, triggerReason }) {
-    const langRule = langInstruction(settings.stateLanguage);
+    const langRule = langInstruction(workerLang(settings, state, recentMessages));
 
     const playwrightView = {
         sceneNumber: state.scene.sceneNumber,
@@ -4911,7 +5535,7 @@ If proposing "newArc" (only when permitted and warranted), use:
   "payoffWindow": "Dramatic condition when the mechanism should fire"
 }
 
-${langLock(settings.stateLanguage)}`;
+${langLock(workerLang(settings, state, recentMessages))}`;
 
     return { systemPrompt, userPrompt };
 }
@@ -4920,7 +5544,7 @@ ${langLock(settings.stateLanguage)}`;
  * Worker #3A: Actave at the Playwright's Desk — Premise Decomposition
  */
 function buildWorkshopDecomposePrompts({ rawIdea, surpriseMe, requiredSeeds, state, recentMessages, charContext, settings, userName, charName }) {
-    const langRule = langInstruction(settings.stateLanguage);
+    const langRule = langInstruction(workerLang(settings, state, recentMessages));
     const modeRule = surpriseMe
         ? 'MODE: "DRAFT & SURPRISE ME" — Take the user\'s premise, engineer an incisive, non-obvious "secretPayoff" with concrete dramatic teeth that goes beyond the obvious, and keep "publicHint" dry and spoiler-free so the user can keep Spoiler Shield enabled and be genuinely caught off guard.'
         : 'MODE: CO-AUTHOR ENGINEERING — Honour the user\'s exact premise and dramatic intent, separating the eventual payoff from an understated opening setup cue.';
@@ -4964,7 +5588,7 @@ Return ONLY a valid JSON object:
   "payoffWindow": "Semantic dramatic condition when the final reveal/turn should fire"
 }
 
-${langLock(settings.stateLanguage)}`;
+${langLock(workerLang(settings, state, recentMessages))}`;
 
     return { systemPrompt, userPrompt };
 }
@@ -4979,7 +5603,7 @@ function clampSeedCount(value, fallback = 2) {
 }
 
 function buildWorkshopBrainstormPrompts({ count = 3, blindMode = false, userGuidance = '', requiredSeeds = null, repair = null, state, recentMessages, charContext, settings, userName, charName }) {
-    const langRule = langInstruction(settings.stateLanguage);
+    const langRule = langInstruction(workerLang(settings, state, recentMessages));
     const brief = String(userGuidance || '').trim();
     const seeds = clampSeedCount(requiredSeeds, settings.defaultRequiredSeeds || 2);
     const total = Math.max(1, Math.min(8, Number(count) || 3));
@@ -5069,7 +5693,7 @@ Return ONLY a valid JSON object with exactly ${total} proposals:
   ]
 }
 
-${langLock(settings.stateLanguage)}`;
+${langLock(workerLang(settings, state, recentMessages))}`;
 
     return { systemPrompt, userPrompt, seeds, total };
 }
@@ -5120,7 +5744,7 @@ function normalizeBrainstormProposals(rawProposals, settings, seeds) {
  * Rides on the Stage Director transport, so no extra API plumbing and no extra tokens elsewhere.
  */
 function buildSceneDraftPrompts({ brief = '', count = 1, state, recentMessages, charContext, settings, userName, charName }) {
-    const langRule = langInstruction(settings.stateLanguage);
+    const langRule = langInstruction(workerLang(settings, state, recentMessages));
     const total = Math.max(1, Math.min(3, Number(count) || 1));
     const cleanBrief = String(brief || '').trim();
 
@@ -5174,7 +5798,7 @@ Return ONLY a valid JSON object:
   ]
 }
 
-${langLock(settings.stateLanguage)}`;
+${langLock(workerLang(settings, state, recentMessages))}`;
 
     return { systemPrompt, userPrompt, total };
 }
@@ -5244,6 +5868,11 @@ function recordRunOutcome({ ok, worker = 'pulse', scope = 'all', summary = '', e
         chatId: getChatIdentity().chatId,
     };
     lastRunMemory = outcome;
+    logEvent(
+        'run.outcome',
+        { ok: outcome.ok, worker: outcome.worker, scope: outcome.scope, summary: outcome.summary, error: outcome.error },
+        outcome.ok ? 'info' : 'error',
+    );
     try {
         const store = ensureChatContainer();
         if (store) {
@@ -5407,12 +6036,43 @@ function isStaleAbortError(err, token) {
  * Called when an async worker result belongs to a chat/swipe that is no longer active.
  * Nothing is written to storage — that is exactly what used to leak old-chat data.
  */
+
+/** v1.16.1 — a worker run used to be invisible: the label changed, the DOM did not. */
+function paintRunStarting() {
+    try {
+        updateWindowStatusLine();
+        renderDrawer();
+        updatePillContent();
+    } catch {
+        // Ignore UI errors
+    }
+}
+
 function discardStaleResult(token, state = null) {
+    const liveSig = currentChatSignature();
+    const reason = !token ? 'no-token' : (token.epoch !== chatEpoch ? 'epoch-rotated' : 'chat-signature-changed');
     console.info(
         "[Actave's Fiction Advise] Discarded async result from a previous chat or swipe.",
-        token ? { chatId: token.chatId, mesId: token.mesId, swipeId: token.swipeId } : null,
+        token ? { chatId: token.chatId, mesId: token.mesId, swipeId: token.swipeId, reason } : null,
     );
+    // v1.16.1: a discarded result used to leave the header whispering "syncing…" forever
+    logEvent('result.discarded', {
+        reason,
+        tokenEpoch: token?.epoch,
+        liveEpoch: chatEpoch,
+        tokenSig: token?.signature,
+        liveSig,
+        mesId: token?.mesId,
+        swipeId: token?.swipeId,
+    });
     setStatus({ busy: false, worker: null, label: tr('statusReady'), lastError: null });
+    try {
+        updateWindowStatusLine();
+        renderDrawer();
+        updatePillContent();
+    } catch {
+        // Ignore UI errors
+    }
     return null;
 }
 
@@ -5664,6 +6324,25 @@ function mergeDeltaList(existingArr, addedArr = [], removedArr = []) {
         }
     }
     return filtered;
+}
+
+/**
+ * v1.16.0 — worker results are rebased onto the live ledger.
+ * `runPulseCycle` reading in a state object, awaiting the LLM for half a minute and then writing
+ * that same object back is how edits made in the meantime (e.g. a deleted arc) got resurrected:
+ * the object was captured before the edit and still contained the arc.
+ */
+function stateForWorkerMerge(captured, worker = 'pulse') {
+    const live = getStoryState();
+    if (!live) return captured;
+    const capturedRev = Number(captured?.revision) || 0;
+    const liveRev = Number(live.revision) || 0;
+    if (captured && live !== captured && liveRev !== capturedRev) {
+        if (typeof logEvent === 'function') {
+            logEvent('worker.rebase-onto-live', { worker, capturedRev, liveRev, keptLive: true });
+        }
+    }
+    return live;
 }
 
 function applyPulseResult(prevState, pulse, mesId = null, { scope = 'all', inlineStamp = null } = {}) {
@@ -6017,7 +6696,15 @@ function applyDirectorResult(prevState, dir, settings) {
             payoffWindow: String(incomingNew.payoffWindow || 'When groundwork is complete and dramatic tension peaks').trim(),
             lastShift: `Introduced backstage (Scene #${next.scene.sceneNumber})`,
         };
-        next.chronicle.threads.push(created);
+        const createdKey = normalizeArcTitleKey(created.title);
+        const deletedTitles = Array.isArray(ensureChatContainer()?.deletedArcTitles)
+            ? ensureChatContainer().deletedArcTitles
+            : [];
+        if (deletedTitles.includes(createdKey)) {
+            if (typeof logEvent === 'function') logEvent('arc.new-skipped-tombstoned', { title: created.title });
+        } else {
+            next.chronicle.threads.push(created);
+        }
 
         if (dir.activeBrief && !dir.activeBrief.targetArcId && !dir.activeBrief.targetThreadId && dir.activeBrief.mode === 'seed') {
             dir.activeBrief.targetArcId = created.id;
@@ -6350,6 +7037,7 @@ async function runPulseCycle({ manual = false, forceDirector = false, scope = 'a
             : 'statusBusyPulse';
 
     setStatus({ busy: true, worker: 'pulse', label: tr(busyKey), lastError: null });
+    paintRunStarting();
     try {
         const recent = getRecentChatExcerpt(settings.contextMessagesForPulse || 4);
         await refreshLoreContext(settings, state);
@@ -6364,7 +7052,9 @@ async function runPulseCycle({ manual = false, forceDirector = false, scope = 'a
 
         const pulseJson = extractJsonObject(rawReply);
 
-        state = applyPulseResult(state, pulseJson, lastMesIdx, { scope, inlineStamp });
+        state = applyArcTombstones(
+            applyPulseResult(stateForWorkerMerge(state, 'pulse'), pulseJson, lastMesIdx, { scope, inlineStamp }),
+        );
         await saveStoryState(state, { recordSnapshot: true, mesId: lastMesIdx, swipeId, token });
 
         // Manual Scene Sync / targeted sync NEVER auto-runs Stage Director behind the user's back
@@ -6376,6 +7066,7 @@ async function runPulseCycle({ manual = false, forceDirector = false, scope = 'a
 
         if (dirDecision.shouldRun) {
             setStatus({ busy: true, worker: 'director', label: tr('statusBusyDirector', { reason: dirDecision.reason }), lastError: null });
+            paintRunStarting();
             const dirRecent = getRecentChatExcerpt(settings.contextMessagesForDirector || 8);
             const charSummary = getCharacterSummary();
             await refreshLoreContext(settings, state);
@@ -6392,7 +7083,7 @@ async function runPulseCycle({ manual = false, forceDirector = false, scope = 'a
             });
             if (!isChatTokenLive(token)) return discardStaleResult(token, state);
             const dirJson = extractJsonObject(rawDirReply);
-            state = applyDirectorResult(state, dirJson, settings);
+            state = applyArcTombstones(applyDirectorResult(stateForWorkerMerge(state, 'director'), dirJson, settings));
             await saveStoryState(state, { recordSnapshot: true, mesId: lastMesIdx, swipeId, token });
         }
 
@@ -6425,6 +7116,14 @@ async function runPulseCycle({ manual = false, forceDirector = false, scope = 'a
         setStatus({ busy: false, worker: null, label: tr('statusUpdateFailed'), lastError: msg });
         recordRunOutcome({ ok: false, worker: 'pulse', scope, error: msg });
         notify('error', tr('toastSyncFailed', { msg }), tr('brandTitle'));
+        // v1.16.1: a failed run used to leave the header whispering "syncing…" forever
+        try {
+            updateWindowStatusLine();
+            renderDrawer();
+            updatePillContent();
+        } catch {
+            // Ignore UI errors
+        }
         return null;
     } finally {
         releaseWorkerAbort(abortCtl);
@@ -6450,6 +7149,7 @@ async function runDirectorOnly(reason = null) {
     const abortCtl = createWorkerAbort();
     const signal = abortCtl?.signal || null;
     setStatus({ busy: true, worker: 'director', label: tr('statusBusyDirectorManual'), lastError: null });
+    paintRunStarting();
 
     try {
         const recent = getRecentChatExcerpt(settings.contextMessagesForDirector || 8);
@@ -6465,7 +7165,7 @@ async function runDirectorOnly(reason = null) {
         if (!isChatTokenLive(token)) return discardStaleResult(token);
         const dirJson = extractJsonObject(rawReply);
 
-        state = applyDirectorResult(state, dirJson, settings);
+        state = applyArcTombstones(applyDirectorResult(stateForWorkerMerge(state, 'director'), dirJson, settings));
         await saveStoryState(state, {
             recordSnapshot: lastMesIdx >= 0,
             mesId: Math.max(0, lastMesIdx),
@@ -6498,6 +7198,13 @@ async function runDirectorOnly(reason = null) {
         setStatus({ busy: false, worker: null, label: tr('statusUpdateFailed'), lastError: msg });
         recordRunOutcome({ ok: false, worker: 'director', scope: 'director', error: msg });
         notify('error', tr('toastSyncFailed', { msg }), tr('brandTitle'));
+        try {
+            updateWindowStatusLine();
+            renderDrawer();
+            updatePillContent();
+        } catch {
+            // Ignore UI errors
+        }
         return null;
     } finally {
         releaseWorkerAbort(abortCtl);
@@ -6527,6 +7234,7 @@ async function runStageCueOnly(reason = null) {
     const abortCtl = createWorkerAbort();
     const signal = abortCtl?.signal || null;
     setStatus({ busy: true, worker: 'director', label: tr('statusBusyCue'), lastError: null });
+    paintRunStarting();
 
     try {
         const recent = getRecentChatExcerpt(settings.contextMessagesForDirector || 8);
@@ -6625,6 +7333,7 @@ async function workshopCreateThreadFromIdea(arg1, arg2) {
     const signal = abortCtl?.signal || null;
 
     setStatus({ busy: true, worker: 'workshop', label: tr('statusBusyDecompose'), lastError: null });
+    paintRunStarting();
     try {
         const recent = getRecentChatExcerpt(6);
         const charContext = getCharacterSummary();
@@ -6747,6 +7456,7 @@ async function workshopBrainstorm({ blindTwist = false, blindInsert = false, use
             const problems = validateBrainstormProposals(normalizedProposals, { count: total, requiredSeeds: seeds, brief });
             if (problems.length) {
                 setStatus({ busy: true, worker: 'workshop', label: tr('statusBusyBriefRepair'), lastError: null });
+                paintRunStarting();
                 const repairPrompts = buildWorkshopBrainstormPrompts({
                     ...promptArgs,
                     repair: { draft: rawProposals.length ? rawProposals : normalizedProposals, problems },
@@ -6825,6 +7535,7 @@ async function sceneDraftWorker({ brief = '', count = 1, withCue = false } = {})
     const signal = abortCtl?.signal || null;
 
     setStatus({ busy: true, worker: 'director', label: tr('statusBusySceneDraft'), lastError: null });
+    paintRunStarting();
 
     try {
         await refreshLoreContext(settings, state);
@@ -7480,6 +8191,7 @@ function renderExtensionsControlCenterHtml() {
                                 <option value="ru" ${settings.stateLanguage === 'ru' ? 'selected' : ''}>${escapeHtml(tr('langOptRu'))}</option>
                                 <option value="match" ${settings.stateLanguage === 'match' ? 'selected' : ''}>${escapeHtml(tr('langOptMatch'))}</option>
                             </select>
+                            <div class="afa-sub-line" style="font-size:11.4px;opacity:0.72">${escapeHtml(getEffectiveLanguageLine(settings))}</div>
                         </div>
                         <div class="afa-field">
                             <span class="afa-field-label">${escapeHtml(tr('fieldInjectionMode'))} ${helpIcon('injection_mode')}</span>
@@ -8728,7 +9440,7 @@ function closeSheet() {
     return true;
 }
 
-function openSheet({ title, bodyHtml, confirmLabel = null, cancelLabel = null, hideCancel = false }) {
+function openSheet({ title, bodyHtml, confirmLabel = null, cancelLabel = null, hideCancel = false, hideOk = false }) {
     const okLbl = confirmLabel || tr('btnSave');
     const noLbl = cancelLabel || tr('btnCancel');
 
@@ -8755,7 +9467,7 @@ function openSheet({ title, bodyHtml, confirmLabel = null, cancelLabel = null, h
                 </div>
                 <div class="afa-row-between" style="margin-top:4px;justify-content:flex-end">
                     ${hideCancel ? '' : `<button type="button" class="afa-ghost-btn" data-sheet-cancel="1">${escapeHtml(noLbl)}</button>`}
-                    <button type="button" class="afa-ctrl-pill is-fog-on" data-sheet-ok="1">✦ ${escapeHtml(okLbl)}</button>
+                    ${hideOk ? '' : `<button type="button" class="afa-ctrl-pill is-fog-on" data-sheet-ok="1">✦ ${escapeHtml(okLbl)}</button>`}
                 </div>
             </div>
         `;
@@ -8840,6 +9552,7 @@ function renderDrawer() {
 
     win.innerHTML = `
         <div class="afa-win-header">
+            <button type="button" class="afa-close-btn afa-win-close" data-action="close-window" title="${escapeHtml(tr('closeHint'))}">✕</button>
             <div class="afa-win-toprow">
                 <div class="afa-drag-zone" title="${escapeHtml(tr('dragHint'))}">
                     <div class="afa-brand-mark">✦ ${escapeHtml(tr('brandTitle'))} ── .✦</div>
@@ -8859,7 +9572,7 @@ function renderDrawer() {
                         👁 ${escapeHtml(tr('ctxBtn'))}
                     </button>
                     ${helpIcon('context_monitor')}
-                    <button type="button" class="afa-ctrl-pill ${generationMode === 'auto' ? 'is-author' : 'is-fog-on'}" data-action="cycle-generation-mode" title="${escapeHtml(tr('cycleModeHint'))}">
+                    <button type="button" class="afa-ctrl-pill is-state ${generationMode === 'auto' ? 'is-author' : 'is-fog-on'}" data-action="cycle-generation-mode" title="${escapeHtml(tr('cycleModeHint'))}">
                         ${escapeHtml(getModeLabel(generationMode))}
                     </button>
                     ${helpIcon('generation_mode')}
@@ -8869,7 +9582,7 @@ function renderDrawer() {
                         </button>
                         ${helpIcon('pending_advice')}
                     ` : ''}
-                    <button type="button" class="afa-ctrl-pill ${shield ? 'is-fog-on' : 'is-author'}" data-action="toggle-shield" title="${escapeHtml(tr('shieldHint'))}">
+                    <button type="button" class="afa-ctrl-pill is-state ${shield ? 'is-fog-on' : 'is-author'}" data-action="toggle-shield" title="${escapeHtml(tr('shieldHint'))}">
                         ${escapeHtml(shield ? tr('shieldOn') : tr('shieldOff'))}
                     </button>
                     ${helpIcon('shield')}
@@ -8892,7 +9605,6 @@ function renderDrawer() {
                     <button type="button" class="afa-ghost-btn" data-action="toggle-lang" title="${escapeHtml(tr('langToggleHint'))}">
                         ${langCode}
                     </button>
-                    <button type="button" class="afa-close-btn" data-action="close-window" title="${escapeHtml(tr('closeHint'))}">✕</button>
                 </div>
             </div>
 
@@ -9478,6 +10190,22 @@ function renderSceneTab(state, settings, breakdown = null) {
                 <button type="button" class="afa-text-action" data-action="export-state">${escapeHtml(tr('btnExportJson'))}</button>
                 <button type="button" class="afa-text-action" data-action="import-state">${escapeHtml(tr('btnImportJson'))}</button>
                 <button type="button" class="afa-text-action is-danger" data-action="reset-state" style="margin-left:auto">${escapeHtml(tr('btnResetChat'))}</button>
+            </div>
+        </div>
+
+        <div class="afa-psyche-card" style="margin-top:4px">
+            <div class="afa-entry-top">
+                <span class="afa-psyche-tag">${escapeHtml(tr('sectionDiagnostics'))} ${helpIcon('action_log')}</span>
+                <span class="afa-entry-meta" id="afa_log_count">${escapeHtml(tr('logCount', { count: getActionLog().length }))}</span>
+            </div>
+            <div class="afa-sub-line">
+                ${escapeHtml(tr('logIntro'))}
+            </div>
+            <div class="afa-card-actions" style="border-top:none;padding-top:0">
+                <button type="button" class="afa-text-action is-accent" data-action="export-log">${escapeHtml(tr('btnExportLog'))}</button>
+                <button type="button" class="afa-text-action" data-action="export-log-text">${escapeHtml(tr('btnExportLogText'))}</button>
+                <button type="button" class="afa-text-action" data-action="open-log-view">${escapeHtml(tr('btnViewLog'))}</button>
+                <button type="button" class="afa-text-action is-danger" data-action="clear-log" style="margin-left:auto">${escapeHtml(tr('btnClearLog'))}</button>
             </div>
         </div>
     `;
@@ -10651,6 +11379,8 @@ async function handleWindowClick(e) {
                     };
                 }
             } else {
+                // A user re-creating an arc with a previously deleted title means "bring it back".
+                clearArcTombstone(null, res.title.trim());
                 const created = {
                     id: uid('arc'),
                     title: res.title.trim(),
@@ -10792,7 +11522,9 @@ async function handleWindowClick(e) {
                 confirmLabel: tr('btnDelete'),
             });
             if (!ok) break;
+            const doomed = state.chronicle.threads.find((x) => x.id === id) || null;
             state.chronicle.threads = state.chronicle.threads.filter((x) => x.id !== id);
+            markArcDeleted(id, doomed?.title || '');
             if (state.activeBrief?.targetThreadId === id) {
                 state.activeBrief = { mode: 'breathe', targetThreadId: null, writerInstruction: '', opportunityWindow: '', generatedAtScene: state.scene.sceneNumber || 1 };
             }
@@ -11084,7 +11816,50 @@ async function handleWindowClick(e) {
             break;
         }
 
-        case 'export-state': {
+        case 'export-log': {
+            downloadActionLog({ format: 'json' });
+            break;
+        }
+
+        case 'export-log-text': {
+            downloadActionLog({ format: 'text' });
+            break;
+        }
+
+        case 'clear-log': {
+            const okClear = await openSheet({
+                title: tr('modalClearLogTitle'),
+                bodyHtml: `<div class="afa-psyche-prose">${escapeHtml(tr('modalClearLogBody'))}</div>`,
+                confirmLabel: tr('btnClearLog'),
+            });
+            if (!okClear) break;
+            clearActionLog();
+            notify('info', tr('toastLogCleared'));
+            renderDrawer();
+            break;
+        }
+
+        case 'open-log-view': {
+            const entries = getActionLog().slice(-120).reverse();
+            const rows = entries.length
+                ? entries
+                    .map((e) => {
+                        const data = e.data && Object.keys(e.data).length ? JSON.stringify(e.data) : '';
+                        const cls = e.level === 'error' ? 'is-error' : (e.level === 'warn' ? 'is-warn' : '');
+                        return `<div class="afa-log-row ${cls}"><span class="afa-log-time">${escapeHtml(String(e.t).slice(11, 19))}</span><span class="afa-log-type">${escapeHtml(e.type)}</span><span class="afa-log-data">${escapeHtml(data)}</span></div>`;
+                    })
+                    .join('')
+                : `<div class="afa-sub-line">${escapeHtml(tr('logEmpty'))}</div>`;
+            await openSheet({
+                title: tr('diagnosticsTitle'),
+                bodyHtml: `<div class="afa-log-view">${rows}</div>`,
+                cancelLabel: tr('btnClose'),
+                hideOk: true,
+            });
+            break;
+        }
+
+                case 'export-state': {
             const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
@@ -11508,6 +12283,12 @@ let chatSettleSeq = 0;
  */
 function handleChatChanged() {
     const settleToken = ++chatSettleSeq;
+    try {
+        const id = getChatIdentity();
+        logEvent('chat.changed', { chat: id?.chatId || null, char: id?.charName || null });
+    } catch {
+        // Non-fatal
+    }
 
     // 1. Invalidate every in-flight worker and queued auto-sync of the previous chat
     clearPendingPulseTimer();
@@ -11558,6 +12339,12 @@ function wireEvents() {
 
     if (eventTypes.APP_READY) {
         eventSource.on(eventTypes.APP_READY, () => {
+            installActionLogHooks();
+            logEvent('app.ready', {
+                version: EXTENSION_VERSION,
+                uiLanguage: getUiLang(),
+                enabled: Boolean(getSettings().enabled),
+            });
             ensureAllUiMounted();
             refreshPromptInjection();
         });
