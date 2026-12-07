@@ -152,6 +152,115 @@
     display: none !important;
 }
 
+/* --- Detached Context Monitor (v1.16.4) ---
+   Its own window, so it survives every repaint of the main panel and can be compared
+   side by side with the tabs: the monitor says what the ledger holds, the panel shows it. */
+.afa-ctx-window {
+    position: fixed;
+    left: min(calc(50vw + 348px), calc(100vw - 452px));
+    top: max(18px, 9vh);
+    width: min(430px, calc(100vw - 28px));
+    height: min(76vh, 620px);
+    min-width: 320px;
+    min-height: 280px;
+    max-width: calc(100vw - 16px);
+    max-height: calc(100vh - 16px);
+    z-index: 3045;
+    display: flex;
+    flex-direction: column;
+    background: linear-gradient(176deg, rgba(18, 20, 26, 0.97), rgba(9, 10, 14, 0.98));
+    border-left: 2px solid rgba(168, 190, 230, 0.34);
+    border-top: 1px solid rgba(210, 214, 238, 0.16);
+    border-right: 1px solid rgba(210, 214, 238, 0.10);
+    border-bottom: 1px solid rgba(210, 214, 238, 0.08);
+    border-radius: 3px 11px 5px 13px;
+    box-shadow: 0 22px 58px rgba(0, 0, 0, 0.62);
+    backdrop-filter: blur(16px);
+    color: rgba(225, 228, 240, 0.82);
+    font-family: 'Literata', Georgia, 'Times New Roman', serif;
+    font-size: 14px;
+    line-height: 1.5;
+    overflow: hidden;
+}
+
+.afa-ctx-window.afa-hidden {
+    display: none !important;
+}
+
+.afa-ctx-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 40px 8px 14px;
+    border-bottom: 1px solid rgba(210, 214, 238, 0.09);
+    background: rgba(14, 15, 20, 0.62);
+    flex-shrink: 0;
+    position: relative;
+    user-select: none;
+    cursor: grab;
+}
+
+.afa-ctx-header:active {
+    cursor: grabbing;
+}
+
+.afa-ctx-drag {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.afa-ctx-title {
+    font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-size: 10.5px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: rgba(168, 190, 230, 0.92);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.afa-ctx-sub {
+    font-size: 11px;
+    font-style: italic;
+    color: rgba(198, 203, 220, 0.5);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.afa-ctx-close {
+    position: absolute;
+    top: 6px;
+    right: 8px;
+}
+
+.afa-ctx-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 12px 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.afa-ctx-body > * {
+    flex: 0 0 auto;
+}
+
+@media (max-width: 1000px) {
+    .afa-ctx-window {
+        left: 14px;
+        top: calc(9vh + 24px);
+        width: min(430px, calc(100vw - 28px));
+    }
+}
+
 /* --- Window Header (Draggable) --- */
 .afa-win-header {
     position: relative;
@@ -1463,3 +1572,18 @@
 .afa-log-data {
     color: rgba(200, 204, 224, 0.56);
 }
+
+/* Context Monitor: exact Lorebook digest trace */
+.afa-lore-trace-block { margin-top:8px; padding:7px 9px; border:1px solid rgba(200,205,225,.14); background:rgba(20,24,32,.28); }
+.afa-lore-trace-head { display:flex; justify-content:space-between; gap:10px; align-items:baseline; cursor:pointer; font-size:12px; color:rgba(224,232,217,.92); }
+.afa-lore-trace-sum { font-size:10.8px; opacity:.66; text-align:right; }
+.afa-lore-trace-line { display:flex; justify-content:space-between; gap:10px; font-size:11.6px; padding:1px 0; }
+.afa-lore-trace-line > span { opacity:.7; }
+.afa-lore-trace-line > b { font-weight:500; text-align:right; max-width:64%; overflow-wrap:anywhere; color:rgba(226,232,238,.9); }
+.afa-lore-trace { display:flex; flex-direction:column; gap:7px; margin-top:7px; }
+.afa-lore-trace-row { border-left:2px solid rgba(146,195,174,.55); padding:7px 10px; background:rgba(126,156,142,.065); }
+.afa-lore-trace-title { font-size:12px; color:rgba(224,232,217,.95); overflow-wrap:anywhere; }
+.afa-lore-trace-meta { font-size:10.5px; color:rgba(197,207,217,.64); overflow-wrap:anywhere; margin:3px 0; }
+.afa-lore-trace-preview { font-size:11px; color:rgba(212,216,225,.74); white-space:normal; overflow-wrap:anywhere; }
+.afa-lore-trace-omitted { padding:6px 8px; border:1px solid rgba(200,205,225,.12); font-size:11px; }
+.afa-lore-trace-omitted summary { cursor:pointer; }

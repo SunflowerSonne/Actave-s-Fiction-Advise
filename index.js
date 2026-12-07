@@ -7,7 +7,7 @@
 
 /* ================= Constants & Default Configuration ================= */
 
-const EXTENSION_VERSION = '1.16.2';
+const EXTENSION_VERSION = '1.16.6';
 const MODULE_NAME = 'actaves_fiction_advise';
 const EXTENSION_PROMPT_KEY = 'actaves_fiction_advise_prompt';
 const METADATA_KEY = 'actaves_fiction_advise_state_v1'; // Legacy flat container (v1.5 – v1.8.0)
@@ -101,6 +101,10 @@ const DEFAULT_SETTINGS = Object.freeze({
     windowPos: null,
     windowSize: null,
     pillPos: null,
+    // v1.16.4: the Context Monitor is its own window, so it can sit next to the main one.
+    ctxWindowOpen: false,
+    ctxPos: null,
+    ctxSize: null,
     spoilerShield: true,
     autoPulse: true,
     autoDirector: true,
@@ -284,7 +288,7 @@ const I18N = Object.freeze({
         extSecLore: 'Lorebooks & World Info',
         chkLoreEnabled: 'Feed active lorebooks to workers',
         fieldLoreBooks: 'Books to read',
-        loreBooksHint: 'Tick as many books as you like — or none at all for auto: global selection + chat book + the character\'s book. \u00ABpin to this chat\u00BB turns the picks into a binding that travels with this chat file, so another chat keeps its own books.',
+        loreBooksHint: 'These checkboxes always edit one list, and the line above says which: the pin of this chat, or the shared global picks. Pin a chat to give it its own books — the binding travels with the chat file, so a new chat is never inherited by accident. Unpinned chats follow the global picks, and with nothing picked there either, SillyTavern\'s own active books are used.',
         fieldLoreBudget: 'Lore budget (tokens)',
         fieldLoreStatus: 'Last digest',
         loreHelp: 'Workers never see World Info on their own — it is delivered to the prose model only. With this enabled, every background run gets a relevance-ranked digest of the active books (world lore, NPC dossiers, MemoryBook summaries), capped by the budget above, so worker deltas stop contradicting established canon.',
@@ -299,14 +303,23 @@ const I18N = Object.freeze({
         btnLoreChatPin: 'pin to this chat',
         btnLoreChatUnpin: 'unpin from chat',
         loreChatScopeChat: 'this chat: {count} pinned',
+        loreChatScopeChatEmpty: 'this chat: pinned to no books on purpose',
         loreChatScopeInherit: 'this chat: inherits the global picks',
         loreChatScopeAuto: 'this chat: auto',
+        loreBooksPinnedNone: 'pinned: no books for this chat',
+        loreScopeEditingChat: 'the boxes above edit the pin of THIS chat only',
+        loreScopeEditingGlobal: 'the boxes above edit the shared global picks (every unpinned chat inherits them)',
+        btnLoreChatPinHint: 'Freeze the current selection for this chat file',
+        lorePinNeedsChat: 'Send the first message — an unsaved chat has nowhere to keep a pin',
         loreSource_chat: 'chat picks',
         loreSource_global: 'global picks',
         loreSource_auto: 'auto',
         toastLoreChatPinned: '📌 {count} book(s) pinned to this chat',
         toastLoreChatUnpinned: 'Chat unpinned — global picks / auto apply again',
         toastLoreChatPinFailed: 'Could not write to the chat metadata',
+        toastLoreChatUnpinFailed: 'Could not clear the chat pin',
+        toastLoreNoChat: 'Chat is not saved yet — send the first message, then pin',
+        toastLorePinNoBooks: 'Nothing to pin: pick at least one book first',
         ctxLore: 'Lore context',
         extSecDossier: 'Character & User Dossier',
         dossierIntro: 'What the workers know about the two people in the story. Without it they only see the ledger and guess the rest.',
@@ -508,8 +521,42 @@ const I18N = Object.freeze({
         diffPacing: 'pacing: {value}',
         diffNoChanges: 'no field changes (state confirmed as-is)',
         ctxBtn: 'Context',
-        ctxBtnHint: 'See exactly what this chat holds: ownership, stored ledger, injected prompt, leftover data from other chats',
+        ctxBtnHint: 'See exactly what this chat holds: ownership, stored ledger, injected prompt, leftover data from other chats. Opens in its own window — keep it next to the tabs to compare.',
+        ctxLoreTraceTitle: 'Lorebook entries picked up by the extension',
+        ctxLoreTraceExplain: 'The last scan for this chat. On a worker run these entries go into BACKGROUND workers, not directly into SillyTavern’s prose prompt. ↻ scans again without sending a model request; the next worker run scans anew.',
+        ctxLoreDifferent: 'This lore digest belongs to background workers; SillyTavern selects lore for the prose model separately. It does not prove what the prose model saw.',
+        ctxLoreSourceLabel: 'Book selection',
+        ctxLoreBooksLabel: 'Books read',
+        ctxLoreNoBooks: 'none found',
+        ctxLoreModeLabel: 'Entry mode',
+        ctxLoreTotalsLabel: 'Scanned → candidates → sent',
+        ctxLoreTotals: '{read} → {candidates} → {used} · ~{tokens}/{budget} tok',
+        ctxLoreActivated: 'keyword / constant matched',
+        ctxLoreRanked: 'picked by relevance (not activated)',
+        ctxLoreTruncated: 'content shortened',
+        ctxLoreKeysHit: 'matched: {keys}',
+        ctxLoreNoKeyHit: 'no keyword hit (ranked by scene / name)',
+        ctxLoreExcluded: '{count} entries did not match (or vector search unavailable)',
+        ctxLoreNoKeys: 'no keys',
+        ctxLoreOmitted: '{count} candidates not sent (budget)',
+        ctxLoreScan: 'Scan books now',
+        ctxLoreManual: 'manual scan (not sent)',
+        ctxLoreWorker: 'worker scan',
+        ctxLoreNever: 'not scanned',
+        ctxLoreNeverExplain: 'Nothing scanned in this chat yet. Use “Scan books now” or run a background worker.',
+        ctxLoreNoEntries: 'No entries made the digest. Check the book selection, entry mode, keys and budget.',
+        ctxLoreWhere: 'Full list: Extensions → Lorebooks & World Info → “What the extension picked up”.',
+        extLoreTraceTitle: 'What the extension picked up',
+        loreTraceSummary: '{count} entries · {time} · {reason}',
+        loreTraceMore: '…and {count} more (open “candidates not sent” below)',
+        loreScanDone: 'Read {read} entries · {used} in the digest · ~{tokens} tok',
+        loreScanNoMatch: 'Read {read} entries, but none matched this scene — open the trace to see their keys.',
+        loreScanSkipped: 'The chat was still loading, so nothing was scanned. Try once more.',
+        loreScanFailed: 'Scan failed: {error}',
         ctxTitle: 'Context Monitor',
+        ctxDragHint: 'Drag to move · double-click the corner to reset the size',
+        ctxDetachedHint: 'own window · stays open next to the panel',
+        toastDisabled: 'The extension is switched off — turn it on in the Extensions drawer first',
         ctxBindingTitle: 'Chat binding',
         ctxModeLine: 'mode {mode}',
         ctxFieldCharacter: 'Character',
@@ -952,7 +999,7 @@ const I18N = Object.freeze({
         extSecLore: 'Лорбуки и World Info',
         chkLoreEnabled: 'Передавать воркерам активные лорбуки',
         fieldLoreBooks: 'Какие книги читать',
-        loreBooksHint: 'Отметь сколько нужно книг — или ни одной, тогда работает авто: глобальный выбор + книга чата + книга персонажа. «Закрепить за чатом» превращает выбор в привязку к этому файлу чата: другой чат останется со своими книгами.',
+        loreBooksHint: 'Эти галочки всегда правят один список, и строка выше говорит какой: закрепление этого чата или общий выбор. Закрепите чат, чтобы у него были свои книги: привязка едет вместе с файлом чата, и новый чат её не наследует. Незакреплённые чаты идут за общим выбором, а если и там пусто — за теми книгами, которые SillyTavern и так держит активными.',
         fieldLoreBudget: 'Бюджет лора (токенов)',
         fieldLoreStatus: 'Последний дайджест',
         loreHelp: 'Сами по себе воркеры World Info не видят — он уходит только писательской модели. Когда включено, каждый фоновый запуск получает дайджест активных книг (лор мира, досье NPC, сводки MemoryBook), отсортированный по релевантности и ограниченный бюджетом. Именно это не даёт дельтам воркеров противоречить устоявшемуся канону.',
@@ -967,14 +1014,23 @@ const I18N = Object.freeze({
         btnLoreChatPin: 'закрепить за чатом',
         btnLoreChatUnpin: 'отвязать от чата',
         loreChatScopeChat: 'этот чат: закреплено книг — {count}',
+        loreChatScopeChatEmpty: 'этот чат: намеренно без книг',
         loreChatScopeInherit: 'этот чат: наследует общий выбор',
         loreChatScopeAuto: 'этот чат: авто',
+        loreBooksPinnedNone: 'закреплено: книг нет — так и задумано',
+        loreScopeEditingChat: 'галочки выше правят закрепление ТОЛЬКО этого чата',
+        loreScopeEditingGlobal: 'галочки выше правят общий выбор — его наследуют все незакреплённые чаты',
+        btnLoreChatPinHint: 'Зафиксировать текущий выбор за этим файлом чата',
+        lorePinNeedsChat: 'Сначала отправьте первое сообщение — у несохранённого чата негде хранить закрепление',
         loreSource_chat: 'выбор чата',
         loreSource_global: 'общий выбор',
         loreSource_auto: 'авто',
         toastLoreChatPinned: '📌 Книг закреплено за этим чатом: {count}',
         toastLoreChatUnpinned: 'Чат отвязан — снова работают общий выбор или авто',
         toastLoreChatPinFailed: 'Не удалось записать в метаданные чата',
+        toastLoreChatUnpinFailed: 'Не удалось снять закрепление',
+        toastLoreNoChat: 'Чат ещё не сохранён — отправьте первое сообщение и закрепите',
+        toastLorePinNoBooks: 'Нечего закреплять: сначала отметьте хотя бы одну книгу',
         ctxLore: 'Лор-контекст',
         extSecDossier: 'Досье персонажа и юзера',
         dossierIntro: 'То, что воркеры знают о двух людях в истории. Без этого они видят только леджер и догадываются обо всём остальном.',
@@ -1176,8 +1232,42 @@ const I18N = Object.freeze({
         diffPacing: 'темп: {value}',
         diffNoChanges: 'поля не изменились (состояние подтверждено)',
         ctxBtn: 'Контекст',
-        ctxBtnHint: 'Показать, что именно держит этот чат: владелец, сохранённая хроника, блок в промпте, остатки других чатов',
+        ctxBtnHint: 'Показать, что именно держит этот чат: владелец, сохранённая хроника, блок в промпте, остатки других чатов. Открывается отдельным окном — можно держать рядом с вкладками и сравнивать.',
+        ctxLoreTraceTitle: 'Записи лорбуков, поднятые расширением',
+        ctxLoreTraceExplain: 'Последний отбор в этом чате. При запуске фонового воркера эти записи идут ВОРКЕРАМ, не напрямую в основной промпт SillyTavern. ↻ проверит книги без запроса к модели; перед следующим запуском воркер проверит их ещё раз.',
+        ctxLoreDifferent: 'Этот лор относится к фоновым воркерам. Для писательской модели SillyTavern отбирает World Info отдельно — этот экран не доказывает, что получила она.',
+        ctxLoreSourceLabel: 'Источник выбора книг',
+        ctxLoreBooksLabel: 'Прочитанные книги',
+        ctxLoreNoBooks: 'не найдены',
+        ctxLoreModeLabel: 'Режим записей',
+        ctxLoreTotalsLabel: 'Прочитано → подошло → взято',
+        ctxLoreTotals: '{read} → {candidates} → {used} · ~{tokens}/{budget} ток.',
+        ctxLoreActivated: 'ключ / постоянная запись сработали',
+        ctxLoreRanked: 'выбрано по релевантности (ключ не сработал)',
+        ctxLoreTruncated: 'текст сокращён',
+        ctxLoreKeysHit: 'совпавшие ключи: {keys}',
+        ctxLoreNoKeyHit: 'совпавших ключей нет (сцена / имя)',
+        ctxLoreExcluded: 'Не подошли по ключам (или нужен векторный поиск): {count}',
+        ctxLoreNoKeys: 'нет ключей',
+        ctxLoreOmitted: 'Кандидаты, не вошедшие из-за лимита: {count}',
+        ctxLoreScan: 'Проверить книги сейчас',
+        ctxLoreManual: 'проверка без отправки',
+        ctxLoreWorker: 'отбор для воркера',
+        ctxLoreNever: 'ещё не проверялось',
+        ctxLoreNeverExplain: 'В этом чате ещё не было отбора. Нажмите «Проверить книги сейчас» или запустите фонового воркера.',
+        ctxLoreNoEntries: 'В дайджест ничего не попало. Проверьте выбор книг, режим записей, ключи и лимит.',
+        ctxLoreWhere: 'Полный список — в настройках расширения → «Лорбуки и World Info» → «Что подняло расширение».',
+        extLoreTraceTitle: 'Что подняло расширение',
+        loreTraceSummary: 'записей: {count} · {time} · {reason}',
+        loreTraceMore: '…и ещё {count} (раскройте «кандидаты, не вошедшие» ниже)',
+        loreScanDone: 'Прочитано: {read} · в дайджест вошло: {used} · ~{tokens} ток.',
+        loreScanNoMatch: 'Прочитано: {read}, но ни одна запись не подошла к сцене — раскройте список и посмотрите ключи.',
+        loreScanSkipped: 'Чат ещё загружался, проверить не удалось. Нажмите ещё раз.',
+        loreScanFailed: 'Проверка не удалась: {error}',
         ctxTitle: 'Монитор контекста',
+        ctxDragHint: 'Тянуть за шапку · двойной клик по углу сбрасывает размер',
+        ctxDetachedHint: 'отдельное окно · остаётся открытым рядом с панелью',
+        toastDisabled: 'Расширение выключено — включите его в панели расширений',
         ctxBindingTitle: 'Привязка к чату',
         ctxModeLine: 'режим {mode}',
         ctxFieldCharacter: 'Персонаж',
@@ -4175,21 +4265,72 @@ function getLoreBookNames() {
     }
 }
 
-/* Per-chat lorebook binding: stored in the chat metadata, so it travels with the chat file. */
+/* ================= Per-chat lorebook binding (v1.16.3) =================
+ * The binding lives in the chat metadata, so it travels with the chat file.
+ * Stored as { v: 2, books: [...] }. The KEY EXISTING means "this chat is pinned" —
+ * even with an empty list, which is a real choice: "this chat reads no lorebooks".
+ * A missing key means "follow the global picks". Legacy plain arrays still read as pinned.
+ */
 const CHAT_LORE_KEY = 'afa_lore_books';
+const CHAT_LORE_VERSION = 2;
 
-function getChatLoreBooks() {
+function cleanLoreNameList(list) {
+    const out = [];
+    const seen = new Set();
+    (Array.isArray(list) ? list : []).forEach((raw) => {
+        const name = typeof raw === 'string' ? raw.trim() : '';
+        if (!name || seen.has(name)) return;
+        seen.add(name);
+        out.push(name);
+    });
+    return out;
+}
+
+/** Books installed in this SillyTavern. An empty list means "cannot verify", not "none". */
+function installedLoreBookNames() {
+    const names = getLoreBookNames();
+    return Array.isArray(names) ? names : [];
+}
+
+/** Drops names of books that were renamed or deleted, so a stale pin cannot shadow a real one. */
+function keepInstalledBooks(list) {
+    const books = cleanLoreNameList(list);
+    const available = installedLoreBookNames();
+    if (!available.length) return books;
+    return books.filter((n) => available.includes(n));
+}
+
+function readChatLoreBinding() {
     try {
         const raw = SillyTavern.getContext()?.chatMetadata?.[CHAT_LORE_KEY];
-        return Array.isArray(raw) ? raw.filter((n) => typeof n === 'string' && n.trim()) : [];
+        if (Array.isArray(raw)) return { bound: true, books: cleanLoreNameList(raw), legacy: true };
+        if (raw && typeof raw === 'object' && Array.isArray(raw.books)) {
+            return { bound: true, books: cleanLoreNameList(raw.books), legacy: false };
+        }
+        return { bound: false, books: [], legacy: false };
     } catch {
-        return [];
+        return { bound: false, books: [], legacy: false };
     }
 }
 
+function getChatLoreBooks() {
+    return readChatLoreBinding().books;
+}
+
+function isLoreChatBound() {
+    return readChatLoreBinding().bound;
+}
+
+/**
+ * Writes the binding. `null` unpins the chat (it goes back to inheriting the global picks).
+ * Returns false when there is no chat to write into — a brand-new chat has not been saved yet,
+ * so anything written there would be silently thrown away by SillyTavern.
+ */
 function setChatLoreBooks(names, { persist = true } = {}) {
+    const unpin = names === null || names === undefined;
+    const list = unpin ? [] : cleanLoreNameList(names);
     try {
-        logEvent('lore.chat-pin', { names: (Array.isArray(names) ? names : []).slice(0, 8) });
+        logEvent(unpin ? 'lore.chat-unpin' : 'lore.chat-pin', { names: list.slice(0, 8), empty: !unpin && list.length === 0 });
     } catch {
         // Non-fatal
     }
@@ -4197,9 +4338,15 @@ function setChatLoreBooks(names, { persist = true } = {}) {
         const ctx = SillyTavern.getContext();
         const meta = ctx?.chatMetadata;
         if (!meta || typeof meta !== 'object') return false;
-        const list = (Array.isArray(names) ? names : []).filter(Boolean).map(String);
-        if (list.length) meta[CHAT_LORE_KEY] = list;
-        else delete meta[CHAT_LORE_KEY];
+        if (!String(ctx?.chatId || '')) return false;
+        if (unpin) {
+            delete meta[CHAT_LORE_KEY];
+        } else if (typeof ctx.updateChatMetadata === 'function') {
+            // SillyTavern replaces chat_metadata with a merged copy — mutate through its API when possible.
+            ctx.updateChatMetadata({ [CHAT_LORE_KEY]: { v: CHAT_LORE_VERSION, books: list } });
+        } else {
+            meta[CHAT_LORE_KEY] = { v: CHAT_LORE_VERSION, books: list };
+        }
         if (persist) {
             if (typeof ctx.saveMetadata === 'function') ctx.saveMetadata();
             else if (typeof ctx.saveMetadataDebounced === 'function') ctx.saveMetadataDebounced();
@@ -4211,17 +4358,32 @@ function setChatLoreBooks(names, { persist = true } = {}) {
     }
 }
 
-/** Chat picks win, then the global picks, then auto-detection. */
-function resolveLoreBookSelection(settings = null) {
-    const cfg = settings || safeGetSettings() || {};
-    const chatBooks = getChatLoreBooks();
-    if (chatBooks.length) return { names: chatBooks, source: 'chat' };
-    const globalBooks = Array.isArray(cfg.loreBooks) ? cfg.loreBooks.filter(Boolean) : [];
-    if (globalBooks.length) return { names: globalBooks, source: 'global' };
-    return { names: [], source: 'auto' };
+/**
+ * The list a fresh pin should start from. Never the whole library: that turned one click
+ * into "every book is pinned" and every worker prompt into a pile of irrelevant canon.
+ */
+function seedBooksForChatPin(checked = null) {
+    const fromPicker = cleanLoreNameList(checked);
+    if (fromPicker.length) return fromPicker;
+    const resolved = resolveLoreBookSelection(getSettings());
+    const resolvedBooks = keepInstalledBooks(resolved.names);
+    if (resolvedBooks.length) return resolvedBooks;
+    return keepInstalledBooks(detectActiveLoreBooks());
 }
 
-/** Books that are actually bound to this chat: global select + chat book + character book. */
+/** Chat binding wins — even an empty one. Then the global picks, then auto-detection. */
+function resolveLoreBookSelection(settings = null) {
+    const cfg = settings || safeGetSettings() || {};
+    const binding = readChatLoreBinding();
+    if (binding.bound) {
+        // A pinned chat never falls back on its own: an empty pin means "no lorebooks here".
+        return { names: keepInstalledBooks(binding.books), source: 'chat', bound: true, declared: binding.books.length };
+    }
+    const globalBooks = keepInstalledBooks(cfg.loreBooks);
+    if (globalBooks.length) return { names: globalBooks, source: 'global', bound: false, declared: globalBooks.length };
+    return { names: [], source: 'auto', bound: false, declared: 0 };
+}
+
 function detectActiveLoreBooks() {
     const names = new Set();
     try {
@@ -4245,6 +4407,23 @@ function detectActiveLoreBooks() {
         // Non-fatal: an empty list simply means "no lore context"
     }
     return [...names].filter(Boolean);
+}
+
+/** SillyTavern keeps the active global selection in world-info.js, NOT powerUserSettings.
+ * Read the live exported binding; a failed import falls back to the legacy context probe.
+ * No ST scan is run here — the extension's worker scan is independent of the prose prompt.
+ */
+async function detectActiveLoreBooksLive() {
+    const names = new Set(detectActiveLoreBooks());
+    if (typeof document === 'undefined' || !document.location?.origin) return [...names];
+    try {
+        const wi = await import('/scripts/world-info.js');
+        const selected = wi.selected_world_info;
+        if (Array.isArray(selected)) selected.forEach((name) => name && names.add(String(name)));
+    } catch (err) {
+        console.warn("[Actave's Fiction Advise] Cannot read live World Info selection:", err);
+    }
+    return [...names];
 }
 
 /** World Info keys arrive either as arrays or as comma-separated strings (legacy books). */
@@ -4406,12 +4585,13 @@ function rankLoreEntries(entries, { haystack = '', focusNames = new Set(), mode 
 function buildLoreDigest(ranked, options = {}) {
     const maxTokens = Math.max(0, Number(options.maxTokens) || 0);
     if (!ranked.length || maxTokens <= 0) {
-        return { text: '', tokens: 0, used: [], entries: 0, kinds: { constant: 0, key: 0, vector: 0 } };
+        return { text: '', tokens: 0, used: [], entries: 0, kinds: { constant: 0, key: 0, vector: 0 }, selected: [] };
     }
 
     const header = options.header || '[LORE CONTEXT — WORLD INFO / MEMORYBOOKS]\nCanonical background the prose already knows. Never contradict it, never invent against it, and never reveal a fact that has not surfaced on stage yet.';
     const lines = [];
     const used = [];
+    const selected = [];
     const kinds = { constant: 0, key: 0, vector: 0 };
     let tokens = 0;
     let count = 0;
@@ -4426,42 +4606,59 @@ function buildLoreDigest(ranked, options = {}) {
         const lineTokens = estimateTokensSync(line) + 1;
         if (count > 0 && tokens + lineTokens > maxTokens) break;
         lines.push(line);
+        selected.push({ book: entry.book, uid: entry.uid, title: entry.title, kind,
+            score: item.score || 0, active: Boolean(item.active), keys: entry.keys,
+            snippet: body.slice(0, 180), truncated: entry.content.length > LORE_ENTRY_CHAR_CAP });
         if (!used.includes(entry.book)) used.push(entry.book);
         kinds[kind] += 1;
         tokens += lineTokens;
         count += 1;
     }
 
-    if (!lines.length) return { text: '', tokens: 0, used: [], entries: 0, kinds };
-    return { text: `${header}\n${lines.join('\n')}`, tokens, used, entries: count, kinds };
+    if (!lines.length) return { text: '', tokens: 0, used: [], entries: 0, kinds, selected: [] };
+    return { text: `${header}\n${lines.join('\n')}`, tokens, used, entries: count, kinds, selected };
 }
 
 /** Builds the digest snapshot the (synchronous) prompt builders read. */
-async function refreshLoreContext(settings = null, state = null) {
-    const emptySnapshot = () => {
+/**
+ * A chat that is still being loaded (or one the user just switched to) changes the signature
+ * mid-scan, and the old code then returned the previous snapshot — a click that visibly did nothing.
+ * Re-running for the chat that is open NOW is what the user asked for; the guard stops runaway loops.
+ */
+async function retryInCurrentChat(cfg, state, reason, attempt) {
+    if (attempt >= 3) return getLoreStats();
+    await new Promise((resolve) => setTimeout(resolve, 250 * attempt));
+    return refreshLoreContext(cfg, state, { reason }, attempt + 1);
+}
+
+async function refreshLoreContext(settings = null, state = null, { reason = 'worker' } = {}, attempt = 1) {
+    const cfg = settings || getSettings();
+    const scanChatKey = currentChatSignature();
+    const emptySnapshot = (sourceOverride = null) => {
         loreSnapshot = {
-            text: '', tokens: 0, books: [], entries: 0,
+            text: '', tokens: 0, books: [], entries: 0, selected: [], candidates: [],
+            scanned: 0, availableBooks: [], excluded: [], budget: Number(cfg.loreMaxTokens) || 0,
+            mode: cfg.loreMode || 'relevance', chatKey: scanChatKey, reason,
             kinds: { constant: 0, key: 0, vector: 0 },
-            source: resolveLoreBookSelection(cfg).source,
+            source: sourceOverride || resolveLoreBookSelection(cfg).source,
             at: Date.now(),
         };
         return loreSnapshot;
     };
 
-    const cfg = settings || getSettings();
-    if (!cfg.loreEnabled) {
-        const snap = emptySnapshot();
-        return snap;
-    }
+    if (!cfg.loreEnabled) return emptySnapshot();
 
     const selection = resolveLoreBookSelection(cfg);
     const chosen = selection.names;
     const source = selection.source;
-    const available = getLoreBookNames();
-    const names = (chosen.length ? chosen : detectActiveLoreBooks())
-        .filter((n) => !available.length || available.includes(n) || chosen.includes(n));
+    // A pinned chat (even pinned to nothing) must never fall back to auto-detection:
+    // that fallback is what made an unpinned pick look like "all books are in play".
+    const names = selection.bound
+        ? keepInstalledBooks(chosen)
+        : (chosen.length ? keepInstalledBooks(chosen) : keepInstalledBooks(await detectActiveLoreBooksLive()));
 
-    if (!names.length) return emptySnapshot();
+    if (scanChatKey !== currentChatSignature()) return retryInCurrentChat(cfg, state, reason, attempt);
+    if (!names.length) return emptySnapshot(source);
 
     const all = [];
     for (const name of names) {
@@ -4469,6 +4666,7 @@ async function refreshLoreContext(settings = null, state = null) {
         entries.forEach((e) => all.push(e));
     }
 
+    if (scanChatKey !== currentChatSignature()) return retryInCurrentChat(cfg, state, reason, attempt);
     const st = state || getStoryState();
     const focusNames = new Set();
     try {
@@ -4500,6 +4698,7 @@ async function refreshLoreContext(settings = null, state = null) {
     const budget = cfg.loreMaxTokens === 0 || cfg.loreMaxTokens === '0' ? 0 : (Number(cfg.loreMaxTokens) || 700);
     const digest = buildLoreDigest(ranked, { maxTokens: budget });
 
+    if (scanChatKey !== currentChatSignature()) return retryInCurrentChat(cfg, state, reason, attempt);
     logEvent('lore.resolved', {
         source,
         books: digest.used,
@@ -4517,17 +4716,34 @@ async function refreshLoreContext(settings = null, state = null) {
         mode,
         source,
         scanned: all.length,
+        availableBooks: names,
+        budget,
+        chatKey: currentChatSignature(), // the chat that is really open when the answer lands
+        reason,
+        selected: digest.selected,
+        excluded: all.filter((entry) => !ranked.some((item) => item.entry === entry))
+            .map((entry) => ({ book: entry.book, uid: entry.uid, title: entry.title,
+                keys: entry.keys, kind: loreEntryKind(entry) })),
+        candidates: ranked.map((item) => ({
+            book: item.entry.book, uid: item.entry.uid, title: item.entry.title,
+            kind: item.kind, score: item.score, active: item.active,
+            keys: item.entry.keys,
+            matchedKeys: item.entry.keys.filter((key) => matchLoreKey(`${keywords}\n${recentText}`, key, item.entry)),
+        })),
         at: Date.now(),
     };
     return loreSnapshot;
 }
 
 function getLoreBlock() {
-    return loreSnapshot.text || '';
+    return loreSnapshot.chatKey === currentChatSignature() ? (loreSnapshot.text || '') : '';
 }
 
 function getLoreStats() {
-    return { ...loreSnapshot };
+    return loreSnapshot.chatKey === currentChatSignature() ? { ...loreSnapshot } : {
+        text: '', tokens: 0, books: [], entries: 0, selected: [], candidates: [],
+        scanned: 0, availableBooks: [], excluded: [], at: 0, source: resolveLoreBookSelection().source,
+    };
 }
 
 /* ================= Prompts — Actave's Backstage Mechanism ================= */
@@ -7840,10 +8056,20 @@ function toggleLoreBookSelection(current, name, checked, available = []) {
     return order.filter((n) => picked.has(n));
 }
 
-function getLoreBooksSummaryText(picked = [], total = null) {
+function getLoreBooksSummaryText(picked = [], total = null, bound = null) {
     const count = Array.isArray(picked) ? picked.length : 0;
-    if (!count) return tr('loreBooksAuto');
+    if (!count) return (bound ?? isLoreChatBound()) ? tr('loreBooksPinnedNone') : tr('loreBooksAuto');
     return tr('loreBooksChosen', { count, total: total ?? count });
+}
+
+/** What the user currently sees ticked in the picker (used to seed a fresh pin). */
+function readCheckedLoreBoxes(root = null) {
+    const scope = root || document.getElementById('afa_ext_settings_body');
+    if (!scope || typeof scope.querySelectorAll !== 'function') return [];
+    return Array.from(scope.querySelectorAll('[data-lore-book]'))
+        .filter((box) => box.checked)
+        .map((box) => box.dataset.loreBook)
+        .filter(Boolean);
 }
 
 /** Live refresh of the picker without rebuilding the whole panel (keeps scroll and focus). */
@@ -7854,13 +8080,114 @@ function refreshLoreBooksPicker(scope = null, available = null) {
     const picked = boxes.filter((b) => b.checked).map((b) => b.dataset.loreBook).filter(Boolean);
     const total = available && available.length ? available.length : boxes.length;
 
+    const bound = isLoreChatBound();
+    const boundBooks = getChatLoreBooks();
     const summary = root.querySelector('[data-lore-books-summary]');
-    if (summary) summary.textContent = getLoreBooksSummaryText(picked, total);
+    if (summary) summary.textContent = getLoreBooksSummaryText(picked, total, bound);
+
+    // Ticking the last box off leaves the chat pinned to nothing — the scope line has to say so at once.
+    const chatSummary = root.querySelector('[data-lore-chat-summary]');
+    if (chatSummary) {
+        if (bound) {
+            chatSummary.textContent = boundBooks.length
+                ? tr('loreChatScopeChat', { count: boundBooks.length })
+                : tr('loreChatScopeChatEmpty');
+        } else {
+            const globals = keepInstalledBooks(getSettings().loreBooks);
+            chatSummary.textContent = globals.length ? tr('loreChatScopeInherit') : tr('loreChatScopeAuto');
+        }
+    }
+    const scopeNote = root.querySelector('[data-lore-scope-note]');
+    if (scopeNote) scopeNote.textContent = bound ? tr('loreScopeEditingChat') : tr('loreScopeEditingGlobal');
+    const pinBtn = root.querySelector('[data-lore-chat="pin"]');
+    if (pinBtn) pinBtn.disabled = bound;
+    const unpinBtn = root.querySelector('[data-lore-chat="unpin"]');
+    if (unpinBtn) unpinBtn.disabled = !bound;
+
     const allBtn = root.querySelector('[data-lore-books="all"]');
     const clearBtn = root.querySelector('[data-lore-books="none"]');
     if (allBtn) allBtn.disabled = boxes.length === 0 || picked.length === boxes.length;
     if (clearBtn) clearBtn.disabled = picked.length === 0;
     return picked;
+}
+
+/* ================= Lorebook trace (settings panel) ================= */
+
+/**
+ * One short line for the section summary: how much the last scan picked up, when, and by whom.
+ * Kept separate so a manual scan can rewrite it without rebuilding the whole panel.
+ */
+function loreTraceSummaryText() {
+    const lore = getLoreStats();
+    if (!lore.at) return tr('ctxLoreNever');
+    const count = Array.isArray(lore.selected) ? lore.selected.length : 0;
+    const reason = tr(lore.reason === 'manual' ? 'ctxLoreManual' : 'ctxLoreWorker');
+    const time = new Date(lore.at).toLocaleTimeString();
+    return tr('loreTraceSummary', { count, time, reason });
+}
+
+/**
+ * Which entries this chat's background workers would read — plain rows, no cards.
+ * This is the extensions's own digest, NOT SillyTavern's World Info scan for the prose model,
+ * and the copy below never pretends otherwise.
+ */
+function buildLoreTraceHtml(limit = 14) {
+    const settings = getSettings();
+    const lore = getLoreStats();
+    const selected = Array.isArray(lore.selected) ? lore.selected : [];
+    const candidates = Array.isArray(lore.candidates) ? lore.candidates : [];
+    const excluded = Array.isArray(lore.excluded) ? lore.excluded : [];
+    const selectedIds = new Set(selected.map((e) => `${e.book}::${e.uid}`));
+    const omitted = candidates.filter((e) => !selectedIds.has(`${e.book}::${e.uid}`));
+
+    const line = (label, value) => `<div class="afa-lore-trace-line"><span>${escapeHtml(label)}</span><b>${escapeHtml(String(value))}</b></div>`;
+    const clip = (text, max) => {
+        const s = String(text || '');
+        return s.length > max ? `${s.slice(0, max - 1)}…` : s;
+    };
+
+    const rows = selected.slice(0, limit).map((e) => `
+        <div class="afa-lore-trace-row">
+            <div class="afa-lore-trace-title">✓ ${escapeHtml(e.book)} › ${escapeHtml(e.title)}</div>
+            <div class="afa-lore-trace-meta">${escapeHtml(e.kind)} · #${escapeHtml(String(e.uid))} · ${escapeHtml(tr(e.active ? 'ctxLoreActivated' : 'ctxLoreRanked'))}${e.truncated ? ` · ${escapeHtml(tr('ctxLoreTruncated'))}` : ''}</div>
+            <div class="afa-lore-trace-preview">${escapeHtml(clip(e.snippet, 180))}</div>
+        </div>`).join('');
+    const moreRows = selected.length > limit
+        ? `<div class="afa-lore-trace-meta">${escapeHtml(tr('loreTraceMore', { count: selected.length - limit }))}</div>`
+        : '';
+
+    const omittedHtml = omitted.length ? `<details class="afa-lore-trace-omitted"><summary>${escapeHtml(tr('ctxLoreOmitted', { count: omitted.length }))}</summary>
+        ${omitted.slice(0, 40).map((e) => `<div class="afa-lore-trace-meta">${escapeHtml(e.book)} › ${escapeHtml(e.title)} · ${escapeHtml(e.matchedKeys?.length ? tr('ctxLoreKeysHit', { keys: e.matchedKeys.join(', ') }) : tr('ctxLoreNoKeyHit'))}</div>`).join('')}
+    </details>` : '';
+    const excludedHtml = excluded.length ? `<details class="afa-lore-trace-omitted"><summary>${escapeHtml(tr('ctxLoreExcluded', { count: excluded.length }))}</summary>
+        ${excluded.slice(0, 40).map((e) => `<div class="afa-lore-trace-meta">${escapeHtml(e.book)} › ${escapeHtml(e.title)} · ${escapeHtml(e.keys.join(', ') || tr('ctxLoreNoKeys'))}</div>`).join('')}
+        ${excluded.length > 40 ? `<div class="afa-lore-trace-meta">+${excluded.length - 40}</div>` : ''}
+    </details>` : '';
+
+    return `
+        ${line(tr('ctxLoreSourceLabel'), lore.source ? tr(`loreSource_${lore.source}`) : '—')}
+        ${line(tr('ctxLoreBooksLabel'), (lore.availableBooks || []).join(', ') || tr('ctxLoreNoBooks'))}
+        ${line(tr('ctxLoreModeLabel'), String(lore.mode || settings.loreMode || 'relevance'))}
+        ${line(tr('ctxLoreTotalsLabel'), tr('ctxLoreTotals', { read: lore.scanned || 0, candidates: candidates.length, used: selected.length, tokens: lore.tokens || 0, budget: lore.budget ?? settings.loreMaxTokens }))}
+        ${rows || `<div class="afa-sub-line" style="font-size:11.8px;opacity:0.78">${escapeHtml(lore.at ? tr('ctxLoreNoEntries') : tr('ctxLoreNeverExplain'))}</div>`}
+        ${moreRows}
+        ${omittedHtml}
+        ${excludedHtml}
+        <div class="afa-row-between" style="gap:8px;align-items:center">
+            <button type="button" class="afa-ghost-btn" data-ext-action="scan-lore">↻ ${escapeHtml(tr('ctxLoreScan'))}</button>
+            <span class="afa-sub-line" style="font-size:11px;opacity:0.66">${escapeHtml(tr('ctxLoreDifferent'))}</span>
+        </div>
+    `;
+}
+
+/** Repaints the trace only — no scroll jump, no lost focus while the panel stays open. */
+function rerenderLoreTrace() {
+    const body = document.getElementById('afa_ext_settings_body');
+    if (!body || typeof body.querySelector !== 'function') return;
+    const host = body.querySelector('[data-lore-trace-body]');
+    if (host) host.innerHTML = buildLoreTraceHtml();
+    const summary = body.querySelector('[data-lore-trace-sum]');
+    if (summary) summary.textContent = loreTraceSummaryText();
 }
 
 function renderConnectionEditorCard(conn) {
@@ -7915,18 +8242,22 @@ function renderExtensionsControlCenterHtml() {
         userName: SillyTavern.getContext()?.name1 || 'User',
         charName: SillyTavern.getContext()?.name2 || 'Character',
     });
-    const chatLoreBooks = getChatLoreBooks();
-    const loreChatBound = chatLoreBooks.length > 0;
-    const scopeBooks = (loreChatBound ? chatLoreBooks : (Array.isArray(getSettings().loreBooks) ? getSettings().loreBooks : []))
-        .filter((n) => !loreBookNames.length || loreBookNames.includes(n));
+    const loreBinding = readChatLoreBinding();
+    const chatLoreBooks = loreBinding.books;
+    const loreChatBound = loreBinding.bound;
+    const loreHasChat = Boolean(String(SillyTavern.getContext()?.chatId || ''));
+    const globalLoreBooks = keepInstalledBooks(getSettings().loreBooks);
+    const scopeBooks = keepInstalledBooks(loreChatBound ? chatLoreBooks : globalLoreBooks);
     const loreSelected = scopeBooks;
     const loreSelectedCount = loreSelected.length;
     const loreSelectedSummary = loreSelectedCount
         ? tr('loreBooksChosen', { count: loreSelectedCount, total: loreBookNames.length })
-        : tr('loreBooksAuto');
+        : (loreChatBound ? tr('loreBooksPinnedNone') : tr('loreBooksAuto'));
     const loreChatScopeText = loreChatBound
-        ? tr('loreChatScopeChat', { count: chatLoreBooks.length })
-        : (getSettings().loreBooks?.length ? tr('loreChatScopeInherit') : tr('loreChatScopeAuto'));
+        ? (chatLoreBooks.length ? tr('loreChatScopeChat', { count: chatLoreBooks.length }) : tr('loreChatScopeChatEmpty'))
+        : (globalLoreBooks.length ? tr('loreChatScopeInherit') : tr('loreChatScopeAuto'));
+    // Say out loud which list the checkboxes below are editing: the pin of this chat or the shared global picks.
+    const loreScopeEditText = loreChatBound ? tr('loreScopeEditingChat') : tr('loreScopeEditingGlobal');
     const loreKinds = loreStats.kinds || { constant: 0, key: 0, vector: 0 };
     const loreStatusText = !getSettings().loreEnabled
         ? tr('loreStatusOff')
@@ -8256,11 +8587,12 @@ function renderExtensionsControlCenterHtml() {
                     </div>
                     <div class="afa-row-between" style="margin-top:7px;gap:8px">
                         <div class="afa-btn-cluster">
-                            <button type="button" class="afa-text-action is-accent" data-lore-chat="pin" ${loreChatBound ? 'disabled' : ''}>📌 ${escapeHtml(tr('btnLoreChatPin'))}</button>
+                            <button type="button" class="afa-text-action is-accent" data-lore-chat="pin" ${loreChatBound || !loreHasChat ? 'disabled' : ''} title="${escapeHtml(loreHasChat ? tr('btnLoreChatPinHint') : tr('lorePinNeedsChat'))}">📌 ${escapeHtml(tr('btnLoreChatPin'))}</button>
                             <button type="button" class="afa-text-action" data-lore-chat="unpin" ${loreChatBound ? '' : 'disabled'}>${escapeHtml(tr('btnLoreChatUnpin'))}</button>
                         </div>
                         <span class="afa-sub-line" style="font-size:11.4px;opacity:0.76" data-lore-chat-summary>${escapeHtml(loreChatScopeText)}</span>
                     </div>
+                    <div class="afa-sub-line" style="font-size:11.4px;opacity:0.72" data-lore-scope-note>${escapeHtml(loreScopeEditText)}</div>
                     <div class="afa-sub-line" style="font-size:11.5px;opacity:0.72">${escapeHtml(tr('loreBooksHint'))}</div>
                 </div>
                 <div class="afa-ext-grid">
@@ -8283,6 +8615,13 @@ function renderExtensionsControlCenterHtml() {
                         <div class="afa-sub-line" style="font-size:11.8px;opacity:0.82">${escapeHtml(loreStatusText)}</div>
                     </div>
                 </div>
+                <details class="afa-lore-trace-block" data-lore-trace ${extOpenSections.loreTrace ? 'open' : ''}>
+                    <summary class="afa-lore-trace-head">
+                        <span>📚 ${escapeHtml(tr('extLoreTraceTitle'))}</span>
+                        <span class="afa-lore-trace-sum" data-lore-trace-sum>${escapeHtml(loreTraceSummaryText())}</span>
+                    </summary>
+                    <div class="afa-lore-trace" data-lore-trace-body>${buildLoreTraceHtml()}</div>
+                </details>
                 <div class="afa-sub-line" style="font-size:11.8px;opacity:0.78">${escapeHtml(tr('loreHelp'))}</div>
             </div>
         </details>
@@ -8360,6 +8699,8 @@ function captureExtOpenSections() {
         const key = det.getAttribute('data-ext-sec');
         if (key) extOpenSections[key] = Boolean(det.open);
     });
+    const trace = body.querySelector ? body.querySelector('details[data-lore-trace]') : null;
+    if (trace) extOpenSections.loreTrace = Boolean(trace.open);
 }
 
 function rerenderExtensionsPanel() {
@@ -8496,11 +8837,13 @@ function bindSettingsPanelEvents() {
 
         if (target.dataset?.loreBook !== undefined) {
             const available = getLoreBookNames();
-            const chatBound = getChatLoreBooks().length > 0;
+            const chatBound = isLoreChatBound();
             const currentList = chatBound ? getChatLoreBooks() : settings.loreBooks;
             const nextList = toggleLoreBookSelection(currentList, target.dataset.loreBook, Boolean(target.checked), available);
             if (chatBound) {
-                setChatLoreBooks(nextList);
+                // Keep the pin even when the last box is ticked off: "this chat reads nothing" is a choice,
+                // not a silent fallback to the global picks.
+                if (!setChatLoreBooks(nextList)) notify('error', tr('toastLoreChatPinFailed'));
             } else {
                 settings.loreBooks = nextList;
                 saveSettings();
@@ -8617,7 +8960,19 @@ function bindSettingsPanelEvents() {
             const settings = getSettings();
             const available = getLoreBookNames();
             if (chatScopeBtn.dataset.loreChat === 'pin') {
-                const seed = (settings.loreBooks || []).length ? settings.loreBooks : available;
+                if (!String(SillyTavern.getContext()?.chatId || '')) {
+                    notify('warning', tr('toastLoreNoChat'));
+                    return;
+                }
+                // Seed from what is on screen, then the picks in effect, then the books SillyTavern uses here.
+                // Never from the whole library — that used to pin every installed book at once.
+                const checked = readCheckedLoreBoxes(body);
+                const picked = seedBooksForChatPin(checked);
+                const seed = picked.length ? picked : keepInstalledBooks(await detectActiveLoreBooksLive());
+                if (!seed.length) {
+                    notify('warning', tr('toastLorePinNoBooks'));
+                    return;
+                }
                 const ok = setChatLoreBooks(seed);
                 if (!ok) {
                     notify('error', tr('toastLoreChatPinFailed'));
@@ -8626,8 +8981,9 @@ function bindSettingsPanelEvents() {
                     rerenderExtensionsPanel();
                 }
             } else if (chatScopeBtn.dataset.loreChat === 'unpin') {
-                setChatLoreBooks([]);
-                notify('info', tr('toastLoreChatUnpinned'));
+                const ok = setChatLoreBooks(null);
+                if (!ok) notify('error', tr('toastLoreChatUnpinFailed'));
+                else notify('info', tr('toastLoreChatUnpinned'));
                 rerenderExtensionsPanel();
             }
             return;
@@ -8639,8 +8995,8 @@ function bindSettingsPanelEvents() {
             const available = getLoreBookNames();
             const mode = booksBtn.dataset.loreBooks;
             const list = mode === 'all' ? [...available] : [];
-            if (getChatLoreBooks().length > 0) {
-                setChatLoreBooks(list);
+            if (isLoreChatBound()) {
+                if (!setChatLoreBooks(list)) notify('error', tr('toastLoreChatPinFailed'));
             } else {
                 settings.loreBooks = list;
                 saveSettings();
@@ -8668,6 +9024,35 @@ function bindSettingsPanelEvents() {
         const settings = getSettings();
 
         switch (action) {
+            case 'scan-lore': {
+                // Reads the books again (no model call), repaints only the trace block, and says
+                // out loud what came back — a click that silently does nothing reads as a broken button.
+                const before = getLoreStats().at;
+                loreBookCache.clear();
+                actionEl.disabled = true;
+                try {
+                    const trace = await refreshLoreContext(getSettings(), getStoryState(), { reason: 'manual' });
+                    const block = document.querySelector?.('details[data-lore-trace]');
+                    if (block) block.open = true; // the answer belongs where the eye already is
+                    rerenderLoreTrace();
+                    const read = Number(trace?.scanned) || 0;
+                    const used = Array.isArray(trace?.selected) ? trace.selected.length : 0;
+                    if (!trace?.at || trace.at === before) {
+                        notify('warning', tr('loreScanSkipped'));
+                    } else if (!used) {
+                        notify('warning', tr('loreScanNoMatch', { read }));
+                    } else {
+                        notify('success', tr('loreScanDone', { read, used, tokens: trace.tokens || 0 }));
+                    }
+                } catch (err) {
+                    console.warn("[Actave's Fiction Advise] Lore scan failed:", err);
+                    notify('error', tr('loreScanFailed', { error: err?.message || String(err) }));
+                } finally {
+                    actionEl.disabled = false;
+                }
+                break;
+            }
+
             case 'conn-new': {
                 pendingDeleteConnId = null;
                 editingConnectionId = '__new__';
@@ -8960,7 +9345,7 @@ function applySavedPositions() {
     }
 }
 
-function attachResizable(win) {
+function attachResizable(win, sizeKey = 'windowSize', posKey = 'windowPos') {
     if (!win || typeof win.addEventListener !== 'function') return;
 
     let resizing = false;
@@ -9022,8 +9407,8 @@ function attachResizable(win) {
         }
         const rect = win.getBoundingClientRect();
         const s = getSettings();
-        s.windowSize = { width: Math.round(rect.width), height: Math.round(rect.height) };
-        s.windowPos = { left: Math.round(rect.left), top: Math.round(rect.top) };
+        s[sizeKey] = { width: Math.round(rect.width), height: Math.round(rect.height) };
+        s[posKey] = { left: Math.round(rect.left), top: Math.round(rect.top) };
         saveSettings();
         autoFitCompactTextareas(win);
     };
@@ -9036,9 +9421,10 @@ function attachResizable(win) {
         e.preventDefault();
         e.stopPropagation();
         const s = getSettings();
-        s.windowSize = null;
+        s[sizeKey] = null;
         saveSettings();
-        applySavedPositions();
+        if (sizeKey === 'windowSize') applySavedPositions();
+        else applyContextWindowPositions();
         autoFitCompactTextareas(win);
     });
 }
@@ -9275,8 +9661,11 @@ function syncFloatingVisibility() {
     if (!s.enabled) {
         win.classList.add('afa-hidden');
         pill.classList.add('afa-hidden');
+        const ctxWin = document.getElementById('afa_ctx_window');
+        if (ctxWin) ctxWin.classList.add('afa-hidden');
         return;
     }
+    syncContextWindow();
 
     const isOpen = s.windowOpen !== false;
     if (isOpen) {
@@ -9374,6 +9763,35 @@ function mountGlobalUI() {
         }
     }
 
+    if (!document.getElementById('afa_ctx_window')) {
+        const ctx = document.createElement('div');
+        ctx.id = 'afa_ctx_window';
+        ctx.className = 'afa-ctx-window afa-hidden';
+        document.body.appendChild(ctx);
+
+        attachDraggable(ctx, '.afa-ctx-drag', 'ctxPos', null);
+        attachResizable(ctx, 'ctxSize', 'ctxPos');
+
+        if (typeof ctx.addEventListener === 'function') {
+            ctx.addEventListener('click', (e) => {
+                if (e.target?.closest?.('[data-ctx-close]')) {
+                    setContextWindowOpen(false);
+                    return;
+                }
+                const btn = e.target?.closest?.('[data-ctx-action]');
+                if (!btn) return;
+                e.preventDefault();
+                handleContextAction(btn.dataset.ctxAction);
+            });
+            ctx.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    e.stopPropagation();
+                    setContextWindowOpen(false);
+                }
+            });
+        }
+    }
+
     if (!statusListenerBound) {
         statusListenerBound = true;
         onEngineStatusChange((st) => {
@@ -9393,6 +9811,7 @@ function mountGlobalUI() {
 }
 
 function updateWindowStatusLine() {
+    refreshContextWindowIfStale();
     const el = document.getElementById('afa_status_line');
     if (!el) return;
     const st = getEngineStatus();
@@ -9426,6 +9845,28 @@ function updateWindowStatusLine() {
 }
 
 /* ================= In-Window Sheet Modal ================= */
+
+/** Re-attaches the preserved dialog host into the freshly painted window. */
+function attachSheetNode(host, sheet) {
+    if (!host || !sheet) return null;
+    const body = host.querySelector?.('.afa-win-body');
+    if (body) body.appendChild(sheet);
+    else host.appendChild(sheet);
+    return sheet;
+}
+
+/** The dialog host lives inside the window but outside its repainted template. */
+function ensureSheetNode(win = null) {
+    const host = win || document.getElementById('afa_window');
+    if (!host) return null;
+    let sheet = host.querySelector?.('#afa_sheet') || document.getElementById('afa_sheet');
+    if (!sheet) {
+        sheet = document.createElement('div');
+        sheet.id = 'afa_sheet';
+        sheet.className = 'afa-sheet-backdrop afa-hidden';
+    }
+    return attachSheetNode(host, sheet);
+}
 
 function closeSheet() {
     const sheet = document.getElementById('afa_sheet');
@@ -9550,6 +9991,13 @@ function renderDrawer() {
 
     const prevScroll = win.querySelector?.('.afa-win-body')?.scrollTop || 0;
 
+    // The modal host used to be part of this template, so every repaint (a save, a chat switch,
+    // a tab click) rebuilt it from scratch: an open dialog vanished and its promise never settled,
+    // which left the next `await openSheet(...)` waiting forever — the button looked dead.
+    // It is now detached and re-attached around the repaint, so its state survives.
+    const sheetHost = win.querySelector?.('#afa_sheet') || null;
+    if (sheetHost && typeof sheetHost.remove === 'function') sheetHost.remove();
+
     win.innerHTML = `
         <div class="afa-win-header">
             <button type="button" class="afa-close-btn afa-win-close" data-action="close-window" title="${escapeHtml(tr('closeHint'))}">✕</button>
@@ -9626,10 +10074,14 @@ function renderDrawer() {
 
         <div class="afa-win-body">
             ${tabBody}
-            <div id="afa_sheet" class="afa-sheet-backdrop afa-hidden"></div>
         </div>
         <div class="afa-resize-handle" title="${escapeHtml(tr('resizeHint'))}"></div>
     `;
+
+    // Put the very same node back (open dialog, its listeners and its pending promise included).
+    // Creating a fresh host here would silently drop a dialog that was open during the repaint.
+    if (sheetHost) attachSheetNode(win, sheetHost);
+    else ensureSheetNode(win);
 
     updateWindowStatusLine();
     autoFitCompactTextareas(win);
@@ -10945,6 +11397,8 @@ function buildContextMonitorHtml() {
             <div class="afa-sub-line" style="font-size:11.8px;opacity:0.78">${escapeHtml(tr('ctxPromptExplain'))}</div>
             <pre class="afa-code-block" style="max-height:170px">${escapeHtml(bd.text || tr('previewEmpty'))}</pre>
             ${loreRow}
+            <div class="afa-sub-line" style="font-size:11px;opacity:.65">${escapeHtml(tr('ctxLoreDifferent'))}</div>
+            <div class="afa-sub-line" style="font-size:11px;opacity:.65">${escapeHtml(tr('ctxLoreWhere'))}</div>
                     ${transportRows}
         </div>
 
@@ -10967,91 +11421,190 @@ function buildContextMonitorHtml() {
     `;
 }
 
-async function openContextMonitor() {
-    const sheet = document.getElementById('afa_sheet');
-    if (!sheet) return;
+/* ================= Context Monitor (detached window, v1.16.4) =================
+ * It used to be an in-window sheet. That sheet lived inside the window template, so every repaint
+ * (a save, a chat switch, a tab click, wiping the chat) destroyed it while its promise stayed
+ * unresolved — the 👁 button then looked dead. It is now its own window: independent of the main
+ * window repaint cycle, draggable, resizable, and openable next to the tabs for a side-by-side look.
+ */
 
-    let wipeArmed = false;
-    const renderInner = () => buildContextMonitorHtml();
+let ctxWipeArmed = false;
+let ctxRenderedFor = '';
 
-    const repaint = () => {
-        const body = sheet.querySelector?.('.afa-sheet-body');
-        if (body) body.innerHTML = renderInner();
-    };
+function isContextWindowOpen() {
+    const el = document.getElementById('afa_ctx_window');
+    return Boolean(el) && !el.classList.contains('afa-hidden');
+}
 
-    const relabelButtons = () => {
-        const wipeBtn = sheet.querySelector?.('[data-ctx-action="wipe-current"]');
-        if (wipeBtn) {
-            wipeBtn.textContent = wipeArmed ? `⚠ ${tr('ctxWipeConfirm')}` : `🧹 ${tr('ctxWipeCurrent')}`;
-            wipeBtn.classList.toggle('is-armed', wipeArmed);
+function applyContextWindowPositions() {
+    const el = document.getElementById('afa_ctx_window');
+    if (!el || !el.style) return;
+    const s = getSettings();
+    const size = s.ctxSize;
+    if (size && typeof size.width === 'number' && typeof size.height === 'number') {
+        const vw = Math.max(400, globalThis.innerWidth || 1200);
+        const vh = Math.max(360, globalThis.innerHeight || 800);
+        el.style.width = `${Math.max(320, Math.min(vw - 16, Math.round(size.width)))}px`;
+        el.style.height = `${Math.max(280, Math.min(vh - 16, Math.round(size.height)))}px`;
+    } else {
+        el.style.width = '';
+        el.style.height = '';
+    }
+    if (s.ctxPos && typeof s.ctxPos.left === 'number' && typeof s.ctxPos.top === 'number') {
+        const p = clampPosition(s.ctxPos.left, s.ctxPos.top, el.offsetWidth || 430, 64);
+        el.style.left = `${p.left}px`;
+        el.style.top = `${p.top}px`;
+        el.style.right = 'auto';
+    } else {
+        el.style.left = '';
+        el.style.top = '';
+    }
+}
+
+function renderContextWindow() {
+    const el = document.getElementById('afa_ctx_window');
+    if (!el) return;
+    const prevScroll = el.querySelector?.('.afa-ctx-body')?.scrollTop || 0;
+
+    el.innerHTML = `
+        <div class="afa-ctx-header">
+            <div class="afa-ctx-drag" title="${escapeHtml(tr('ctxDragHint'))}">
+                <span class="afa-ctx-title">✦ ${escapeHtml(tr('ctxTitle'))} ── .✦</span>
+                <span class="afa-ctx-sub">${escapeHtml(tr('ctxDetachedHint'))}</span>
+            </div>
+            <button type="button" class="afa-close-btn afa-ctx-close" data-ctx-close="1" title="${escapeHtml(tr('closeHint'))}">✕</button>
+        </div>
+        <div class="afa-ctx-body">${buildContextMonitorHtml()}</div>
+        <div class="afa-resize-handle" title="${escapeHtml(tr('resizeHint'))}"></div>
+    `;
+
+    if (prevScroll > 0) {
+        const nextBody = el.querySelector?.('.afa-ctx-body');
+        if (nextBody) nextBody.scrollTop = prevScroll;
+    }
+    mountFieldTokenCounters(el);
+    paintContextWipeButton();
+    ctxRenderedFor = String(SillyTavern.getContext()?.chatId || '');
+}
+
+/**
+ * A reload shows the monitor before SillyTavern resolves which chat is open. This re-renders it
+ * once the chat really exists — but only when the answer changed, so it never fights the user.
+ */
+function refreshContextWindowIfStale() {
+    if (!isContextWindowOpen()) return;
+    const chatId = String(SillyTavern.getContext()?.chatId || '');
+    if (chatId === ctxRenderedFor) return;
+    renderContextWindow();
+}
+
+function paintContextWipeButton() {
+    const el = document.getElementById('afa_ctx_window');
+    const btn = el?.querySelector?.('[data-ctx-action="wipe-current"]');
+    if (!btn) return;
+    btn.textContent = ctxWipeArmed ? `⚠ ${tr('ctxWipeConfirm')}` : `🧹 ${tr('ctxWipeCurrent')}`;
+    btn.classList.toggle('is-armed', ctxWipeArmed);
+}
+
+function setContextWindowOpen(open, { persist = true } = {}) {
+    const el = document.getElementById('afa_ctx_window');
+    if (!el) return false;
+    if (open) {
+        if (!getSettings().enabled) return false;
+        el.classList.remove('afa-hidden');
+        ctxWipeArmed = false;
+        applyContextWindowPositions();
+        renderContextWindow();
+    } else {
+        el.classList.add('afa-hidden');
+        ctxWipeArmed = false;
+    }
+    if (persist) {
+        const s = getSettings();
+        s.ctxWindowOpen = Boolean(open);
+        saveSettings();
+    }
+    return true;
+}
+
+/** A plain toggle: no promises, no await, nothing to get stuck on. */
+function toggleContextWindow() {
+    return setContextWindowOpen(!isContextWindowOpen());
+}
+
+/** Opens/closes the monitor to match the settings without re-rendering it on every status tick. */
+function syncContextWindow() {
+    const el = document.getElementById('afa_ctx_window');
+    if (!el) return;
+    const s = getSettings();
+    if (!s.enabled || !s.ctxWindowOpen) {
+        el.classList.add('afa-hidden');
+        return;
+    }
+    const wasHidden = el.classList.contains('afa-hidden');
+    el.classList.remove('afa-hidden');
+    applyContextWindowPositions();
+    if (wasHidden) renderContextWindow();
+}
+
+async function handleContextAction(action) {
+    if (action !== 'wipe-current') ctxWipeArmed = false;
+
+    if (action === 'refresh') {
+        renderContextWindow();
+        return;
+    }
+
+    if (action === 'scan-lore') {
+        const expected = currentChatSignature();
+        loreBookCache.clear(); // manual diagnostics must read the current books, not a 45-second cache
+        const button = document.querySelector?.('[data-ctx-action="scan-lore"]');
+        if (button) button.disabled = true;
+        try {
+            await refreshLoreContext(getSettings(), getStoryState(), { reason: 'manual' });
+            // A late async load must not draw the old chat's results over the new one.
+            if (expected !== currentChatSignature()) return;
+            renderContextWindow();
+        } catch (err) {
+            console.warn("[Actave's Fiction Advise] Lore scan failed:", err);
+            if (button) button.disabled = false;
         }
-    };
+        return;
+    }
 
-    const onClick = async (e) => {
-        const el = e.target?.closest?.('[data-ctx-action]');
-        if (!el) return;
-        e.preventDefault();
-        const action = el.dataset.ctxAction;
+    if (action === 'clear-prompt') {
+        clearWiOutletBuffer();
+        clearDepthExtensionPrompt();
+        refreshPromptInjection();
+        notify('success', tr('toastPromptCleared'));
+        renderContextWindow();
+        return;
+    }
 
-        if (action !== 'wipe-current') wipeArmed = false;
+    if (action === 'purge-foreign') {
+        const removed = purgeForeignStores();
+        notify(removed > 0 ? 'success' : 'info', tr('toastForeignPurged', { count: removed }));
+        renderContextWindow();
+        return;
+    }
 
-        if (action === 'refresh') {
-            wipeArmed = false;
-            repaint();
+    if (action === 'wipe-current') {
+        if (!ctxWipeArmed) {
+            ctxWipeArmed = true;
+            paintContextWipeButton();
             return;
         }
-
-        if (action === 'clear-prompt') {
-            clearWiOutletBuffer();
-            clearDepthExtensionPrompt();
-            refreshPromptInjection();
-            notify('success', tr('toastPromptCleared'));
-            repaint();
-            return;
-        }
-
-        if (action === 'purge-foreign') {
-            const removed = purgeForeignStores();
-            notify(removed > 0 ? 'success' : 'info', tr('toastForeignPurged', { count: removed }));
-            repaint();
-            return;
-        }
-
-        if (action === 'wipe-current') {
-            if (!wipeArmed) {
-                wipeArmed = true;
-                relabelButtons();
-                return;
-            }
-            cancelCurrentGeneration({ silent: true });
-            wipeCurrentContainer();
-            clearWiOutletBuffer();
-            clearDepthExtensionPrompt();
-            clearPendingAdvice();
-            lastAutoProcessedKey = '';
-            refreshPromptInjection();
-            notify('success', tr('toastChatLedgerWiped'));
-            wipeArmed = false;
-            repaint();
-            renderDrawer();
-            updatePillContent();
-        }
-    };
-
-    sheet.addEventListener?.('click', onClick);
-    try {
-        const initialBd = getCurrentOutletBreakdown();
-        if (!initialBd.exact && initialBd.text) {
-            scheduleExactTokenRefresh(initialBd.text, repaint);
-        }
-        await openSheet({
-            title: tr('ctxTitle'),
-            bodyHtml: renderInner(),
-            confirmLabel: tr('btnClose'),
-            hideCancel: true,
-        });
-    } finally {
-        sheet.removeEventListener?.('click', onClick);
+        cancelCurrentGeneration({ silent: true });
+        wipeCurrentContainer();
+        clearWiOutletBuffer();
+        clearDepthExtensionPrompt();
+        clearPendingAdvice();
+        lastAutoProcessedKey = '';
+        refreshPromptInjection();
+        notify('success', tr('toastChatLedgerWiped'));
+        ctxWipeArmed = false;
+        // The monitor stays open and shows the wiped state; the main window repaints independently.
+        renderContextWindow();
         renderDrawer();
         updatePillContent();
     }
@@ -11176,7 +11729,11 @@ async function handleWindowClick(e) {
         }
 
         case 'open-context-monitor': {
-            await openContextMonitor();
+            if (!settings.enabled) {
+                notify('warning', tr('toastDisabled'));
+                break;
+            }
+            toggleContextWindow();
             break;
         }
 
@@ -12311,6 +12868,26 @@ function handleChatChanged() {
         // Re-bind the scoped bucket of the chat that is really open now
         getStoryState();
         reconcileTimelineWithChat();
+        // The lorebook binding belongs to the chat, so the picker must be repainted for the new one:
+        // it used to keep showing the previous chat's pins (and edit them under the new chat's name).
+        try {
+            // Only drop a digest that belongs to ANOTHER chat. This used to wipe unconditionally,
+            // and SillyTavern fires a late CHAT_CHANGED while a chat is still settling — which
+            // erased a digest the user had just scanned and painted the panel as “not scanned”.
+            const snapSig = loreSnapshot.chatKey;
+            if (snapSig && snapSig === sig) {
+                // ours, still valid for the chat that just settled
+            } else {
+                loreSnapshot = { text: '', tokens: 0, books: [], entries: 0, kinds: { constant: 0, key: 0, vector: 0 }, source: 'auto', at: 0, chatKey: null };
+            }
+            loreBookCache.clear();
+            if (document.getElementById('afa_ext_settings_body')) rerenderExtensionsPanel();
+            // The monitor is its own window now, so a chat switch must repaint it explicitly —
+            // it lives outside the main window's render cycle.
+            refreshContextWindowIfStale();
+        } catch {
+            // Panel not mounted
+        }
         refreshPromptInjection();
         try {
             renderDrawer();
@@ -12347,6 +12924,7 @@ function wireEvents() {
             });
             ensureAllUiMounted();
             refreshPromptInjection();
+            refreshContextWindowIfStale();
         });
     }
 
