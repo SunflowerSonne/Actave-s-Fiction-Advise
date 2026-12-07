@@ -7,7 +7,7 @@
 
 /* ================= Constants & Default Configuration ================= */
 
-const EXTENSION_VERSION = '1.17.2';
+const EXTENSION_VERSION = '1.17.4';
 const MODULE_NAME = 'actaves_fiction_advise';
 const EXTENSION_PROMPT_KEY = 'actaves_fiction_advise_prompt';
 const METADATA_KEY = 'actaves_fiction_advise_state_v1'; // Legacy flat container (v1.5 – v1.8.0)
@@ -339,10 +339,11 @@ const I18N = Object.freeze({
         noteScopeChat: 'this chat',
         noteScopeCharacter: 'this character',
         noteScopeHint_chat: 'Store this note in the chat that is open now. It is used only here and never travels to another chat.',
-        noteScopeHint_character: 'Store this note on the character card. It is used in every chat with this character.',
+        noteScopeHint_character: 'Store this note in this character\'s card — it is written into the card itself and used in every chat with this character.',
         noteScopeHint_shared: 'Store this note in the extension settings. It is used in every chat with every character.',
         noteScopeNeedsChat: 'This chat has not been saved yet, so there is nowhere to keep a note. Send one message and try again.',
-        noteScopeNeedsCharacter: 'Notes can be pinned to a character only when a character card is open.',
+        noteScopeNeedsCharacter: 'No character is open now. Select a character in the list — the note is kept on that character\'s card.',
+        toastNoteCardSaveFailed: 'The note could not be written into the character card. It will last for this session only.',
         noteSourceChat: 'this chat',
         noteSourceCharacter: 'this character',
         noteSourceShared: 'the shared note',
@@ -1054,10 +1055,11 @@ const I18N = Object.freeze({
         noteScopeChat: 'этот чат',
         noteScopeCharacter: 'этот персонаж',
         noteScopeHint_chat: 'Хранить заметку в открытом чате. Она действует только здесь и не переезжает в другие чаты.',
-        noteScopeHint_character: 'Хранить заметку в карточке персонажа. Она действует во всех чатах с этим персонажем.',
+        noteScopeHint_character: 'Хранить заметку в карточке персонажа — она записывается прямо в карточку и действует во всех чатах с этим персонажем.',
         noteScopeHint_shared: 'Хранить заметку в настройках расширения. Она действует во всех чатах со всеми персонажами.',
         noteScopeNeedsChat: 'Этот чат ещё не сохранён — заметке пока некуда записаться. Отправьте одно сообщение и повторите.',
-        noteScopeNeedsCharacter: 'Заметку можно закрепить за персонажем, только когда открыта его карточка.',
+        noteScopeNeedsCharacter: 'Сейчас персонаж не открыт. Выберите персонажа в списке — заметка хранится в его карточке.',
+        toastNoteCardSaveFailed: 'Не удалось записать заметку в карточку персонажа — она сохранится только до конца сеанса.',
         noteSourceChat: 'заметка этого чата',
         noteSourceCharacter: 'заметка персонажа',
         noteSourceShared: 'общая заметка',
@@ -1700,7 +1702,7 @@ const HELP_TIPS = Object.freeze({
         },
         note_scopes: {
             title: 'Where a note is stored',
-            body: 'Each of the two notes can live in one of three places, chosen by the row of buttons above it:\n• this chat — kept in the open chat only. It never travels to another chat.\n• this character — kept on the character card. It is used in every chat with this character.\n• shared — kept in the extension settings and used everywhere.\nThe most specific filled note wins: this chat → this character → shared. The line under the field always says which one is in force right now.\nA scope needs somewhere to write: a brand-new chat cannot hold a note until it has been saved once, and a character note needs an open character card.',
+            body: 'Each of the two notes can live in one of three places, chosen by the row of buttons above it:\n• this chat — kept in the open chat only. It never travels to another chat.\n• this character — kept on the character card. It is used in every chat with this character.\n• shared — kept in the extension settings and used everywhere.\nThe most specific filled note wins: this chat → this character → shared. The line under the field always says which one is in force right now.\nA scope needs somewhere to write: a brand-new chat cannot hold a note until it has been saved once, and a character note needs a character to be open — select one in the list, and the note is written into that character\'s card itself.',
         },
         scene_draft: {
             title: 'Drafting a scene from your own words',
@@ -1918,7 +1920,7 @@ const HELP_TIPS = Object.freeze({
         },
         note_scopes: {
             title: 'Где хранится заметка',
-            body: 'Каждая из двух заметок может лежать в одном из трёх мест — его выбирает ряд кнопок над полем:\n• этот чат — хранится только в открытом чате и не переезжает в другие чаты.\n• этот персонаж — хранится в карточке персонажа и действует во всех чатах с ним.\n• общая — хранится в настройках расширения и действует везде.\nПобеждает самая конкретная заполненная заметка: этот чат → этот персонаж → общая. Строка под полем всегда показывает, какая действует сейчас.\nОбласти нужно, куда записаться: новый чат не сможет хранить заметку, пока не сохранён хотя бы раз, а заметка персонажа требует открытой карточки.',
+            body: 'Каждая из двух заметок может лежать в одном из трёх мест — его выбирает ряд кнопок над полем:\n• этот чат — хранится только в открытом чате и не переезжает в другие чаты.\n• этот персонаж — хранится в карточке персонажа и действует во всех чатах с ним.\n• общая — хранится в настройках расширения и действует везде.\nПобеждает самая конкретная заполненная заметка: этот чат → этот персонаж → общая. Строка под полем всегда показывает, какая действует сейчас.\nОбласти нужно, куда записаться: новый чат не сможет хранить заметку, пока не сохранён хотя бы раз, а заметка персонажа требует, чтобы персонаж был открыт — выбери его в списке, и заметка запишется прямо в его карточку.',
         },
         scene_draft: {
             title: 'Сцена из твоих собственных слов',
@@ -4416,12 +4418,9 @@ function detectActiveLoreBooks() {
         if (chatBook) names.add(String(chatBook));
 
         const chid = ctx?.characterId;
-        let character = null;
-        if (chid !== undefined && chid !== null && chid !== '') {
-            character = typeof ctx?.getOneCharacter === 'function'
-                ? ctx.getOneCharacter(chid)
-                : ctx?.characters?.[chid];
-        }
+        // The character comes from SillyTavern's own list; see getActiveCharacter for why
+        // getContext().getOneCharacter must not be called here
+        const character = (chid !== undefined && chid !== null && chid !== '') ? ctx?.characters?.[chid] : null;
         const charBook = character?.data?.extensions?.world || character?.world;
         if (charBook) names.add(String(charBook));
     } catch {
@@ -6425,19 +6424,31 @@ function readChatNoteBinding() {
 }
 
 /**
+ * The character whose chat is open right now, taken straight from SillyTavern's own character list
+ * (`characters[characterId]`). Null on the character list screen, where nothing is selected, and
+ * in group chats, where there is no single character.
+ *
+ * `getContext().getOneCharacter` is NOT a lookup and must not be used as one: it takes an avatar
+ * file name, asks the server for that card and replaces the list entry — it returns no character.
+ * v1.17.0–v1.17.3 called it with a character id, which only produced a failed request on every
+ * repaint, and the "character" scope of the notes was never available.
+ */
+function getActiveCharacter() {
+    const context = SillyTavern.getContext();
+    const chId = context?.characterId;
+    if (chId === undefined || chId === null || chId === '') return null;
+    const character = context?.characters?.[chId];
+    return character && typeof character === 'object' ? character : null;
+}
+
+/**
  * Character-scoped notes live in the character card's own data (data.extensions), so they follow
  * the character wherever it is used. Returns the live binding object, or null when there is no
  * character to attach it to.
  */
 function getCharNoteBinding(createIfMissing = false) {
     try {
-        const context = SillyTavern.getContext();
-        const chId = context?.characterId;
-        if (chId === undefined || chId === null || chId === '') return null;
-        const character = typeof context.getOneCharacter === 'function'
-            ? context.getOneCharacter(chId)
-            : context.characters?.[chId];
-        const data = character?.data;
+        const data = getActiveCharacter()?.data;
         if (!data || typeof data !== 'object') return null;
         if (!data.extensions || typeof data.extensions !== 'object') {
             if (!createIfMissing) return null;
@@ -6452,6 +6463,63 @@ function getCharNoteBinding(createIfMissing = false) {
     } catch {
         return null;
     }
+}
+
+/* Writing a note into a character card. The card is a file on the server; the character in the
+ * browser's list is only a copy of it, so a note set there alone would vanish on the next reload.
+ * The note is written into the file through SillyTavern's own endpoint for changing a card
+ * (`/api/characters/merge-attributes`, the call SillyTavern itself uses to update one). The note is
+ * merged into `data.extensions`, so nothing else in the card is touched.
+ * Notes are typed, so the write waits NOTE_CARD_WRITE_DELAY after the last keystroke and is made
+ * at once when the field is left or the page is closed. */
+
+const NOTE_CARD_WRITE_DELAY = 900;
+
+/** Notes waiting to be written, by avatar file name: avatar → { note kind: text }. */
+const pendingCharacterNoteWrites = new Map();
+let characterNoteWriteTimer = null;
+
+function scheduleCharacterNoteWrite(avatarUrl, kind, text) {
+    const notes = pendingCharacterNoteWrites.get(avatarUrl) || {};
+    notes[kind] = text;
+    pendingCharacterNoteWrites.set(avatarUrl, notes);
+    if (characterNoteWriteTimer) clearTimeout(characterNoteWriteTimer);
+    characterNoteWriteTimer = setTimeout(() => {
+        characterNoteWriteTimer = null;
+        flushCharacterNoteWrites();
+    }, NOTE_CARD_WRITE_DELAY);
+}
+
+/** Sends every note that is waiting into its character card. Returns true when all of them were written. */
+async function flushCharacterNoteWrites() {
+    if (characterNoteWriteTimer) {
+        clearTimeout(characterNoteWriteTimer);
+        characterNoteWriteTimer = null;
+    }
+    const waiting = [...pendingCharacterNoteWrites.entries()];
+    if (!waiting.length) return true;
+    let allWritten = true;
+    for (const [avatarUrl, notes] of waiting) {
+        try {
+            const response = await fetch('/api/characters/merge-attributes', {
+                method: 'POST',
+                // keepalive: the write survives the page being closed right after it was asked for
+                headers: SillyTavern.getContext().getRequestHeaders(),
+                body: JSON.stringify({ avatar: avatarUrl, data: { extensions: { [NOTE_SCOPE_CHAT_KEY]: { ...notes } } } }),
+                keepalive: true,
+            });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            pendingCharacterNoteWrites.delete(avatarUrl);
+            logEvent('note.card-saved', { avatar: avatarUrl, fields: Object.keys(notes) });
+        } catch (err) {
+            // The note stays in memory for this session; it is asked for again on the next change
+            allWritten = false;
+            const message = String(err?.message || err).slice(0, 160);
+            logEvent('note.scope-failed', { scope: 'character', avatar: avatarUrl, message }, 'error');
+            notify('error', tr('toastNoteCardSaveFailed'));
+        }
+    }
+    return allWritten;
 }
 
 /**
@@ -6483,18 +6551,12 @@ function resolveDossierNote(kind, settings = null, { userName = 'User', charName
 function setDossierNote(kind, scope, value) {
     const text = cleanNoteText(value);
     if (scope === 'character') {
-        if (!getCharNoteBinding(true)) return false;
-        const binding = getCharNoteBinding(false);
-        if (!binding) return false;
-        if (text.trim()) binding[kind] = text;
-        else delete binding[kind];
-        try {
-            const context = SillyTavern.getContext();
-            if (typeof context.saveCharacterDebounced === 'function') context.saveCharacterDebounced();
-            else if (typeof context.saveCharacter === 'function') context.saveCharacter();
-        } catch {
-            // Non-fatal: the note is kept in memory for this session
-        }
+        const avatarUrl = getActiveCharacter()?.avatar;
+        const binding = getCharNoteBinding(true);
+        if (!avatarUrl || !binding) return false;
+        // An emptied note is stored as an empty text, which counts for nothing when notes are read
+        binding[kind] = text;
+        scheduleCharacterNoteWrite(avatarUrl, kind, text);
         logEvent('note.scope-set', { kind, scope, empty: !text.trim() });
         return true;
     }
@@ -7949,6 +8011,7 @@ let editingConnectionId = null;
 let pendingDeleteConnId = null;
 let statusListenerBound = false;
 let ctxEscapeBound = false;
+let noteFlushBound = false;
 let activeSheetCleanup = null;
 let tooltipListenersBound = false;
 let activeTooltipAnchor = null;
@@ -8343,7 +8406,8 @@ const noteScopeSelection = { charNote: 'shared', userNote: 'shared' };
 
 function isNoteScopeAvailable(scope) {
     if (scope === 'chat') return Boolean(String(SillyTavern.getContext()?.chatId || ''));
-    if (scope === 'character') return Boolean(getCharNoteBinding(false)) || getCharNoteBinding(true) !== null;
+    // A character can hold a note when one is open now and its card file is known
+    if (scope === 'character') return Boolean(getActiveCharacter()?.avatar);
     return true;
 }
 
@@ -8994,6 +9058,12 @@ function bindSettingsPanelEvents() {
         }
     }, true);
 
+    // A note typed into a character card is written shortly after the last keystroke; leaving the
+    // field writes it at once
+    body.addEventListener('focusout', (e) => {
+        if (e.target?.dataset?.noteArea) flushCharacterNoteWrites();
+    });
+
     body.addEventListener('input', (e) => {
         const target = e.target;
         if (!target) return;
@@ -9270,15 +9340,7 @@ function bindSettingsPanelEvents() {
 
             case 'log-clear': {
                 extOpenSections.diagnostics = true;
-                const okClear = await openSheet({
-                    title: tr('modalClearLogTitle'),
-                    bodyHtml: `<div class="afa-psyche-prose">${escapeHtml(tr('modalClearLogBody'))}</div>`,
-                    confirmLabel: tr('btnClearLog'),
-                });
-                if (!okClear) break;
-                clearActionLog();
-                notify('info', tr('toastLogCleared'));
-                rerenderExtensionsPanel();
+                await clearActionLogWithConfirm();
                 break;
             }
 
@@ -10016,6 +10078,8 @@ function mountGlobalUI() {
 
             win.addEventListener('keydown', (e) => {
                 if (e.key === 'Escape') {
+                    // A confirmation shown by SillyTavern itself owns the Esc key while it is open
+                    if (externalConfirmOpen) return;
                     e.stopPropagation();
                     hideTooltip();
                     // Topmost first: a dialog, then the window lying over this one, then this window itself
@@ -10038,12 +10102,19 @@ function mountGlobalUI() {
     // The Context Monitor and the Token Inspector: windows of their own, stacked above the main window
     mountOverlayWindows();
 
+    // A note still waiting to be written into a character card goes out at once when the page closes
+    if (!noteFlushBound && typeof globalThis.addEventListener === 'function') {
+        noteFlushBound = true;
+        globalThis.addEventListener('pagehide', () => { flushCharacterNoteWrites(); });
+    }
+
     // Esc closes the topmost overlay window wherever the focus happens to be, and nothing else closes
     // with it. (A dialog in the main window takes precedence: the windows are hidden while one is open.)
+    // A confirmation shown by SillyTavern itself is left alone: that Esc closes the pop-up, not a window.
     if (!ctxEscapeBound && typeof document.addEventListener === 'function') {
         ctxEscapeBound = true;
         document.addEventListener('keydown', (e) => {
-            if (e.key !== 'Escape') return;
+            if (e.key !== 'Escape' || externalConfirmOpen) return;
             const overlay = topmostOverlayKey();
             if (!overlay) return;
             e.stopPropagation();
@@ -10218,6 +10289,69 @@ function openSheet({ title, bodyHtml, confirmLabel = null, cancelLabel = null, h
             }
         };
     });
+}
+
+/* ================= Confirmation outside the floating window =================
+ * An action that lives in the Extensions panel must not ask for a confirmation inside the floating
+ * window: the window may well be closed, and a dialog inside a closed window is invisible — the
+ * button that opened it then looks dead. Such a confirmation is shown by SillyTavern itself, as
+ * its own pop-up in the middle of the screen. The browser's own dialog is the fallback. */
+
+/** True while SillyTavern's own confirmation is on screen: the Esc key belongs to it alone. */
+let externalConfirmOpen = false;
+
+/**
+ * Asks for a confirmation outside the floating window.
+ * @param {{title: string, bodyHtml?: string, confirmLabel?: string|null, cancelLabel?: string|null}} opts
+ * @returns {Promise<boolean>} true only when the user confirmed
+ */
+async function confirmOutsideWindow({ title, bodyHtml = '', confirmLabel = null, cancelLabel = null }) {
+    const ctx = SillyTavern?.getContext?.() || {};
+    if (typeof ctx.callGenericPopup === 'function') {
+        externalConfirmOpen = true;
+        try {
+            // Only the labels that exist go into the options: an undefined one would erase the default.
+            // The options are the fourth argument of SillyTavern's callGenericPopup (1.12.0 and later).
+            const options = {};
+            if (confirmLabel) options.okButton = confirmLabel;
+            if (cancelLabel) options.cancelButton = cancelLabel;
+            const result = await ctx.callGenericPopup(
+                `<h3>✦ ${escapeHtml(title)} ── .✦</h3>${bodyHtml}`,
+                ctx.POPUP_TYPE?.CONFIRM ?? 2,
+                '',
+                options,
+            );
+            // "Yes" was `true` in older SillyTavern and is `1` since; a cancel (Esc, No) is neither
+            return result === true || result === 1;
+        } catch (err) {
+            // The pop-up could not be shown (an older SillyTavern, or a changed API): ask the plain way
+            logEvent('ui.confirm_failed', { message: String(err?.message || err) }, 'warn');
+        } finally {
+            externalConfirmOpen = false;
+        }
+    }
+
+    if (typeof globalThis.confirm !== 'function') return false;
+    const plainBody = String(bodyHtml).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+    return Boolean(globalThis.confirm(`${title}\n\n${plainBody}`));
+}
+
+/** «Clear the log» in the Extensions panel. The confirmation is not shown in the floating window. */
+async function clearActionLogWithConfirm() {
+    // The panel's buttons are upper-cased by the stylesheet; SillyTavern's pop-up is not, so the
+    // label is given its capital letter here
+    const label = tr('btnClearLog');
+    const ok = await confirmOutsideWindow({
+        title: tr('modalClearLogTitle'),
+        bodyHtml: `<div class="afa-psyche-prose">${escapeHtml(tr('modalClearLogBody'))}</div>`,
+        confirmLabel: label.charAt(0).toUpperCase() + label.slice(1),
+        cancelLabel: tr('btnCancel'),
+    });
+    if (!ok) return false;
+    clearActionLog();
+    notify('info', tr('toastLogCleared'));
+    rerenderExtensionsPanel();
+    return true;
 }
 
 /* ================= Main Window Renderer (4 Story Tabs) ================= */

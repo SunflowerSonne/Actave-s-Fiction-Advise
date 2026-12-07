@@ -58,8 +58,15 @@ const context = {
     getWorldInfoNames: () => (lore.names.length ? [...lore.names] : Object.keys(lore.books)),
     loadWorldInfo: async (name) => (lore.books[name] ? { entries: lore.books[name] } : null),
     get powerUserSettings() { return { world_info: { globalSelect: lore.globalSelect } }; },
-    getOneCharacter: (id) => (lore.character && String(id) === String(state.characterId) ? lore.character : null),
     generateRaw: async () => state.nextRaw || '{"momentum":"continuous"}',
+    // SillyTavern exposes its live character list and the index of the open character. There is NO
+    // lookup by id: getContext().getOneCharacter takes an avatar FILE NAME, asks the server for that
+    // card and replaces the list entry — it returns nothing. The stub has the same shape, so a wrong
+    // use of the context fails here too.
+    get characters() {
+        if (state.characterId === null || state.characterId === undefined) return [];
+        return Object.assign([], { [state.characterId]: lore.character });
+    },
 };
 
 globalThis.SillyTavern = { getContext: () => context };
@@ -115,6 +122,9 @@ globalThis.__AFA__ = {
     isTokenWindowOpen, setTokenWindowOpen, toggleTokenWindow, buildTokenWindowBodyHtml, applyTokenWindowControl,
     renderDossierNoteHtml, buildActionLogViewHtml, renderExtensionsControlCenterHtml, extractJsonObject,
     callWorkerLLMJson, callWorkerLLM, stripJsonComments, quoteJsonKeys, singleToDoubleQuotes, sliceBalancedJson,
+    confirmOutsideWindow, clearActionLogWithConfirm, tr,
+    flushCharacterNoteWrites, isNoteScopeAvailable, getActiveCharacter,
+    get externalConfirmOpen() { return externalConfirmOpen; },
 };`;
 
 vm.runInThisContext(hooked, { filename: 'index.js' });
@@ -1210,15 +1220,19 @@ function mountFakeDom(elements, mainLayer = '3050') {
         }
     });
 
-    /* 21b. author notes can be pinned to a chat or a character (v1.17.0) */
+    /* 21b. author notes can be pinned to a chat or a character (v1.17.0; writing into the card fixed in v1.17.4) */
     await test('author notes can be pinned to one chat or one character instead of travelling everywhere', async () => {
         freshChat('Aria - notes A', '0', 'Aria', 'The lamp is lit.');
         const context = SillyTavern.getContext();
         const originalFields = context.getCharacterCardFields;
         context.getCharacterCardFields = () => ({ description: 'Aria, a lighthouse keeper.' });
-        const originalGetOne = context.getOneCharacter;
-        const card = { data: { extensions: {} } };
-        context.getOneCharacter = () => card;
+        const originalCharacter = lore.character;
+        // The open character as SillyTavern keeps it in its list: the card data and the card's file name
+        const card = { avatar: 'Aria.png', name: 'Aria', data: { extensions: {} } };
+        lore.character = card;
+        const writes = [];
+        const originalFetch = globalThis.fetch;
+        globalThis.fetch = async (url, init) => { writes.push({ url, body: JSON.parse(init.body), keepalive: init.keepalive }); return { ok: true }; };
 
         try {
             const cfg = A.getSettings();
@@ -1249,9 +1263,25 @@ function mountFakeDom(elements, mainLayer = '3050') {
             assert.ok(otherChat.includes('Shared note about Aria.'), 'the chat note does NOT travel to another chat');
             assert.ok(!otherChat.includes('Chat-only note.'), 'no trace of the first chat\'s note here');
 
-            // a character note is used in every chat of this character, and loses only to a chat note
+            // a character note is used in every chat of this character, and loses only to a chat note.
+            // THE BUG (v1.17.0–v1.17.3): the character was looked up through getOneCharacter, which is not
+            // a lookup at all, so this scope was never available in a real SillyTavern
+            assert.strictEqual(A.isNoteScopeAvailable('character'), true, 'the character scope is available as soon as a character is open');
             assert.ok(A.setDossierNote('charNote', 'character', 'Character-wide note.'), 'character note saved');
             assert.strictEqual(card.data.extensions.afa_dossier_notes.charNote, 'Character-wide note.', 'character note lives in the card');
+
+            // …and it is written into the card file through SillyTavern's own endpoint for changing a card
+            // (typing waits a moment; the write can be asked for at once)
+            assert.strictEqual(writes.length, 0, 'the write waits for a pause in typing');
+            assert.strictEqual(await A.flushCharacterNoteWrites(), true, 'one write went out');
+            assert.strictEqual(writes.length, 1);
+            assert.deepStrictEqual(writes[0], {
+                url: '/api/characters/merge-attributes',
+                body: { avatar: 'Aria.png', data: { extensions: { afa_dossier_notes: { charNote: 'Character-wide note.' } } } },
+                keepalive: true,
+            }, 'merged into data.extensions of that character\'s card and nothing else');
+            assert.ok(A.getActionLog().some((e) => e.type === 'note.card-saved'), 'and the write is on the action log');
+
             assert.ok(A.getCharacterSummary({ settings: cfg, ...who }).includes('Character-wide note.'), 'character note is in force where there is no chat note');
 
             switchChat({ chatId: 'Aria - notes A', characterId: '0', name2: 'Aria', chat: state.chat });
@@ -1263,6 +1293,8 @@ function mountFakeDom(elements, mainLayer = '3050') {
             assert.ok(noteIn().includes('Character-wide note.'), 'character note takes over');
             assert.ok(A.setDossierNote('charNote', 'character', ''), 'character note removed');
             assert.ok(noteIn().includes('Shared note about Aria.'), 'shared note takes over');
+            await A.flushCharacterNoteWrites();
+            assert.strictEqual(writes.at(-1).body.data.extensions.afa_dossier_notes.charNote, '', 'and the card is told that the note is now empty');
 
             // the two notes are independent
             assert.ok(A.setDossierNote('userNote', 'chat', '{{user}} hides the passport.'), 'user note pinned to the chat');
@@ -1278,7 +1310,99 @@ function mountFakeDom(elements, mainLayer = '3050') {
             state.chatId = savedChatId;
         } finally {
             context.getCharacterCardFields = originalFields;
-            context.getOneCharacter = originalGetOne;
+            lore.character = originalCharacter;
+            globalThis.fetch = originalFetch;
+            await A.flushCharacterNoteWrites();
+        }
+    });
+
+    /* 21c. THE BUG of v1.17.0–v1.17.3: the "character" scope of a note was never available in a real
+       SillyTavern, because the character was looked up through getOneCharacter — which is not a lookup */
+    await test('a note can be pinned to the character the moment one is open, and it reaches the card file', async () => {
+        const src = fs.readFileSync(path.join(__dirname, 'index.js'), 'utf8');
+        // getOneCharacter takes an avatar FILE NAME, asks the server for that card and returns nothing.
+        // Calling it with a character id (as the extension did) only produced a failed request.
+        assert.ok(!/getOneCharacter\(/.test(src), 'nothing calls getOneCharacter any more: it is not a lookup');
+        assert.ok(/context\?\.characters\?\.\[chId\]/.test(src), 'the open character comes from SillyTavern\'s own list');
+        // The old "save" never ran: SillyTavern's context has no saveCharacter / saveCharacterDebounced
+        assert.ok(!/saveCharacterDebounced|context\.saveCharacter\b/.test(src), 'and nothing waits for a character-save function that does not exist');
+
+        const originalCharacter = lore.character;
+        const originalFetch = globalThis.fetch;
+        const originalError = globalThis.toastr.error;
+        const toasts = [];
+        globalThis.toastr.error = (msg) => toasts.push(msg);
+        const requests = [];
+        let answer = () => ({ ok: true });
+        globalThis.fetch = async (url, init) => { requests.push({ url, init }); return answer(); };
+        try {
+            // On the character list screen nothing is open: there is no character to pin a note to
+            freshChat('Aria - pin', '0', 'Aria', 'Hello.');
+            lore.character = null;
+            assert.strictEqual(A.isNoteScopeAvailable('character'), false, 'no open character, no character scope');
+            assert.ok(!A.setDossierNote('charNote', 'character', 'Nowhere to go.'), 'nothing is stored then');
+
+            // A character is open: the scope is there at once — no card has to be "opened" in addition
+            const card = { avatar: 'Aria.png', name: 'Aria', data: { name: 'Aria', description: 'keeper' } };
+            lore.character = card;
+            assert.strictEqual(A.isNoteScopeAvailable('character'), true, 'the scope is available the moment a character is open');
+
+            // Typing: every keystroke updates the note at once, and one write carries the last text
+            A.setDossierNote('userNote', 'character', 'k');
+            A.setDossierNote('userNote', 'character', 'ke');
+            A.setDossierNote('userNote', 'character', 'Keeps a diary.');
+            assert.strictEqual(A.resolveDossierNote('userNote', A.getSettings(), {}).source, 'character', 'the note is in force while it is typed');
+            assert.strictEqual(requests.length, 0, 'nothing is sent while the user is typing');
+            assert.strictEqual(await A.flushCharacterNoteWrites(), true);
+            assert.strictEqual(requests.length, 1, 'one write for three keystrokes');
+            const sent = JSON.parse(requests[0].init.body);
+            assert.deepStrictEqual(sent, { avatar: 'Aria.png', data: { extensions: { afa_dossier_notes: { userNote: 'Keeps a diary.' } } } }, 'with the last text, merged into data.extensions only');
+            assert.strictEqual(requests[0].init.method, 'POST');
+            assert.strictEqual(requests[0].url, '/api/characters/merge-attributes');
+            assert.strictEqual(A.resolveDossierNote('userNote', A.getSettings(), {}).text, 'Keeps a diary.');
+
+            // The card keeps its other fields: the note was added beside them, not over them
+            assert.strictEqual(card.data.description, 'keeper');
+            assert.deepStrictEqual(card.data.extensions.afa_dossier_notes, { userNote: 'Keeps a diary.' });
+
+            // A write carries only what changed; SillyTavern merges it into the card beside the notes
+            // that are already there, so the rest of the card is never rewritten from a stale copy
+            A.setDossierNote('charNote', 'character', 'Quiet.');
+            assert.strictEqual(await A.flushCharacterNoteWrites(), true);
+            assert.deepStrictEqual(JSON.parse(requests[1].init.body).data.extensions.afa_dossier_notes, { charNote: 'Quiet.' });
+            assert.deepStrictEqual(card.data.extensions.afa_dossier_notes, { userNote: 'Keeps a diary.', charNote: 'Quiet.' }, 'both notes are on the character');
+
+            // The card cannot be written (an older SillyTavern, a read-only folder): said out loud, and
+            // the note is not lost for this session
+            answer = () => ({ ok: false, status: 500 });
+            A.setDossierNote('charNote', 'character', 'Read-only.');
+            assert.strictEqual(await A.flushCharacterNoteWrites(), false, 'the write did not go through');
+            assert.ok(toasts.some((t) => t.includes(A.tr('toastNoteCardSaveFailed'))), 'the user is told');
+            assert.ok(A.getActionLog().some((e) => e.type === 'note.scope-failed' && e.level === 'error'), 'and it is on the action log');
+            assert.strictEqual(A.resolveDossierNote('charNote', A.getSettings(), {}).text, 'Read-only.', 'the note still works in this session');
+
+            // …and is asked for again on the next write, which now succeeds
+            answer = () => ({ ok: true });
+            assert.strictEqual(await A.flushCharacterNoteWrites(), true, 'the pending note went out');
+            assert.strictEqual(JSON.parse(requests.at(-1).init.body).data.extensions.afa_dossier_notes.charNote, 'Read-only.');
+
+            // A network error is reported the same way
+            answer = () => { throw new Error('network down'); };
+            A.setDossierNote('userNote', 'character', '');
+            assert.strictEqual(await A.flushCharacterNoteWrites(), false);
+            assert.ok(A.getActionLog().some((e) => e.type === 'note.scope-failed' && e.data.message === 'network down'), 'the reason is on the log');
+
+            // A group chat has no single character: no character scope there either
+            lore.character = null;
+            assert.strictEqual(A.isNoteScopeAvailable('character'), false);
+        } finally {
+            lore.character = originalCharacter;
+            globalThis.fetch = originalFetch;
+            globalThis.toastr.error = originalError;
+            answer = () => ({ ok: true });
+            await A.flushCharacterNoteWrites();
+            A.getSettings().charNote = '';
+            A.getSettings().userNote = '';
         }
     });
 
@@ -1823,7 +1947,7 @@ function mountFakeDom(elements, mainLayer = '3050') {
             assert.strictEqual(ctx.style.left, `${300 + Math.round((690 - 430) / 2)}px`, 'and puts the monitor back over the main window');
 
             // Esc closes the topmost window wherever the focus is, and swallows the key so nothing else closes with it
-            assert.ok(/addEventListener\('keydown', \(e\) => \{\s*if \(e\.key !== 'Escape'\) return;\s*const overlay = topmostOverlayKey\(\);\s*if \(!overlay\) return;\s*e\.stopPropagation\(\);\s*setOverlayOpen\(overlay, false\);\s*\}, true\);/u.test(src),
+            assert.ok(/addEventListener\('keydown', \(e\) => \{\s*if \(e\.key !== 'Escape' \|\| externalConfirmOpen\) return;\s*const overlay = topmostOverlayKey\(\);\s*if \(!overlay\) return;\s*e\.stopPropagation\(\);\s*setOverlayOpen\(overlay, false\);\s*\}, true\);/u.test(src),
                 'a document-level Esc handler closes the topmost window first');
             // …and Esc inside a window closes that window
             assert.ok(/el\.addEventListener\('keydown', \(e\) => \{\s*if \(e\.key === 'Escape'\) \{\s*e\.stopPropagation\(\);\s*setOverlayOpen\(key, false\);/u.test(src), 'the window\'s own Esc handler closes it');
@@ -2112,6 +2236,107 @@ function mountFakeDom(elements, mainLayer = '3050') {
         assert.ok(!/data-pref-num="charDossierTokens"/.test(panel), 'the dossier budget fields are gone');
         assert.ok(/data-note-scope="chat"/.test(panel) && /data-note-scope="character"/.test(panel) && /data-note-scope="shared"/.test(panel),
             'notes offer chat, character and shared scopes');
+    });
+
+    /* 37. the log is cleared from the Extensions panel, so it is confirmed outside the floating window (v1.17.3) */
+    await test('clearing the action log from the Extensions panel is confirmed outside the floating window', async () => {
+        const src = fs.readFileSync(path.join(__dirname, 'index.js'), 'utf8');
+        // THE BUG: the confirmation was a dialog inside the floating window, far from its button —
+        // and invisible whenever the window was closed, which made the button look dead
+        const caseStart = src.indexOf("case 'log-clear': {");
+        assert.ok(caseStart > 0, 'the clear button is where we think it is');
+        const caseBody = src.slice(caseStart, src.indexOf("case 'scan-lore': {", caseStart));
+        assert.ok(!/openSheet\(/.test(caseBody), 'the clear button no longer confirms inside the floating window');
+        assert.ok(/clearActionLogWithConfirm\(\)/.test(caseBody), 'it asks elsewhere');
+        const confirmSrc = src.slice(src.indexOf('async function confirmOutsideWindow('), src.indexOf('function renderDrawer('));
+        assert.ok(confirmSrc.length > 0 && !/afa_sheet|afa_window|openSheet/.test(confirmSrc), 'and the confirmation has nothing to do with the floating window');
+        // The other confirmations, the ones started inside the window, are untouched
+        for (const name of ['reset-state', 'delete-thread', 'import-state']) {
+            const at = src.indexOf(`case '${name}': {`);
+            assert.ok(at > 0 && /openSheet\(/.test(src.slice(at, at + 600)), `"${name}" still confirms inside the window, where its button is`);
+        }
+
+        const ctx = SillyTavern.getContext();
+        const nativeConfirm = globalThis.confirm;
+        const nativeCalls = [];
+        const popup = { calls: [], answer: 1 };
+        const types = () => A.getActionLog().map((e) => e.type);
+        // SillyTavern 1.12.13 and later: numbers, "cancelled" is null
+        ctx.POPUP_TYPE = { CONFIRM: 2 };
+        ctx.POPUP_RESULT = { AFFIRMATIVE: 1, NEGATIVE: 0, CANCELLED: null };
+        ctx.callGenericPopup = async (...args) => { popup.calls.push(args); return popup.answer; };
+        globalThis.confirm = (msg) => { nativeCalls.push(msg); return true; };
+        try {
+            // SillyTavern's own pop-up asks, and only "yes" clears
+            popup.answer = 1;
+            A.logEvent('test.before_clear', { n: 1 });
+            assert.strictEqual(await A.clearActionLogWithConfirm(), true, 'confirmed');
+            assert.deepStrictEqual(types(), ['log.cleared'], 'the log is cleared and says so once');
+            assert.strictEqual(popup.calls.length, 1, 'asked once');
+            assert.strictEqual(popup.calls[0].length, 4, 'called the way SillyTavern 1.12.0 and later define it: (content, type, input, options)');
+            const [text, type, inputValue, options] = popup.calls[0];
+            assert.strictEqual(type, 2, 'as a confirmation');
+            assert.strictEqual(inputValue, '', 'with no input value');
+            assert.ok(text.includes(A.tr('modalClearLogTitle')), 'naming the action');
+            assert.ok(text.includes(A.tr('modalClearLogBody')), 'and explaining it');
+            const clearLabel = A.tr('btnClearLog');
+            assert.deepStrictEqual(options, { okButton: clearLabel.charAt(0).toUpperCase() + clearLabel.slice(1), cancelButton: A.tr('btnCancel') },
+                'the same buttons as the old dialog, the label with its capital letter');
+            assert.deepStrictEqual(nativeCalls, [], 'the browser dialog stays out of it');
+
+            // "No" — the button or Esc — leaves the log alone, whatever shape the answer has
+            for (const answer of [0, false, null, undefined, -1]) {
+                popup.answer = answer;
+                assert.strictEqual(await A.clearActionLogWithConfirm(), false, `declined (${String(answer)})`);
+                assert.deepStrictEqual(types(), ['log.cleared'], 'the log is untouched');
+            }
+
+            // SillyTavern 1.12.0 answered "yes" with `true` and exposed no POPUP_RESULT to the context
+            delete ctx.POPUP_RESULT;
+            for (const answer of [true, 1]) {
+                popup.answer = answer;
+                assert.strictEqual(await A.clearActionLogWithConfirm(), true, `confirmed (${String(answer)})`);
+            }
+            popup.answer = undefined;
+            assert.strictEqual(await A.clearActionLogWithConfirm(), false, 'and its "cancelled" (undefined) is not a "yes"');
+
+            // While the pop-up is open, the Esc key belongs to it — not to the windows of this extension
+            let release = null;
+            ctx.callGenericPopup = () => new Promise((resolve) => { release = resolve; });
+            const pending = A.clearActionLogWithConfirm();
+            assert.strictEqual(A.externalConfirmOpen, true, 'the extension leaves Esc alone meanwhile');
+            release(1);
+            assert.strictEqual(await pending, true);
+            assert.strictEqual(A.externalConfirmOpen, false, 'and takes Esc back afterwards');
+
+            // An older SillyTavern without the pop-up: the browser's own dialog
+            delete ctx.callGenericPopup;
+            globalThis.confirm = (msg) => { nativeCalls.push(msg); return false; };
+            assert.strictEqual(await A.clearActionLogWithConfirm(), false, 'declined in the browser dialog');
+            globalThis.confirm = (msg) => { nativeCalls.push(msg); return true; };
+            assert.strictEqual(await A.clearActionLogWithConfirm(), true, 'confirmed in the browser dialog');
+            assert.strictEqual(nativeCalls.length, 2, 'asked twice');
+            assert.ok(nativeCalls[1].startsWith(A.tr('modalClearLogTitle')) && nativeCalls[1].includes(A.tr('modalClearLogBody')) && !/<[a-z]/i.test(nativeCalls[1]),
+                'as plain text, without markup');
+
+            // A pop-up that fails to open falls back to the browser dialog instead of a dead button
+            ctx.callGenericPopup = async () => { throw new Error('pop-up API changed'); };
+            globalThis.confirm = (msg) => { nativeCalls.push(msg); return false; };
+            assert.strictEqual(await A.clearActionLogWithConfirm(), false, 'the browser dialog takes over (declined here)');
+            assert.deepStrictEqual(types(), ['log.cleared', 'ui.confirm_failed'], 'and the failure is on the log');
+
+            // Nowhere to ask at all: nothing is deleted
+            delete ctx.callGenericPopup;
+            globalThis.confirm = undefined;
+            assert.strictEqual(await A.clearActionLogWithConfirm(), false, 'without any way to ask, the answer is no');
+            assert.strictEqual(A.externalConfirmOpen, false);
+        } finally {
+            delete ctx.callGenericPopup;
+            delete ctx.POPUP_TYPE;
+            delete ctx.POPUP_RESULT;
+            globalThis.confirm = nativeConfirm;
+            A.clearActionLog();
+        }
     });
 
     /* report */
