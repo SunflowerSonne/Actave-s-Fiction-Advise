@@ -152,86 +152,118 @@
     display: none !important;
 }
 
-/* --- Context Monitor panel (v1.17.0) ---
-   A collapsible panel at the very top of the main window body, above the tabs. It replaced the
-   detached window of v1.16.4, which could drift under other panels and had to be hunted for. */
-.afa-ctx-panel {
-    flex: 0 0 auto;
-    margin: 0 0 8px;
-    border: 1px solid rgba(168, 190, 230, 0.22);
-    border-left: 2px solid rgba(168, 190, 230, 0.42);
-    border-radius: 4px 11px 5px 4px;
-    background: rgba(14, 16, 22, 0.52);
-    overflow: hidden;
-}
-
-.afa-ctx-panel-head {
+/* --- Overlay windows: on top of the main window ---
+   Windows of their own, opened from the main window's header: the Context Monitor (👁) and the
+   Token Inspector (⚡). They are stacked ABOVE the main window (.afa-window is 3050): the monitor
+   used to sit at 3045, which is why it showed up behind the main window whenever the two
+   overlapped. index.js raises them further when needed (see ensureOverlayOnTop).
+   Where they open is decided in index.js (applyOverlayPositions): over the main window. */
+.afa-overlay-window {
+    position: fixed;
+    left: calc(50vw - 215px);
+    top: 12vh;
+    width: 430px;
+    height: min(76vh, 620px);
+    min-width: 320px;
+    min-height: 240px;
+    max-width: calc(100vw - 16px);
+    max-height: calc(100vh - 16px);
+    z-index: 3060;
     display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    padding: 7px 12px;
-    background: transparent;
-    border: none;
-    color: inherit;
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-    user-select: none;
-}
-
-.afa-ctx-panel-head:hover {
-    background: rgba(168, 190, 230, 0.06);
-}
-
-.afa-ctx-chevron {
-    display: inline-block;
-    font-size: 11px;
-    color: rgba(168, 190, 230, 0.8);
-    transition: transform 0.15s ease;
-}
-
-.afa-ctx-chevron.is-open {
-    transform: rotate(90deg);
-}
-
-.afa-ctx-panel-sub {
-    font-size: 11.4px;
-    font-style: italic;
-    color: rgba(198, 203, 220, 0.55);
-    white-space: nowrap;
+    flex-direction: column;
+    background: linear-gradient(176deg, rgba(18, 20, 26, 0.97), rgba(9, 10, 14, 0.98));
+    border-left: 2px solid rgba(168, 190, 230, 0.34);
+    border-top: 1px solid rgba(210, 214, 238, 0.16);
+    border-right: 1px solid rgba(210, 214, 238, 0.10);
+    border-bottom: 1px solid rgba(210, 214, 238, 0.08);
+    border-radius: 3px 11px 5px 13px;
+    box-shadow: 0 22px 58px rgba(0, 0, 0, 0.62);
+    backdrop-filter: blur(16px);
+    color: rgba(225, 228, 240, 0.82);
+    font-family: 'Literata', Georgia, 'Times New Roman', serif;
+    font-size: 14px;
+    line-height: 1.5;
     overflow: hidden;
-    text-overflow: ellipsis;
+}
+
+.afa-overlay-window.afa-hidden,
+.afa-overlay-window.afa-overlay-suppressed {
+    display: none !important;
+}
+
+.afa-overlay-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 40px 8px 14px;
+    border-bottom: 1px solid rgba(210, 214, 238, 0.09);
+    background: rgba(14, 15, 20, 0.62);
+    flex-shrink: 0;
+    position: relative;
+    user-select: none;
+    cursor: grab;
+}
+
+.afa-overlay-header:active {
+    cursor: grabbing;
+}
+
+.afa-overlay-drag {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
     min-width: 0;
 }
 
-.afa-ctx-panel-body {
-    padding: 0 10px 10px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    border-top: 1px solid rgba(210, 214, 238, 0.08);
+.afa-overlay-title {
+    font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-size: 10.5px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: rgba(168, 190, 230, 0.92);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
-.afa-ctx-panel-body > * {
+.afa-overlay-sub {
+    font-size: 11px;
+    font-style: italic;
+    color: rgba(198, 203, 220, 0.5);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.afa-overlay-close {
+    position: absolute;
+    top: 6px;
+    right: 8px;
+}
+
+.afa-overlay-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 12px 14px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.afa-overlay-body > * {
     flex: 0 0 auto;
 }
 
-.afa-ctx-panel-toolbar {
+.afa-ctx-actions {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: 12px;
-    padding: 7px 2px 0;
-}
-
-/* The content is the old monitor's markup: tighter padding inside the main window */
-.afa-ctx-panel-body .afa-psyche-card {
-    margin: 0;
-}
-
-.afa-ctx-panel-body .afa-code-block {
-    max-height: 150px;
+    gap: 8px;
+    padding: 10px 0 12px;
+    margin-top: auto;
+    border-top: 1px solid rgba(210, 214, 238, 0.08);
 }
 
 .afa-ghost-btn.is-active {
@@ -426,6 +458,27 @@
     min-width: 15ch;
     text-align: center;
     border-left: 2px solid transparent;
+}
+
+/* The shield pill names both states — "Защита от спойлеров" and "Соавтор" — and only one is visible.
+ * Both labels sit in the same grid cell, so the pill is always as wide as the longer one: switching
+ * the shield changes the words without moving anything else in the header. */
+.afa-ctrl-pill.afa-pill-shield {
+    display: inline-grid;
+}
+
+.afa-ctrl-pill.afa-pill-shield .afa-pill-alt {
+    grid-area: 1 / 1;
+    white-space: nowrap;
+}
+
+.afa-ctrl-pill.afa-pill-shield .afa-pill-alt.is-hidden {
+    visibility: hidden;
+}
+
+.afa-tok-pill.is-active {
+    border-color: rgba(168, 190, 230, 0.55);
+    box-shadow: 0 0 0 1px rgba(168, 190, 230, 0.28) inset;
 }
 
 /* --- Quiet Editorial Buttons & Pills --- */

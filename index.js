@@ -7,7 +7,7 @@
 
 /* ================= Constants & Default Configuration ================= */
 
-const EXTENSION_VERSION = '1.17.0';
+const EXTENSION_VERSION = '1.17.2';
 const MODULE_NAME = 'actaves_fiction_advise';
 const EXTENSION_PROMPT_KEY = 'actaves_fiction_advise_prompt';
 const METADATA_KEY = 'actaves_fiction_advise_state_v1'; // Legacy flat container (v1.5 – v1.8.0)
@@ -101,10 +101,17 @@ const DEFAULT_SETTINGS = Object.freeze({
     windowPos: null,
     windowSize: null,
     pillPos: null,
-    // v1.16.4 and earlier: the Context Monitor was a detached window. The old flag is still declared so
-    // that settings files written by those versions keep parsing, but it is no longer read anywhere.
+    // Context Monitor (v1.17.1): a separate window that opens ON TOP of the main window.
+    // ctxWindowOpen is a legacy flag from v1.16.4 (kept so old settings files parse; no longer read —
+    // the monitor is opened with the 👁 button and closed with ✕, Esc or the same button).
+    // ctxPos is the user's own placement: { left, top, free: true }. Without it the monitor is anchored
+    // over the main window every time it opens.
     ctxWindowOpen: false,
-    contextMonitorOpen: true,     // the context panel at the top of the main window (v1.17.0)
+    ctxPos: null,
+    ctxSize: null,
+    // The token window (⚡) is a window of the same kind (v1.17.2) and keeps its own placement and size
+    tokPos: null,
+    tokSize: null,
     spoilerShield: true,
     autoPulse: true,
     autoDirector: true,
@@ -177,11 +184,11 @@ const I18N = Object.freeze({
 
         // Header controls
         shieldOn: '✦ Spoiler Shield',
-        shieldOff: '✧ Spoiler Shield',
+        shieldOff: '✧ Co-Author',
         shieldHint: 'Toggle Spoiler Shield (seal unripened twists behind the curtain) vs Co-Author view (inspect the entire mechanism openly)',
         tokUnit: 'tok',
         headerTokPill: '⚡ {prefix}{count} tok',
-        headerTokHint: 'Tokens currently injected into {{actave_advise}} / {{outlet}} per reply. Click to inspect breakdown & configure token-saving limits.',
+        headerTokHint: 'Tokens currently injected into {{actave_advise}} / {{outlet}} per reply. Opens the Token Inspector in a window of its own, on top of the main one, with the breakdown and the token-saving settings. Click again to close it.',
         secTokOutlet: '⚡ {count} tok in outlet',
         secTokOff: 'muted in outlet (0 tok)',
         secTokBackstage: '0 tok in chat · backstage only',
@@ -521,7 +528,7 @@ const I18N = Object.freeze({
         diffPacing: 'pacing: {value}',
         diffNoChanges: 'no field changes (state confirmed as-is)',
         ctxBtn: 'Context',
-        ctxBtnHint: 'Show or hide the context panel at the very top of this window: what this chat holds, the stored ledger, the injected prompt and leftover data from other chats.',
+        ctxBtnHint: 'Opens the Context Monitor in a window of its own, on top of this one: what this chat holds, the stored ledger, the injected prompt and leftover data from other chats. Click again to close it.',
         ctxLoreTraceTitle: 'Lorebook entries picked up by the extension',
         ctxLoreTraceExplain: 'The last scan for this chat. On a worker run these entries go into BACKGROUND workers, not directly into SillyTavern’s prose prompt. ↻ scans again without sending a model request; the next worker run scans anew.',
         ctxLoreDifferent: 'This lore digest belongs to background workers; SillyTavern selects lore for the prose model separately. It does not prove what the prose model saw.',
@@ -554,8 +561,9 @@ const I18N = Object.freeze({
         loreScanSkipped: 'The chat was still loading, so nothing was scanned. Try once more.',
         loreScanFailed: 'Scan failed: {error}',
         ctxTitle: 'Context Monitor',
-        ctxToggleHint: 'Show or hide the context panel at the top of this window',
-        ctxPanelHint: 'what this chat holds · the prompt that goes out',
+        ctxToggleHint: 'Open or close the context window. It opens on top of this one; ✕ or Esc closes it.',
+        ctxDragHint: 'Drag to move · double-click to put it back over the main window',
+        ctxDetachedHint: 'on top of the main window · ✕ or Esc closes it',
         toastDisabled: 'The extension is switched off — turn it on in the Extensions drawer first',
         ctxBindingTitle: 'Chat binding',
         ctxModeLine: 'mode {mode}',
@@ -891,11 +899,11 @@ const I18N = Object.freeze({
 
         // Header controls
         shieldOn: '✦ Защита от спойлеров',
-        shieldOff: '✧ Защита от спойлеров',
+        shieldOff: '✧ Соавтор',
         shieldHint: 'Переключить защиту от спойлеров (скрыть нераскрытые развязки) или режим Соавтора (полный доступ ко всем полям)',
         tokUnit: 'ток.',
         headerTokPill: '⚡ {prefix}{count} ток.',
-        headerTokHint: 'Сколько токенов сейчас уходит в аутлет {{actave_advise}} / {{outlet}} с каждым ответом. Нажми для разбивки и настройки экономии.',
+        headerTokHint: 'Сколько токенов сейчас уходит в аутлет {{actave_advise}} / {{outlet}} с каждым ответом. Открывает инспектор токенов отдельным окном поверх основного — с разбивкой и настройками экономии. Повторный клик закрывает его.',
         secTokOutlet: '⚡ {count} ток. в аутлет',
         secTokOff: 'откл. в аутлете (0 ток.)',
         secTokBackstage: '0 ток. в чат · за кулисами',
@@ -1235,7 +1243,7 @@ const I18N = Object.freeze({
         diffPacing: 'темп: {value}',
         diffNoChanges: 'поля не изменились (состояние подтверждено)',
         ctxBtn: 'Контекст',
-        ctxBtnHint: 'Показать или скрыть панель контекста в самом верху этого окна: что держит этот чат, сохранённая хроника, блок в промпте, остатки других чатов.',
+        ctxBtnHint: 'Открывает монитор контекста отдельным окном поверх этого: что держит этот чат, сохранённая хроника, блок в промпте, остатки других чатов. Повторный клик закрывает его.',
         ctxLoreTraceTitle: 'Записи лорбуков, поднятые расширением',
         ctxLoreTraceExplain: 'Последний отбор в этом чате. При запуске фонового воркера эти записи идут ВОРКЕРАМ, не напрямую в основной промпт SillyTavern. ↻ проверит книги без запроса к модели; перед следующим запуском воркер проверит их ещё раз.',
         ctxLoreDifferent: 'Этот лор относится к фоновым воркерам. Для писательской модели SillyTavern отбирает World Info отдельно — этот экран не доказывает, что получила она.',
@@ -1268,8 +1276,9 @@ const I18N = Object.freeze({
         loreScanSkipped: 'Чат ещё загружался, проверить не удалось. Нажмите ещё раз.',
         loreScanFailed: 'Проверка не удалась: {error}',
         ctxTitle: 'Монитор контекста',
-        ctxToggleHint: 'Показать или скрыть панель контекста наверху этого окна',
-        ctxPanelHint: 'что держит этот чат · какой блок уходит в промпт',
+        ctxToggleHint: 'Открыть или закрыть окно контекста. Оно открывается поверх этого окна; ✕ или Esc закрывает его.',
+        ctxDragHint: 'Тянуть, чтобы переместить · двойной клик возвращает окно поверх основного',
+        ctxDetachedHint: 'поверх основного окна · ✕ или Esc закрывает',
         toastDisabled: 'Расширение выключено — включите его в панели расширений',
         ctxBindingTitle: 'Привязка к чату',
         ctxModeLine: 'режим {mode}',
@@ -1619,7 +1628,7 @@ const HELP_TIPS = Object.freeze({
         },
         token_budget: {
             title: 'Outlet Token Footprint & Economy',
-            body: 'Shows the exact number of tokens injected into your main chat prompt via {{actave_advise}} / {{outlet}}:\n• Plot arcs, swipe snapshots, and off-stage events NEVER enter chat context (0 tokens).\n• Compact Mode trims boilerplate headers by ~40%.\n• Max Outlet Token Cap guarantees the extension block can never bloat to thousands of tokens even in 500-message chats.\n• Lowering Auto-Sync Cadence (every 2–3 replies) cuts background worker API tokens by 50–67% while inline [Date · Time · Location] stamps still update every turn at 0 token cost.',
+            body: 'The ⚡ pill in the header opens the Token Inspector in a window of its own, on top of the main window; the same pill, the ✕ in its corner or the Esc key closes it.\nIt shows the exact number of tokens injected into your main chat prompt via {{actave_advise}} / {{outlet}}:\n• Plot arcs, swipe snapshots, and off-stage events NEVER enter chat context (0 tokens).\n• Compact Mode trims boilerplate headers by ~40%.\n• Max Outlet Token Cap guarantees the extension block can never bloat to thousands of tokens even in 500-message chats.\n• Lowering Auto-Sync Cadence (every 2–3 replies) cuts background worker API tokens by 50–67% while inline [Date · Time · Location] stamps still update every turn at 0 token cost.',
         },
         lock_field: {
             title: 'Pin Field (🔒)',
@@ -1803,7 +1812,7 @@ const HELP_TIPS = Object.freeze({
         },
         context_monitor: {
             title: 'Context Monitor (👁)',
-            body: 'A panel at the very top of this window. The 👁 button in the header (or the panel\'s own title) shows or hides it; the choice is remembered.\nIt shows exactly what the extension holds right now, without guesswork:\n• Chat binding: which character, which chat file, which storage key the ledger is bound to, and when it was updated.\n• Stored data: scene, chronology, arcs, NPC knowledge, relations, snapshot/undo depth, pending manual sync.\n• Prompt block: the precise <actave_fiction_advise> text for the NEXT reply plus its token cost, and which transport + streaming each worker uses.\n• Foreign ledgers: any bucket left over from other chats inside this metadata, with one-click removal.\nButtons: Refresh, Clear prompt block (the next reply goes out without Actave context), Wipe this chat\'s ledger (click twice to confirm).',
+            body: 'A separate window that opens ON TOP of the main window, so it can never end up behind it.\n• The 👁 button in the header opens it; the same button, the ✕ in its corner or the Esc key closes it.\n• It opens centred on the main window, right under the header, so the header buttons stay reachable. Drag it anywhere you like and it will open there from then on; double-click its title to put it back over the main window.\n• It is not restored after a page reload, and it closes together with the main window. While a dialog is open in the main window the monitor steps aside and returns when the dialog closes.\n\nIt shows exactly what the extension holds right now, without guesswork:\n• Chat binding: which character, which chat file, which storage key the ledger is bound to, and when it was updated.\n• Stored data: scene, chronology, arcs, NPC knowledge, relations, snapshot/undo depth, pending manual sync.\n• Prompt block: the precise <actave_fiction_advise> text for the NEXT reply plus its token cost, and which transport + streaming each worker uses.\n• Foreign ledgers: any bucket left over from other chats inside this metadata, with one-click removal.\nButtons: Refresh, Clear prompt block (the next reply goes out without Actave context), Wipe this chat\'s ledger (click twice to confirm).',
         },
         run_feedback: {
             title: 'Success / Failure Reports',
@@ -1837,7 +1846,7 @@ const HELP_TIPS = Object.freeze({
         },
         token_budget: {
             title: 'Расход токенов аутлета и экономия',
-            body: 'Показывает реальный объём блока <actave_fiction_advise>, который подгружается в чат с каждым ответом:\n• Сюжетные арки, история свайпов и события за кадром хранятся только за кулисами (0 токенов в чате).\n• Компактный режим (Lean Mode) убирает словесную воду и дубли правил (−40% токенов).\n• Лимит токенов аутлета страхует от раздувания промпта в длинных чатах (обычно уходит всего 140–380 ток.).\n• Интервал авто-сверки (раз в 2–3 ответа) режет расход фонового воркера на 50–67%, а штамп [Дата · Время · Локация] всё равно считывается на каждом ходу за 0 токенов.',
+            body: 'Кнопка ⚡ в шапке открывает инспектор токенов отдельным окном поверх основного; та же кнопка, крестик ✕ в его углу или клавиша Esc закрывают его.\nОн показывает реальный объём блока <actave_fiction_advise>, который подгружается в чат с каждым ответом:\n• Сюжетные арки, история свайпов и события за кадром хранятся только за кулисами (0 токенов в чате).\n• Компактный режим (Lean Mode) убирает словесную воду и дубли правил (−40% токенов).\n• Лимит токенов аутлета страхует от раздувания промпта в длинных чатах (обычно уходит всего 140–380 ток.).\n• Интервал авто-сверки (раз в 2–3 ответа) режет расход фонового воркера на 50–67%, а штамп [Дата · Время · Локация] всё равно считывается на каждом ходу за 0 токенов.',
         },
         lock_field: {
             title: 'Закрепление поля (🔒)',
@@ -2021,7 +2030,7 @@ const HELP_TIPS = Object.freeze({
         },
         context_monitor: {
             title: 'Монитор контекста (👁)',
-            body: 'Панель в самом верху этого окна. Кнопка 👁 в шапке (или заголовок самой панели) показывает или прячет её; выбор запоминается.\nОна показывает без догадок, что расширение держит в памяти прямо сейчас:\n• Привязка: персонаж, файл чата, ключ хранилища, время обновления.\n• Что сохранено: сцена, хронология, арки, знания NPC, связи, глубина снимков и отмен, ожидающая ручная сверка.\n• Блок в промпте: точный текст <actave_fiction_advise> для СЛЕДУЮЩЕГО ответа и его стоимость в токенах, а также какой транспорт и стриминг у каждого воркера.\n• Чужие хроники: любые блоки других чатов в этих метаданных — с удалением в один клик.\nКнопки: Обновить, Очистить блок в промпте (следующий ответ уйдёт без контекста Актаве), Очистить хронику этого чата (два клика для подтверждения).',
+            body: 'Отдельное окно, которое открывается ПОВЕРХ основного окна и потому не может оказаться под ним.\n• Кнопка 👁 в шапке открывает его; та же кнопка, крестик ✕ в его углу или клавиша Esc закрывают.\n• По умолчанию оно открывается по центру основного окна, сразу под его шапкой, так что кнопки шапки остаются доступны. Его можно перетащить куда угодно — там оно и будет открываться дальше; двойной клик по заголовку возвращает его поверх основного окна.\n• После перезагрузки страницы оно не открывается само и закрывается вместе с основным окном. Пока в основном окне открыт диалог, монитор временно прячется и возвращается после его закрытия.\n\nОно показывает без догадок, что расширение держит в памяти прямо сейчас:\n• Привязка: персонаж, файл чата, ключ хранилища, время обновления.\n• Что сохранено: сцена, хронология, арки, знания NPC, связи, глубина снимков и отмен, ожидающая ручная сверка.\n• Блок в промпте: точный текст <actave_fiction_advise> для СЛЕДУЮЩЕГО ответа и его стоимость в токенах, а также какой транспорт и стриминг у каждого воркера.\n• Чужие хроники: любые блоки других чатов в этих метаданных — с удалением в один клик.\nКнопки: Обновить, Очистить блок в промпте (следующий ответ уйдёт без контекста Актаве), Очистить хронику этого чата (два клика для подтверждения).',
         },
         run_feedback: {
             title: 'Отчёт об успехе и ошибках',
@@ -7939,6 +7948,7 @@ let sceneDrafts = [];
 let editingConnectionId = null;
 let pendingDeleteConnId = null;
 let statusListenerBound = false;
+let ctxEscapeBound = false;
 let activeSheetCleanup = null;
 let tooltipListenersBound = false;
 let activeTooltipAnchor = null;
@@ -9521,6 +9531,8 @@ function clampFloatingToViewport() {
     }
 
     applySavedPositions();
+    // The overlay windows follow: a dragged one is kept inside the viewport, an anchored one stays over the window
+    repositionOpenOverlays();
     if (changed) saveSettings();
 }
 
@@ -9656,9 +9668,12 @@ function attachResizable(win, sizeKey = 'windowSize', posKey = 'windowPos') {
         const rect = win.getBoundingClientRect();
         const s = getSettings();
         s[sizeKey] = { width: Math.round(rect.width), height: Math.round(rect.height) };
-        s[posKey] = { left: Math.round(rect.left), top: Math.round(rect.top) };
+        // Resizing an overlay window does not detach it from the main window; only dragging it does
+        if (!isOverlayPosKey(posKey) || hasFreeOverlayPosition(posKey, s)) rememberFloatingPosition(s, posKey, rect);
         saveSettings();
         autoFitCompactTextareas(win);
+        // The main window changed size under the overlay windows: anchored ones fit themselves on top of it again
+        if (posKey === 'windowPos') repositionOpenOverlays();
     };
 
     win.addEventListener('pointerup', stopResize);
@@ -9672,6 +9687,8 @@ function attachResizable(win, sizeKey = 'windowSize', posKey = 'windowPos') {
         s[sizeKey] = null;
         saveSettings();
         applySavedPositions();
+        const overlayKey = overlayKeyForSizeKey(sizeKey);
+        if (overlayKey && isOverlayOpen(overlayKey)) applyOverlayPositions(overlayKey);
         autoFitCompactTextareas(win);
     });
 }
@@ -9834,9 +9851,10 @@ function attachDraggable(element, handleSelector, posSettingKey, onTap = null) {
         }
         if (moved) {
             const rect = element.getBoundingClientRect();
-            const s = getSettings();
-            s[posSettingKey] = { left: Math.round(rect.left), top: Math.round(rect.top) };
+            rememberFloatingPosition(getSettings(), posSettingKey, rect);
             saveSettings();
+            // The main window moved under the overlay windows: anchored ones go back on top of it
+            if (posSettingKey === 'windowPos') repositionOpenOverlays();
         } else if (typeof onTap === 'function') {
             onTap();
         }
@@ -9851,6 +9869,8 @@ function setWindowOpen(openState) {
     s.windowOpen = Boolean(openState);
     saveSettings();
     hideTooltip();
+    // The overlay windows open on top of the main window, so they leave together with it.
+    closeAllOverlays();
     syncFloatingVisibility();
 }
 
@@ -9908,6 +9928,7 @@ function syncFloatingVisibility() {
     if (!s.enabled) {
         win.classList.add('afa-hidden');
         pill.classList.add('afa-hidden');
+        closeAllOverlays();
         return;
     }
 
@@ -9916,6 +9937,7 @@ function syncFloatingVisibility() {
         pill.classList.add('afa-hidden');
         win.classList.remove('afa-hidden');
         applySavedPositions();
+        repositionOpenOverlays();
         renderDrawer();
     } else {
         win.classList.add('afa-hidden');
@@ -9996,7 +10018,13 @@ function mountGlobalUI() {
                 if (e.key === 'Escape') {
                     e.stopPropagation();
                     hideTooltip();
+                    // Topmost first: a dialog, then the window lying over this one, then this window itself
                     if (closeSheet()) return;
+                    const overlay = topmostOverlayKey();
+                    if (overlay) {
+                        setOverlayOpen(overlay, false);
+                        return;
+                    }
                     setWindowOpen(false);
                     return;
                 }
@@ -10005,6 +10033,22 @@ function mountGlobalUI() {
                 }
             });
         }
+    }
+
+    // The Context Monitor and the Token Inspector: windows of their own, stacked above the main window
+    mountOverlayWindows();
+
+    // Esc closes the topmost overlay window wherever the focus happens to be, and nothing else closes
+    // with it. (A dialog in the main window takes precedence: the windows are hidden while one is open.)
+    if (!ctxEscapeBound && typeof document.addEventListener === 'function') {
+        ctxEscapeBound = true;
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape') return;
+            const overlay = topmostOverlayKey();
+            if (!overlay) return;
+            e.stopPropagation();
+            setOverlayOpen(overlay, false);
+        }, true);
     }
 
     if (!statusListenerBound) {
@@ -10017,6 +10061,11 @@ function mountGlobalUI() {
                     ? `${tr('brandTitle')}: ${st.label}`
                     : `${tr('brandTitle')} — ${tr('wandHint')}`;
             }
+            // The overlay windows are separate: repaint them too, or they keep showing the run before last
+            if (isContextWindowOpen()) renderContextWindow();
+            // …unless the user is typing in the token window right now
+            const tokEl = getOverlayElement('tok');
+            if (isTokenWindowOpen() && !(tokEl?.contains?.(document.activeElement))) renderTokenWindow();
             updateWindowStatusLine();
             updatePillContent();
         });
@@ -10087,6 +10136,7 @@ function closeSheet() {
     if (!sheet || sheet.classList.contains('afa-hidden')) return false;
     sheet.classList.add('afa-hidden');
     sheet.innerHTML = '';
+    syncContextWindowSuppression();
     if (typeof activeSheetCleanup === 'function') {
         const fn = activeSheetCleanup;
         activeSheetCleanup = null;
@@ -10127,6 +10177,7 @@ function openSheet({ title, bodyHtml, confirmLabel = null, cancelLabel = null, h
             </div>
         `;
         sheet.classList.remove('afa-hidden');
+        syncContextWindowSuppression();
         autoFitCompactTextareas(sheet);
         mountFieldTokenCounters(sheet);
 
@@ -10154,6 +10205,7 @@ function openSheet({ title, bodyHtml, confirmLabel = null, cancelLabel = null, h
                 activeSheetCleanup = null;
                 sheet.classList.add('afa-hidden');
                 sheet.innerHTML = '';
+                syncContextWindowSuppression();
                 done?.(null);
             } else if (e.target.closest?.('[data-sheet-ok]')) {
                 const vals = collectValues();
@@ -10161,6 +10213,7 @@ function openSheet({ title, bodyHtml, confirmLabel = null, cancelLabel = null, h
                 activeSheetCleanup = null;
                 sheet.classList.add('afa-hidden');
                 sheet.innerHTML = '';
+                syncContextWindowSuppression();
                 done?.(vals);
             }
         };
@@ -10226,11 +10279,11 @@ function renderDrawer() {
                             ⏹ ${escapeHtml(tr('cancelBtn'))}
                         </button>
                     ` : ''}
-                    <button type="button" id="afa_header_tok_pill" class="afa-tok-pill ${tokClass}" data-action="open-token-budget" title="${escapeHtml(tr('headerTokHint'))}">
+                    <button type="button" id="afa_header_tok_pill" class="afa-tok-pill ${tokClass} ${isTokenWindowOpen() ? 'is-active' : ''}" data-action="open-token-budget" title="${escapeHtml(tr('headerTokHint'))}">
                         ${escapeHtml(tr('headerTokPill', { prefix: breakdown.exact ? '' : '~', count: tokCount }))}
                     </button>
                     ${helpIcon('token_budget')}
-                    <button type="button" class="afa-ghost-btn ${isContextMonitorOpen() ? 'is-active' : ''}" data-action="toggle-context-monitor" title="${escapeHtml(tr('ctxToggleHint'))}">
+                    <button type="button" class="afa-ghost-btn ${isContextWindowOpen() ? 'is-active' : ''}" data-action="toggle-context-monitor" title="${escapeHtml(tr('ctxToggleHint'))}">
                         👁 ${escapeHtml(tr('ctxBtn'))}
                     </button>
                     ${helpIcon('context_monitor')}
@@ -10244,8 +10297,9 @@ function renderDrawer() {
                         </button>
                         ${helpIcon('pending_advice')}
                     ` : ''}
-                    <button type="button" class="afa-ctrl-pill is-state ${shield ? 'is-fog-on' : 'is-author'}" data-action="toggle-shield" title="${escapeHtml(tr('shieldHint'))}">
-                        ${escapeHtml(shield ? tr('shieldOn') : tr('shieldOff'))}
+                    <button type="button" class="afa-ctrl-pill is-state afa-pill-shield ${shield ? 'is-fog-on' : 'is-author'}" data-action="toggle-shield" title="${escapeHtml(tr('shieldHint'))}">
+                        <span class="afa-pill-alt ${shield ? '' : 'is-hidden'}">${escapeHtml(tr('shieldOn'))}</span>
+                        <span class="afa-pill-alt ${shield ? 'is-hidden' : ''}">${escapeHtml(tr('shieldOff'))}</span>
                     </button>
                     ${helpIcon('shield')}
                     <button type="button" class="afa-ghost-btn" data-action="undo-state" ${canUndoState() ? '' : 'disabled'} title="${escapeHtml(tr('btnUndoHint'))}">
@@ -10287,7 +10341,6 @@ function renderDrawer() {
         </div>
 
         <div class="afa-win-body">
-            ${renderContextPanelHtml()}
             ${tabBody}
         </div>
         <div class="afa-resize-handle" title="${escapeHtml(tr('resizeHint'))}"></div>
@@ -10912,154 +10965,133 @@ function renderDeskTab(_state, settings) {
     `;
 }
 
-async function openTokenBudgetModal() {
-    const sheet = document.getElementById('afa_sheet');
-    if (!sheet) return;
+/** The body of the Token Inspector window: the outlet budget, its per-section switches and the prompt block. */
+function buildTokenWindowBodyHtml() {
+    const settings = getSettings();
+    const bd = getCurrentOutletBreakdown();
+    const cap = Math.max(0, Number(settings.maxOutletTokens) || 0);
+    const pct = cap > 0 ? Math.min(100, Math.round((bd.totalTokens / cap) * 100)) : Math.min(100, Math.round((bd.totalTokens / 800) * 100));
+    const warnFill = cap > 0 ? bd.totalTokens >= Math.round(cap * 0.85) : bd.totalTokens >= 600;
+    const capLabel = cap > 0 ? `${cap} ${tr('tokUnit')}` : tr('tokSummaryUnlimited');
+    const tokMethod = bd.exact ? tr('tokSummaryExact') : tr('tokSummaryEst');
 
-    const renderModalInner = () => {
-        const settings = getSettings();
-        const bd = getCurrentOutletBreakdown();
-        const cap = Math.max(0, Number(settings.maxOutletTokens) || 0);
-        const pct = cap > 0 ? Math.min(100, Math.round((bd.totalTokens / cap) * 100)) : Math.min(100, Math.round((bd.totalTokens / 800) * 100));
-        const warnFill = cap > 0 ? bd.totalTokens >= Math.round(cap * 0.85) : bd.totalTokens >= 600;
-        const capLabel = cap > 0 ? `${cap} ${tr('tokUnit')}` : tr('tokSummaryUnlimited');
-        const tokMethod = bd.exact ? tr('tokSummaryExact') : tr('tokSummaryEst');
+    const secRows = [
+        { key: 'scene', label: tr('tokSecScene'), info: bd.sections.scene },
+        { key: 'knowledge', label: tr('tokSecKnowledge'), info: bd.sections.knowledge },
+        { key: 'web', label: tr('tokSecWeb'), info: bd.sections.web },
+        { key: 'intel', label: tr('tokSecIntel'), info: bd.sections.intel },
+        { key: 'brief', label: tr('tokSecBrief'), info: bd.sections.brief },
+        { key: 'custom', label: tr('tokSecCustom'), info: bd.sections.custom || { enabled: true, tokens: 0 } },
+    ];
 
-        const secRows = [
-            { key: 'scene', label: tr('tokSecScene'), info: bd.sections.scene },
-            { key: 'knowledge', label: tr('tokSecKnowledge'), info: bd.sections.knowledge },
-            { key: 'web', label: tr('tokSecWeb'), info: bd.sections.web },
-            { key: 'intel', label: tr('tokSecIntel'), info: bd.sections.intel },
-            { key: 'brief', label: tr('tokSecBrief'), info: bd.sections.brief },
-            { key: 'custom', label: tr('tokSecCustom'), info: bd.sections.custom || { enabled: true, tokens: 0 } },
-        ];
-
-        return `
-            <div class="afa-psyche-card" style="padding:10px 12px">
-                <div class="afa-row-between">
-                    <span class="afa-field-label" style="margin:0">${escapeHtml(tr('tokSummaryTitle'))}</span>
-                    <span class="afa-psyche-tag is-bright">⚡ ${bd.exact ? '' : '~'}${bd.totalTokens} ${escapeHtml(tr('tokUnit'))} / ${escapeHtml(capLabel)} <span style="opacity:0.55;font-size:10px">(${escapeHtml(tokMethod)})</span></span>
-                </div>
-                <div class="afa-budget-meter">
-                    <div class="afa-budget-meter-fill ${warnFill ? 'is-warn' : ''}" style="width:${pct}%"></div>
-                </div>
-                ${bd.trimmed ? `<div class="afa-sub-line" style="color:rgba(240,206,142,0.92);font-size:11.8px;margin-top:4px">${escapeHtml(tr('tokTrimmedNote', { max: cap }))}</div>` : ''}
-                <div class="afa-sub-line" style="font-size:11.5px;opacity:0.72;margin-top:4px">${escapeHtml(tr('tokBackstageReassurance'))}</div>
+    return `
+        <div class="afa-psyche-card" style="padding:10px 12px">
+            <div class="afa-row-between">
+                <span class="afa-field-label" style="margin:0">${escapeHtml(tr('tokSummaryTitle'))}</span>
+                <span class="afa-psyche-tag is-bright">⚡ ${bd.exact ? '' : '~'}${bd.totalTokens} ${escapeHtml(tr('tokUnit'))} / ${escapeHtml(capLabel)} <span style="opacity:0.55;font-size:10px">(${escapeHtml(tokMethod)})</span></span>
             </div>
-
-            <div style="display:flex;flex-direction:column;gap:4px">
-                ${secRows.map((r) => `
-                    <label class="afa-budget-breakdown-row" style="cursor:pointer">
-                        <span style="display:inline-flex;align-items:center;gap:7px">
-                            <input type="checkbox" data-tok-sec="${r.key}" ${r.info.enabled ? 'checked' : ''} />
-                            <span>${escapeHtml(r.label)}</span>
-                        </span>
-                        <span class="afa-sec-tok-badge ${r.info.enabled ? '' : 'is-zero'}">
-                            ${r.info.enabled ? `⚡ ${r.info.tokens} ${escapeHtml(tr('tokUnit'))}` : `0 ${escapeHtml(tr('tokUnit'))}`}
-                        </span>
-                    </label>
-                `).join('')}
+            <div class="afa-budget-meter">
+                <div class="afa-budget-meter-fill ${warnFill ? 'is-warn' : ''}" style="width:${pct}%"></div>
             </div>
+            ${bd.trimmed ? `<div class="afa-sub-line" style="color:rgba(240,206,142,0.92);font-size:11.8px;margin-top:4px">${escapeHtml(tr('tokTrimmedNote', { max: cap }))}</div>` : ''}
+            <div class="afa-sub-line" style="font-size:11.5px;opacity:0.72;margin-top:4px">${escapeHtml(tr('tokBackstageReassurance'))}</div>
+        </div>
 
-            <div class="afa-psyche-card" style="padding:10px 12px">
-                <div class="afa-field-label" style="margin-bottom:6px">${escapeHtml(tr('tokControlsTitle'))}</div>
-                <label class="afa-check-row" style="margin-bottom:8px">
-                    <input type="checkbox" data-tok-compact="1" ${settings.compactInjection !== false ? 'checked' : ''} />
-                    <span>${escapeHtml(tr('chkCompactMode'))}</span>
+        <div style="display:flex;flex-direction:column;gap:4px">
+            ${secRows.map((r) => `
+                <label class="afa-budget-breakdown-row" style="cursor:pointer">
+                    <span style="display:inline-flex;align-items:center;gap:7px">
+                        <input type="checkbox" data-tok-sec="${r.key}" ${r.info.enabled ? 'checked' : ''} />
+                        <span>${escapeHtml(r.label)}</span>
+                    </span>
+                    <span class="afa-sec-tok-badge ${r.info.enabled ? '' : 'is-zero'}">
+                        ${r.info.enabled ? `⚡ ${r.info.tokens} ${escapeHtml(tr('tokUnit'))}` : `0 ${escapeHtml(tr('tokUnit'))}`}
+                    </span>
                 </label>
-                <div class="afa-grid-2">
-                    <div class="afa-field">
-                        <span class="afa-field-label">${escapeHtml(tr('fieldOutletCap'))}</span>
-                        <input type="number" min="0" max="4000" step="50" class="afa-input" data-tok-cap="1" value="${settings.maxOutletTokens ?? 650}" />
-                    </div>
-                    <div class="afa-field">
-                        <span class="afa-field-label">${escapeHtml(tr('fieldMaxKnows'))}</span>
-                        <input type="number" min="1" max="20" class="afa-input" data-tok-knows="1" value="${settings.maxKnowsPerChar ?? 6}" />
-                    </div>
+            `).join('')}
+        </div>
+
+        <div class="afa-psyche-card" style="padding:10px 12px">
+            <div class="afa-field-label" style="margin-bottom:6px">${escapeHtml(tr('tokControlsTitle'))}</div>
+            <label class="afa-check-row" style="margin-bottom:8px">
+                <input type="checkbox" data-tok-compact="1" ${settings.compactInjection !== false ? 'checked' : ''} />
+                <span>${escapeHtml(tr('chkCompactMode'))}</span>
+            </label>
+            <div class="afa-grid-2">
+                <div class="afa-field">
+                    <span class="afa-field-label">${escapeHtml(tr('fieldOutletCap'))}</span>
+                    <input type="number" min="0" max="4000" step="50" class="afa-input" data-tok-cap="1" value="${settings.maxOutletTokens ?? 650}" />
                 </div>
-                <div class="afa-field" style="margin-top:6px">
-                    <span class="afa-field-label">${escapeHtml(tr('fieldPulseEvery'))}</span>
-                    <select class="afa-select" data-tok-cadence="1">
-                        <option value="1" ${(Number(settings.autoPulseInterval) || 1) === 1 ? 'selected' : ''}>${escapeHtml(tr('pulseEvery1'))}</option>
-                        <option value="2" ${Number(settings.autoPulseInterval) === 2 ? 'selected' : ''}>${escapeHtml(tr('pulseEvery2'))}</option>
-                        <option value="3" ${Number(settings.autoPulseInterval) === 3 ? 'selected' : ''}>${escapeHtml(tr('pulseEvery3'))}</option>
-                        <option value="5" ${Number(settings.autoPulseInterval) === 5 ? 'selected' : ''}>${escapeHtml(tr('pulseEvery5'))}</option>
-                    </select>
+                <div class="afa-field">
+                    <span class="afa-field-label">${escapeHtml(tr('fieldMaxKnows'))}</span>
+                    <input type="number" min="1" max="20" class="afa-input" data-tok-knows="1" value="${settings.maxKnowsPerChar ?? 6}" />
                 </div>
             </div>
-
-            <div class="afa-psyche-card" style="padding:10px 12px">
-                <div class="afa-entry-top">
-                    <span class="afa-field-label" style="margin:0">${escapeHtml(tr('fieldCustomInjection'))} ${helpIcon('custom_injection')}</span>
-                    <span class="afa-entry-meta">⚡ ${bd.sections.custom?.tokens || 0} ${escapeHtml(tr('tokUnit'))}</span>
-                </div>
-                <div class="afa-sub-line" style="font-size:11.5px;opacity:0.74;margin:2px 0 6px">${escapeHtml(tr('customInjectionHint'))}</div>
-                <textarea class="afa-textarea" rows="4" data-tok-custom="1" placeholder="${escapeHtml(tr('phCustomInjection'))}" spellcheck="false">${escapeHtml(String(settings.customInjection || ''))}</textarea>
+            <div class="afa-field" style="margin-top:6px">
+                <span class="afa-field-label">${escapeHtml(tr('fieldPulseEvery'))}</span>
+                <select class="afa-select" data-tok-cadence="1">
+                    <option value="1" ${(Number(settings.autoPulseInterval) || 1) === 1 ? 'selected' : ''}>${escapeHtml(tr('pulseEvery1'))}</option>
+                    <option value="2" ${Number(settings.autoPulseInterval) === 2 ? 'selected' : ''}>${escapeHtml(tr('pulseEvery2'))}</option>
+                    <option value="3" ${Number(settings.autoPulseInterval) === 3 ? 'selected' : ''}>${escapeHtml(tr('pulseEvery3'))}</option>
+                    <option value="5" ${Number(settings.autoPulseInterval) === 5 ? 'selected' : ''}>${escapeHtml(tr('pulseEvery5'))}</option>
+                </select>
             </div>
+        </div>
 
-            <pre class="afa-code-block" style="max-height:190px">${escapeHtml(bd.text || tr('previewEmpty'))}</pre>
-        `;
-    };
+        <div class="afa-psyche-card" style="padding:10px 12px">
+            <div class="afa-entry-top">
+                <span class="afa-field-label" style="margin:0">${escapeHtml(tr('fieldCustomInjection'))} ${helpIcon('custom_injection')}</span>
+                <span class="afa-entry-meta">⚡ ${bd.sections.custom?.tokens || 0} ${escapeHtml(tr('tokUnit'))}</span>
+            </div>
+            <div class="afa-sub-line" style="font-size:11.5px;opacity:0.74;margin:2px 0 6px">${escapeHtml(tr('customInjectionHint'))}</div>
+            <textarea class="afa-textarea" rows="4" data-tok-custom="1" placeholder="${escapeHtml(tr('phCustomInjection'))}" spellcheck="false">${escapeHtml(String(settings.customInjection || ''))}</textarea>
+        </div>
 
-    const onLiveModalChange = (e) => {
-        const t = e.target;
-        if (!t) return;
-        const s = getSettings();
-        let changed = false;
+        <pre class="afa-code-block" style="max-height:190px">${escapeHtml(bd.text || tr('previewEmpty'))}</pre>
+    `;
+}
 
-        if (t.dataset?.tokSec) {
-            s.outletSections[t.dataset.tokSec] = Boolean(t.checked);
-            changed = true;
-        } else if (t.dataset?.tokCompact) {
-            s.compactInjection = Boolean(t.checked);
-            changed = true;
-        } else if (t.dataset?.tokCap) {
-            s.maxOutletTokens = Math.max(0, Math.min(4000, Number(t.value) || 0));
-            changed = true;
-        } else if (t.dataset?.tokKnows) {
-            s.maxKnowsPerChar = Math.max(1, Math.min(20, Number(t.value) || 6));
-            changed = true;
-        } else if (t.dataset?.tokCadence) {
-            s.autoPulseInterval = Math.max(1, Number(t.value) || 1);
-            changed = true;
-        } else if (t.dataset?.tokCustom) {
-            s.customInjection = String(t.value || '').slice(0, 2400);
-            changed = true;
-        }
-
-        if (changed) {
-            saveSettings();
-            refreshPromptInjection();
-            syncSettingsInputs();
-            const bodyContainer = sheet.querySelector?.('.afa-sheet-body');
-            if (bodyContainer) {
-                bodyContainer.innerHTML = renderModalInner();
-            }
-            refreshHeaderTokenPillDOM();
-        }
-    };
-
-    sheet.addEventListener?.('change', onLiveModalChange);
-    try {
-        const initialBd = getCurrentOutletBreakdown();
-        if (!initialBd.exact && initialBd.text) {
-            scheduleExactTokenRefresh(initialBd.text, () => {
-                const bodyContainer = sheet.querySelector?.('.afa-sheet-body');
-                if (bodyContainer && !sheet.classList.contains('afa-hidden')) {
-                    bodyContainer.innerHTML = renderModalInner();
-                }
-            });
-        }
-        await openSheet({
-            title: tr('modalPreviewTitle'),
-            bodyHtml: renderModalInner(),
-            confirmLabel: tr('btnClose'),
-            hideCancel: true,
-        });
-    } finally {
-        sheet.removeEventListener?.('change', onLiveModalChange);
-        renderDrawer();
+/** Applies one control of the token window to the settings. Returns false for anything that is not one. */
+function applyTokenWindowControl(t) {
+    if (!t) return false;
+    const s = getSettings();
+    const d = t.dataset || {};
+    if (d.tokSec) {
+        s.outletSections[d.tokSec] = Boolean(t.checked);
+    } else if (d.tokCompact) {
+        s.compactInjection = Boolean(t.checked);
+    } else if (d.tokCap) {
+        s.maxOutletTokens = Math.max(0, Math.min(4000, Number(t.value) || 0));
+    } else if (d.tokKnows) {
+        s.maxKnowsPerChar = Math.max(1, Math.min(20, Number(t.value) || 6));
+    } else if (d.tokCadence) {
+        s.autoPulseInterval = Math.max(1, Number(t.value) || 1);
+    } else if (d.tokCustom) {
+        s.customInjection = String(t.value || '').slice(0, 2400);
+    } else {
+        return false;
     }
+    return true;
+}
+
+/** A switch or a number in the token window changed: apply it and repaint the window so the numbers follow. */
+function handleTokenWindowChange(e) {
+    if (!applyTokenWindowControl(e?.target)) return;
+    saveSettings();
+    refreshPromptInjection();
+    syncSettingsInputs();
+    renderTokenWindow();
+    refreshHeaderTokenPillDOM();
+}
+
+/** Typing in the author-notes field: the setting follows every keystroke, but the window is not repainted under the cursor. */
+function handleTokenWindowInput(e) {
+    const t = e?.target;
+    if (!t?.dataset?.tokCustom) return;
+    applyTokenWindowControl(t);
+    saveSettings();
+    refreshPromptInjection();
+    refreshHeaderTokenPillDOM();
 }
 
 /* ================= Scene / Brief Editors (v1.10.0) ================= */
@@ -11604,71 +11636,488 @@ function buildContextMonitorHtml() {
             <div class="afa-sub-line" style="font-size:11.8px;opacity:0.78">${escapeHtml(tr('ctxForeignExplain'))}</div>
             ${foreignHtml}
         </div>
+
+        <div class="afa-ctx-actions">
+            <button type="button" class="afa-ghost-btn" data-ctx-action="refresh">↻ ${escapeHtml(tr('ctxRefresh'))}</button>
+            <button type="button" class="afa-ghost-btn" data-ctx-action="clear-prompt">🧽 ${escapeHtml(tr('ctxClearPrompt'))}</button>
+            <button type="button" class="afa-ghost-btn is-cancel" data-ctx-action="wipe-current">
+                🧹 ${escapeHtml(tr('ctxWipeCurrent'))}
+            </button>
+        </div>
     `;
 }
 
-/* ================= Context Monitor (panel at the top of the main window, v1.17.0) =================
- * v1.16.4 made the monitor a detached window; it drifted under the main window or behind the
- * Extensions panel, and the user had to hunt for it. It is now a collapsible panel at the very top
- * of the main window's body — always above the tabs, always inside the window it describes.
- * It is part of the window template again, which is safe now that dialogs live in a detached sheet
- * host (see renderDrawer): there is no pending promise inside this markup.
+/* ================= Overlay windows: on top of the main window =================
+ * Small windows of their own that open ON TOP of the main window and share one mechanism:
+ * the Context Monitor (👁) and the Outlet & Token Inspector (⚡).
+ *
+ * Stacking. The Context Monitor used to sit at z-index 3045 while the main window sits at 3050, so
+ * wherever the two overlapped the monitor disappeared behind the main window. Every overlay window
+ * is stacked above the main window — in the stylesheet and again in an inline value computed from
+ * the main window's own layer — and the window opened or clicked last is the topmost of them.
+ *
+ * Placement. With no placement of its own, a window is anchored over the main window: centred on it
+ * and starting right under its header, so the header buttons stay reachable. Two anchored windows
+ * cascade instead of hiding one another. Once the user drags a window, that placement is kept;
+ * double-clicking its title puts it back over the main window.
+ *
+ * Lifetime. A window is opened by a click and closed with ✕, Esc or the same button. It is not
+ * restored on reload, it closes together with the main window, and while a dialog is open in the
+ * main window it steps aside and returns when the dialog closes.
  */
 
+const OVERLAY_WINDOW_BASE_Z = 3060;         // main window: 3050
+const OVERLAY_WINDOW_Z_GAP = 10;
+const OVERLAY_WINDOW_MIN_WIDTH = 320;
+const OVERLAY_WINDOW_MIN_HEIGHT = 240;
+const OVERLAY_ANCHOR_GAP = 8;
+const OVERLAY_CASCADE_STEP = 36;
+
+const OVERLAY_WINDOWS = Object.freeze({
+    ctx: Object.freeze({
+        id: 'afa_ctx_window',
+        posKey: 'ctxPos',
+        sizeKey: 'ctxSize',
+        handle: '.afa-ctx-drag',
+        titleKey: 'ctxTitle',
+        width: 430,
+        height: 620,
+    }),
+    tok: Object.freeze({
+        id: 'afa_tok_window',
+        posKey: 'tokPos',
+        sizeKey: 'tokSize',
+        handle: '.afa-tok-drag',
+        titleKey: 'modalPreviewTitle',
+        width: 470,
+        height: 640,
+    }),
+});
+
+const overlayState = {
+    ctx: { open: false, suppressed: false },
+    tok: { open: false, suppressed: false },
+};
+/** Open windows in focus order; the last one is on top. */
+let overlayStack = [];
+
 let ctxWipeArmed = false;
+let ctxRenderedFor = '';
 
-function isContextMonitorOpen() {
-    return getSettings().contextMonitorOpen !== false;
+function getOverlayElement(key) {
+    const spec = OVERLAY_WINDOWS[key];
+    return spec ? document.getElementById(spec.id) : null;
 }
 
-function setContextMonitorOpen(open, { persist = true } = {}) {
+function isOverlayOpen(key) {
+    return Boolean(overlayState[key]?.open);
+}
+
+function isOverlayPosKey(posKey) {
+    return Object.values(OVERLAY_WINDOWS).some((spec) => spec.posKey === posKey);
+}
+
+/** The window that owns a size setting key, if any. */
+function overlayKeyForSizeKey(sizeKey) {
+    return Object.keys(OVERLAY_WINDOWS).find((key) => OVERLAY_WINDOWS[key].sizeKey === sizeKey) || null;
+}
+
+/** True when the user has placed a window themselves; such a placement is kept across openings. */
+function hasFreeOverlayPosition(posKey, settings = null) {
+    const p = (settings || getSettings())[posKey];
+    return Boolean(p && p.free === true && Number.isFinite(p.left) && Number.isFinite(p.top));
+}
+
+/**
+ * Geometry of a window that has no placement of its own: ON TOP of the main window.
+ * Centred on it horizontally and starting just under its header, so the header stays usable, and
+ * never taller than the space left below that header.
+ * @param {{left:number, top:number, width:number, bottom:number}} rect  main window rectangle
+ * @param {number} headerHeight height of the main window's header
+ * @param {{width:number, height:number}} [viewport]
+ * @param {{width:number, height:number}} [spec] the window's default size
+ */
+function computeOverlayAnchor(rect, headerHeight, viewport = null, spec = OVERLAY_WINDOWS.ctx) {
+    const vw = Math.max(360, viewport?.width || globalThis.innerWidth || 1200);
+    const vh = Math.max(360, viewport?.height || globalThis.innerHeight || 800);
+    const maxWidth = Math.max(OVERLAY_WINDOW_MIN_WIDTH, rect.width - 16);
+    const top = rect.top + headerHeight + OVERLAY_ANCHOR_GAP;
+    const roomBelow = Math.max(OVERLAY_WINDOW_MIN_HEIGHT, rect.bottom - OVERLAY_ANCHOR_GAP - top);
+    const width = Math.max(OVERLAY_WINDOW_MIN_WIDTH, Math.min(spec.width, maxWidth));
+    const height = Math.max(OVERLAY_WINDOW_MIN_HEIGHT, Math.min(spec.height, Math.round(vh * 0.76), roomBelow));
+    return {
+        width: Math.round(width),
+        height: Math.round(height),
+        left: Math.round(rect.left + (rect.width - width) / 2),
+        top: Math.round(top),
+        maxWidth: Math.round(maxWidth),
+        roomBelow: Math.round(roomBelow),
+    };
+}
+
+/** The lowest layer an overlay window may take: above the main window, whatever layer it has. */
+function overlayFloorZ() {
+    const win = document.getElementById('afa_window');
+    let mainZ = OVERLAY_WINDOW_BASE_Z - OVERLAY_WINDOW_Z_GAP;
+    try {
+        const computed = Number.parseInt(globalThis.getComputedStyle?.(win)?.zIndex, 10);
+        if (Number.isFinite(computed)) mainZ = computed;
+    } catch {
+        // keep the fallback
+    }
+    return Math.max(OVERLAY_WINDOW_BASE_Z, mainZ + OVERLAY_WINDOW_Z_GAP);
+}
+
+/** Paints the open windows in focus order: each one a layer above the previous. */
+function paintOverlayStack() {
+    const floor = overlayFloorZ();
+    overlayStack.forEach((key, index) => {
+        const el = getOverlayElement(key);
+        if (el?.style) el.style.zIndex = String(floor + index);
+    });
+}
+
+/** Stacks a window above the main window and above the other open windows. */
+function ensureOverlayOnTop(key) {
+    const el = getOverlayElement(key);
+    if (!el || !el.style || !isOverlayOpen(key)) return null;
+    overlayStack = overlayStack.filter((k) => k !== key && isOverlayOpen(k));
+    overlayStack.push(key);
+    paintOverlayStack();
+    const z = Number(el.style.zIndex);
+    return Number.isFinite(z) ? z : null;
+}
+
+/**
+ * Open, anchored windows in focus order: the first sits on its anchor and each following one
+ * steps aside, so two windows never hide one another.
+ */
+function anchoredCascadeIndex(key) {
+    const settings = getSettings();
+    const anchored = overlayStack.filter((k) => isOverlayOpen(k) && !hasFreeOverlayPosition(OVERLAY_WINDOWS[k].posKey, settings));
+    return Math.max(0, anchored.indexOf(key));
+}
+
+/**
+ * Places and sizes a window: at the user's own placement when there is one, otherwise anchored
+ * over the main window. Always kept inside the viewport.
+ */
+function applyOverlayPositions(key) {
+    const spec = OVERLAY_WINDOWS[key];
+    const el = getOverlayElement(key);
+    const win = document.getElementById('afa_window');
+    if (!spec || !el || !el.style || !win) return false;
     const s = getSettings();
-    s.contextMonitorOpen = Boolean(open);
-    if (persist) saveSettings();
-    ctxWipeArmed = false;
+    const vw = Math.max(360, globalThis.innerWidth || 1200);
+    const vh = Math.max(360, globalThis.innerHeight || 800);
+    const saved = s[spec.sizeKey];
+    const savedW = saved && Number.isFinite(saved.width) ? Math.round(saved.width) : null;
+    const savedH = saved && Number.isFinite(saved.height) ? Math.round(saved.height) : null;
+    let width;
+    let height;
+    let left;
+    let top;
+
+    if (hasFreeOverlayPosition(spec.posKey, s)) {
+        width = Math.max(OVERLAY_WINDOW_MIN_WIDTH, Math.min(vw - 16, savedW || spec.width));
+        height = Math.max(OVERLAY_WINDOW_MIN_HEIGHT, Math.min(vh - 16, savedH || Math.min(spec.height, Math.round(vh * 0.76))));
+        const p = clampPosition(s[spec.posKey].left, s[spec.posKey].top, width, height);
+        left = p.left;
+        top = p.top;
+    } else {
+        const rect = win.getBoundingClientRect();
+        const headerHeight = win.querySelector?.('.afa-win-header')?.getBoundingClientRect?.().height || 0;
+        const anchor = computeOverlayAnchor(rect, headerHeight, { width: vw, height: vh }, spec);
+        width = savedW ? Math.max(OVERLAY_WINDOW_MIN_WIDTH, Math.min(anchor.maxWidth, savedW)) : anchor.width;
+        height = savedH ? Math.max(OVERLAY_WINDOW_MIN_HEIGHT, Math.min(anchor.roomBelow, savedH)) : anchor.height;
+        const step = anchoredCascadeIndex(key) * OVERLAY_CASCADE_STEP;
+        const p = clampPosition(anchor.left + step, anchor.top + step, width, height);
+        left = p.left;
+        top = p.top;
+    }
+
+    el.style.width = `${width}px`;
+    el.style.height = `${height}px`;
+    el.style.left = `${left}px`;
+    el.style.top = `${top}px`;
+    el.style.right = 'auto';
+    return true;
 }
 
-/** A plain toggle: no promises, no await, nothing to get stuck on. */
-function toggleContextMonitor() {
-    setContextMonitorOpen(!isContextMonitorOpen());
-    renderDrawer();
+/** Double-click on a window's title: forget the dragged placement and put it back over the main window. */
+function resetOverlayPosition(key) {
+    const spec = OVERLAY_WINDOWS[key];
+    if (!spec) return;
+    getSettings()[spec.posKey] = null;
+    saveSettings();
+    applyOverlayPositions(key);
+    repositionOpenOverlays();
 }
 
-/** The monitor's own toolbar row — sits at the right end of the context panel header. */
-function renderContextMonitorToolbarHtml() {
-    return `
-        <div class="afa-ctx-tools">
-            <button type="button" class="afa-text-action" data-ctx-action="refresh">${escapeHtml(tr('ctxRefresh'))}</button>
-            <button type="button" class="afa-text-action" data-ctx-action="clear-prompt">${escapeHtml(tr('ctxClearPrompt'))}</button>
-            <button type="button" class="afa-text-action is-danger ${ctxWipeArmed ? 'is-armed' : ''}" data-ctx-action="wipe-current">
-                ${escapeHtml(ctxWipeArmed ? tr('ctxWipeConfirm') : tr('ctxWipeCurrent'))}
-            </button>
-        </div>`;
+/** Re-places every open window — after the main window or the viewport moved under them. */
+function repositionOpenOverlays() {
+    overlayStack.forEach((key) => {
+        if (isOverlayOpen(key)) applyOverlayPositions(key);
+    });
 }
 
-/** The collapsible panel itself. Rendered by renderDrawer above the tab body. */
-function renderContextPanelHtml() {
-    return `
-        <div class="afa-ctx-panel" data-ctx-panel>
-            <button type="button" class="afa-ctx-panel-head" data-action="toggle-context-monitor" title="${escapeHtml(tr('ctxToggleHint'))}">
-                <span class="afa-ctx-chevron ${isContextMonitorOpen() ? 'is-open' : ''}">▸</span>
-                <span class="afa-psyche-tag is-bright">👁 ${escapeHtml(tr('ctxTitle'))}</span>
-                <span class="afa-ctx-panel-sub">${escapeHtml(tr('ctxPanelHint'))}</span>
-            </button>
-            ${isContextMonitorOpen() ? `
-                <div class="afa-ctx-panel-body">
-                    <div class="afa-ctx-panel-toolbar">${renderContextMonitorToolbarHtml()}</div>
-                    ${buildContextMonitorHtml()}
-                </div>
-            ` : ''}
-        </div>`;
+/** Opens or closes a window. A plain toggle: no promises, no await, nothing to get stuck on. */
+function setOverlayOpen(key, open) {
+    const spec = OVERLAY_WINDOWS[key];
+    const state = overlayState[key];
+    if (!spec || !state) return false;
+    const el = getOverlayElement(key);
+    if (open) {
+        if (!el?.style) return false;
+        const s = getSettings();
+        // A window opens on top of the main window, so it never opens without it.
+        if (!s.enabled || s.windowOpen === false) return false;
+        state.open = true;
+        state.suppressed = false;
+        if (key === 'ctx') ctxWipeArmed = false;
+        el.classList.remove('afa-hidden', 'afa-overlay-suppressed');
+        ensureOverlayOnTop(key);
+        applyOverlayPositions(key);
+        renderOverlayWindow(key);
+    } else {
+        // Closing needs no element: the state is what counts, the page may have been rebuilt around it
+        state.open = false;
+        state.suppressed = false;
+        if (key === 'ctx') ctxWipeArmed = false;
+        el?.classList?.add('afa-hidden');
+        el?.classList?.remove('afa-overlay-suppressed');
+        overlayStack = overlayStack.filter((k) => k !== key);
+        // The windows left open settle back onto consecutive layers
+        paintOverlayStack();
+    }
+    updateOverlayButtons();
+    return true;
+}
+
+function toggleOverlay(key) {
+    return setOverlayOpen(key, !isOverlayOpen(key));
+}
+
+/** Closing the main window takes its overlay windows with it. */
+function closeAllOverlays() {
+    let closed = false;
+    for (const key of Object.keys(OVERLAY_WINDOWS)) {
+        if (isOverlayOpen(key) && setOverlayOpen(key, false)) closed = true;
+    }
+    return closed;
+}
+
+function renderOverlayWindow(key) {
+    const spec = OVERLAY_WINDOWS[key];
+    const el = getOverlayElement(key);
+    if (!spec || !el) return;
+    const prevScroll = el.querySelector?.('.afa-overlay-body')?.scrollTop || 0;
+
+    el.innerHTML = `
+        <div class="afa-overlay-header">
+            <div class="afa-overlay-drag ${spec.handle.slice(1)}" title="${escapeHtml(tr('ctxDragHint'))}">
+                <span class="afa-overlay-title">✦ ${escapeHtml(tr(spec.titleKey))} ── .✦</span>
+                <span class="afa-overlay-sub">${escapeHtml(tr('ctxDetachedHint'))}</span>
+            </div>
+            <button type="button" class="afa-close-btn afa-overlay-close" data-overlay-close="${key}" title="${escapeHtml(tr('closeHint'))}">✕</button>
+        </div>
+        <div class="afa-overlay-body">${key === 'tok' ? buildTokenWindowBodyHtml() : buildContextMonitorHtml()}</div>
+        <div class="afa-resize-handle" title="${escapeHtml(tr('resizeHint'))}"></div>
+    `;
+
+    if (prevScroll > 0) {
+        const nextBody = el.querySelector?.('.afa-overlay-body');
+        if (nextBody) nextBody.scrollTop = prevScroll;
+    }
+    mountFieldTokenCounters(el);
+    if (key === 'ctx') {
+        paintContextWipeButton();
+        ctxRenderedFor = String(SillyTavern.getContext()?.chatId || '');
+    } else {
+        repaintTokenWindowWhenExact();
+    }
+}
+
+/** Until the exact count arrives the window shows an estimate; repaint it once the real number is in. */
+function repaintTokenWindowWhenExact() {
+    const bd = getCurrentOutletBreakdown();
+    if (bd.exact || !bd.text) return;
+    scheduleExactTokenRefresh(bd.text, () => {
+        const el = getOverlayElement('tok');
+        if (!isOverlayOpen('tok') || !el || el.classList?.contains?.('afa-overlay-suppressed')) return;
+        const body = el.querySelector?.('.afa-overlay-body');
+        if (body) body.innerHTML = buildTokenWindowBodyHtml();
+        mountFieldTokenCounters(el);
+    });
+}
+
+/** While a dialog is open in the main window the overlay windows step aside, and return when it closes. */
+function syncOverlaySuppression() {
+    const sheet = document.getElementById('afa_sheet');
+    const dialogOpen = Boolean(sheet) && !sheet.classList.contains('afa-hidden');
+    for (const key of Object.keys(overlayState)) {
+        overlayState[key].suppressed = dialogOpen && overlayState[key].open;
+        getOverlayElement(key)?.classList?.toggle('afa-overlay-suppressed', overlayState[key].suppressed);
+    }
+}
+
+/** The window Esc should close: the topmost open one, unless a dialog in the main window takes precedence. */
+function topmostOverlayKey() {
+    for (let i = overlayStack.length - 1; i >= 0; i -= 1) {
+        const key = overlayStack[i];
+        if (isOverlayOpen(key) && !overlayState[key].suppressed) return key;
+    }
+    return null;
+}
+
+/** Highlights the header buttons of the windows that are open. */
+function updateOverlayButtons() {
+    const win = document.getElementById('afa_window');
+    if (!win?.querySelector) return;
+    const toggle = (selector, active) => {
+        const btn = win.querySelector(selector);
+        if (btn?.classList?.toggle) btn.classList.toggle('is-active', active);
+    };
+    toggle('[data-action="toggle-context-monitor"]', isOverlayOpen('ctx'));
+    toggle('[data-action="open-token-budget"]', isOverlayOpen('tok'));
+}
+
+/* ---- The Context Monitor (👁) ------------------------------------------------ */
+
+function isContextWindowOpen() {
+    return isOverlayOpen('ctx');
+}
+
+function setContextWindowOpen(open) {
+    return setOverlayOpen('ctx', open);
+}
+
+function toggleContextWindow() {
+    return toggleOverlay('ctx');
+}
+
+function renderContextWindow() {
+    renderOverlayWindow('ctx');
+}
+
+/**
+ * A chat switch, or a reload that resolves the chat late, must not leave the monitor describing the
+ * previous chat. It is re-rendered once the chat really changed — and only then.
+ */
+function refreshContextWindowIfStale() {
+    if (!isContextWindowOpen()) return;
+    const chatId = String(SillyTavern.getContext()?.chatId || '');
+    if (chatId === ctxRenderedFor) return;
+    renderContextWindow();
+}
+
+function paintContextWipeButton() {
+    const el = getOverlayElement('ctx');
+    const btn = el?.querySelector?.('[data-ctx-action="wipe-current"]');
+    if (!btn) return;
+    btn.textContent = ctxWipeArmed ? `⚠ ${tr('ctxWipeConfirm')}` : `🧹 ${tr('ctxWipeCurrent')}`;
+    btn.classList.toggle('is-armed', ctxWipeArmed);
+}
+
+function hasFreeContextPosition(settings = null) {
+    return hasFreeOverlayPosition(OVERLAY_WINDOWS.ctx.posKey, settings);
+}
+
+function resetContextWindowPosition() {
+    resetOverlayPosition('ctx');
+}
+
+function syncContextWindowSuppression() {
+    syncOverlaySuppression();
+}
+
+function setContextWindowSuppressed(suppressed) {
+    const state = overlayState.ctx;
+    state.suppressed = Boolean(suppressed) && state.open;
+    getOverlayElement('ctx')?.classList?.toggle('afa-overlay-suppressed', state.suppressed);
+}
+
+/* ---- The Outlet & Token Inspector (⚡) --------------------------------------- */
+
+function isTokenWindowOpen() {
+    return isOverlayOpen('tok');
+}
+
+function setTokenWindowOpen(open) {
+    return setOverlayOpen('tok', open);
+}
+
+function toggleTokenWindow() {
+    return toggleOverlay('tok');
+}
+
+function renderTokenWindow() {
+    renderOverlayWindow('tok');
+}
+
+/** The window's own buttons and fields: click, close, Esc, drag and the live settings. */
+function mountOverlayWindows() {
+    for (const [key, spec] of Object.entries(OVERLAY_WINDOWS)) {
+        if (document.getElementById(spec.id)) continue;
+        const el = document.createElement('div');
+        el.id = spec.id;
+        el.className = 'afa-overlay-window afa-hidden';
+        document.body.appendChild(el);
+
+        attachDraggable(el, spec.handle, spec.posKey, null);
+        attachResizable(el, spec.sizeKey, spec.posKey);
+
+        if (typeof el.addEventListener !== 'function') continue;
+        // Clicking a window puts it back on top, of the main window and of the other window
+        el.addEventListener('pointerdown', () => ensureOverlayOnTop(key));
+        el.addEventListener('click', (e) => {
+            if (e.target?.closest?.('[data-overlay-close]')) {
+                setOverlayOpen(key, false);
+                return;
+            }
+            if (key !== 'ctx') return;
+            const btn = e.target?.closest?.('[data-ctx-action]');
+            if (!btn) return;
+            e.preventDefault();
+            handleContextAction(btn.dataset.ctxAction);
+        });
+        el.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                e.stopPropagation();
+                setOverlayOpen(key, false);
+            }
+        });
+        el.addEventListener('dblclick', (e) => {
+            if (!e.target?.closest?.(spec.handle)) return;
+            e.preventDefault();
+            e.stopPropagation();
+            resetOverlayPosition(key);
+        });
+        if (key === 'tok') {
+            el.addEventListener('change', handleTokenWindowChange);
+            el.addEventListener('input', handleTokenWindowInput);
+        }
+    }
+}
+
+/**
+ * Remembers where a floating element was left. An overlay window marks its placement as the user's
+ * own (`free: true`); only such a placement overrides the default position over the main window, and
+ * placements saved by older versions (which have no mark) are not mistaken for it.
+ */
+function rememberFloatingPosition(settings, key, rect) {
+    settings[key] = {
+        left: Math.round(rect.left),
+        top: Math.round(rect.top),
+        ...(isOverlayPosKey(key) ? { free: true } : {}),
+    };
 }
 
 async function handleContextAction(action) {
     if (action !== 'wipe-current') ctxWipeArmed = false;
 
     if (action === 'refresh') {
-        renderDrawer();
+        renderContextWindow();
         return;
     }
 
@@ -11677,6 +12126,7 @@ async function handleContextAction(action) {
         clearDepthExtensionPrompt();
         refreshPromptInjection();
         notify('success', tr('toastPromptCleared'));
+        renderContextWindow();
         renderDrawer();
         return;
     }
@@ -11684,7 +12134,7 @@ async function handleContextAction(action) {
     if (action === 'purge-foreign') {
         const removed = purgeForeignStores();
         notify(removed > 0 ? 'success' : 'info', tr('toastForeignPurged', { count: removed }));
-        renderDrawer();
+        renderContextWindow();
         return;
     }
 
@@ -11692,12 +12142,7 @@ async function handleContextAction(action) {
         // Two clicks: the first only arms the button, the second really wipes this chat's ledger.
         if (!ctxWipeArmed) {
             ctxWipeArmed = true;
-            const win = document.getElementById('afa_window');
-            const btn = win?.querySelector?.('[data-ctx-action="wipe-current"]');
-            if (btn) {
-                btn.textContent = tr('ctxWipeConfirm');
-                btn.classList.add('is-armed');
-            }
+            paintContextWipeButton();
             return;
         }
         cancelCurrentGeneration({ silent: true });
@@ -11709,6 +12154,8 @@ async function handleContextAction(action) {
         refreshPromptInjection();
         notify('success', tr('toastChatLedgerWiped'));
         ctxWipeArmed = false;
+        // The monitor stays open and shows the wiped state; the main window repaints independently.
+        renderContextWindow();
         renderDrawer();
         updatePillContent();
     }
@@ -11805,15 +12252,6 @@ async function handleWindowClick(e) {
         return;
     }
 
-    // Toolbar of the context panel (refresh / clear prompt / wipe). The panel is part of the window,
-    // so its buttons reach this handler instead of the listener the detached window used to have.
-    const ctxBtn = e.target?.closest?.('[data-ctx-action]');
-    if (ctxBtn) {
-        e.preventDefault();
-        await handleContextAction(ctxBtn.dataset.ctxAction);
-        return;
-    }
-
     const actionEl = e.target?.closest?.('[data-action]');
     if (!actionEl) return;
 
@@ -11842,7 +12280,10 @@ async function handleWindowClick(e) {
         }
 
         case 'toggle-context-monitor': {
-            toggleContextMonitor();
+            // One click opens the monitor over this window; the next click closes it.
+            if (!toggleContextWindow()) {
+                notify('warning', tr('toastDisabled'));
+            }
             break;
         }
 
@@ -12444,7 +12885,10 @@ async function handleWindowClick(e) {
         }
 
         case 'open-token-budget': {
-            await openTokenBudgetModal();
+            // One click opens the token window over this window; the next click closes it
+            if (!toggleTokenWindow()) {
+                notify('warning', tr('toastDisabled'));
+            }
             break;
         }
 
@@ -12923,6 +13367,8 @@ function handleChatChanged() {
             updateWindowStatusLine();
             updatePillContent();
             syncFloatingVisibility();
+            // The monitor is a separate window: repaint it for the chat that is really open now
+            refreshContextWindowIfStale();
         } catch {
             // UI may not be mounted yet
         }

@@ -108,7 +108,11 @@ globalThis.__AFA__ = {
     detectScriptLanguage, detectLedgerLanguage, getEffectiveLanguageLine,
     readChatLoreBinding, isLoreChatBound, setChatLoreBooks, resolveLoreBookSelection,
     seedBooksForChatPin, keepInstalledBooks, cleanLoreNameList, detectActiveLoreBooks, installedLoreBookNames,
-    toggleContextMonitor, setContextMonitorOpen, isContextMonitorOpen, renderContextPanelHtml, buildContextMonitorHtml,
+    toggleContextWindow, setContextWindowOpen, isContextWindowOpen, buildContextMonitorHtml,
+    computeOverlayAnchor, OVERLAY_WINDOWS, applyOverlayPositions, ensureOverlayOnTop, topmostOverlayKey, closeAllOverlays,
+    hasFreeContextPosition, isOverlayPosKey,
+    setContextWindowSuppressed, syncContextWindowSuppression, rememberFloatingPosition, resetContextWindowPosition, setWindowOpen,
+    isTokenWindowOpen, setTokenWindowOpen, toggleTokenWindow, buildTokenWindowBodyHtml, applyTokenWindowControl,
     renderDossierNoteHtml, buildActionLogViewHtml, renderExtensionsControlCenterHtml, extractJsonObject,
     callWorkerLLMJson, callWorkerLLM, stripJsonComments, quoteJsonKeys, singleToDoubleQuotes, sliceBalancedJson,
 };`;
@@ -143,6 +147,39 @@ function freshChat(chatId, characterId, name2, firstMessage, opts = {}) {
         chat: [{ is_user: true, mes: 'Hi', name: 'Sunflower' }, { is_user: false, mes: firstMessage, name: name2, swipe_id: 0 }],
         ...opts,
     });
+}
+
+/* ---------- Minimal fake elements for the floating windows ---------- */
+
+function fakeElement(id, rect = { left: 0, top: 0, width: 300, height: 200, bottom: 200 }) {
+    const classes = new Set();
+    return {
+        id,
+        style: {},
+        innerHTML: '',
+        classList: {
+            add: (...names) => names.forEach((n) => classes.add(n)),
+            remove: (...names) => names.forEach((n) => classes.delete(n)),
+            contains: (name) => classes.has(name),
+            toggle: (name, force) => { if (force) classes.add(name); else classes.delete(name); },
+        },
+        getBoundingClientRect: () => rect,
+        // the main window is asked for its header; everything else simply does not exist
+        querySelector: (selector) => (selector === '.afa-win-header' ? { getBoundingClientRect: () => ({ height: 80 }) } : null),
+    };
+}
+
+/** Routes document.getElementById to the given elements for the duration of one test. */
+function mountFakeDom(elements, mainLayer = '3050') {
+    const doc = globalThis.document;
+    const originalGet = doc.getElementById;
+    const originalComputed = globalThis.getComputedStyle;
+    doc.getElementById = (id) => elements[id] || null;
+    globalThis.getComputedStyle = () => ({ zIndex: mainLayer });
+    return () => {
+        doc.getElementById = originalGet;
+        globalThis.getComputedStyle = originalComputed;
+    };
 }
 
 (async () => {
@@ -252,9 +289,9 @@ function freshChat(chatId, characterId, name2, firstMessage, opts = {}) {
         assert.ok(html.includes('Gia - 1'), 'chat file is shown');
         assert.ok(html.includes('data-ctx-action="purge-foreign"') === false, 'no purge button when nothing foreign');
         assert.ok(html.includes('Chat file') || html.includes('Файл чата'), 'binding rows present');
-        // v1.17.0: the monitor's own buttons live in the toolbar of the context panel, not in its cards
-        assert.ok(!html.includes('data-ctx-action="wipe-current"'), 'the wipe button is not part of the card markup any more');
-        assert.ok(A.renderContextPanelHtml().includes('data-ctx-action="wipe-current"'), 'the panel toolbar carries it');
+        // The monitor is a window of its own again, so its buttons travel with its markup
+        assert.ok(html.includes('data-ctx-action="wipe-current"'), 'wipe action present');
+        assert.ok(html.includes('data-ctx-action="refresh"') && html.includes('data-ctx-action="clear-prompt"'), 'refresh and clear-prompt present');
     });
 
     /* 2. A worker answering after the chat switch must not write into the new chat */
@@ -1539,12 +1576,21 @@ function freshChat(chatId, characterId, name2, firstMessage, opts = {}) {
         assert.ok(/\.afa-ctrl-pill\.is-state \{[^}]*min-width/.test(css), 'state pills have a fixed minimum width');
         assert.ok(/\.afa-ctrl-pill\.is-state \{[^}]*border-left: 2px solid transparent/.test(css), 'the accent border is reserved in both states');
         assert.ok(/\.afa-win-close \{[^}]*position: absolute/.test(css), 'the close button is pinned to the corner');
-        // both labels of the shield pill have the same length, so toggling cannot resize it
-        const pairs = [...src.matchAll(/shieldOn: '([^']*)',\s*\n\s*shieldOff: '([^']*)',/g)].map((m) => [m[1], m[2]]);
-        assert.strictEqual(pairs.length, 2, 'both languages define the shield labels');
-        for (const [on, off] of pairs) {
-            assert.strictEqual(on.length, off.length, `"${on}" and "${off}" must be the same width`);
-        }
+        // THE REGRESSION ("why did you remove the 'Co-Author' label?"): the shield pill used to keep its width
+        // by renaming its OFF state to "Spoiler Shield", so the user lost the word "Co-Author" altogether.
+        // It now carries both names and shows the one that is true.
+        assert.strictEqual(A.I18N.en.shieldOff, '✧ Co-Author', 'English names the off state "Co-Author"');
+        assert.strictEqual(A.I18N.ru.shieldOff, '✧ Соавтор', 'and Russian "Соавтор"');
+        assert.strictEqual(A.I18N.en.shieldOn, '✦ Spoiler Shield');
+        assert.strictEqual(A.I18N.ru.shieldOn, '✦ Защита от спойлеров');
+        const shieldIdx = src.indexOf('afa-pill-shield');
+        const shieldHtml = src.slice(shieldIdx, src.indexOf('</button>', shieldIdx));
+        assert.ok(/class="afa-pill-alt \$\{shield \? '' : 'is-hidden'\}">\$\{escapeHtml\(tr\('shieldOn'\)\)\}<\/span>/.test(shieldHtml), 'the shield is named when it is on');
+        assert.ok(/class="afa-pill-alt \$\{shield \? 'is-hidden' : ''\}">\$\{escapeHtml\(tr\('shieldOff'\)\)\}<\/span>/.test(shieldHtml), 'and "Co-Author" when it is off');
+        // The row still cannot jump: both names sit in one grid cell, so the pill is always as wide as the longer one
+        assert.ok(/\.afa-ctrl-pill\.afa-pill-shield \{[^}]*display: inline-grid/.test(css), 'the pill is a grid');
+        assert.ok(/\.afa-ctrl-pill\.afa-pill-shield \.afa-pill-alt \{[^}]*grid-area: 1 \/ 1/.test(css), 'and both names share its one cell');
+        assert.ok(/\.afa-ctrl-pill\.afa-pill-shield \.afa-pill-alt\.is-hidden \{[^}]*visibility: hidden/.test(css), 'the inactive name is invisible but keeps its size');
     });
 
     await test('every UI string and every help tip exists in both languages', () => {
@@ -1621,8 +1667,9 @@ function freshChat(chatId, characterId, name2, firstMessage, opts = {}) {
         assert.ok(/—/.test(line), 'and the reason is named with it');
     });
 
-    await test('the Context Monitor is a panel at the top of the main window, and no repaint can kill a dialog', () => {
+    await test('the Context Monitor and the token window are separate windows that open on top of the main window, and no repaint can kill a dialog', () => {
         const src = fs.readFileSync(path.join(__dirname, 'index.js'), 'utf8');
+        const css = fs.readFileSync(path.join(__dirname, 'style.css'), 'utf8');
         const drawerStart = src.indexOf('function renderDrawer()');
         const drawerEnd = src.indexOf('function renderArcsTab(');
         assert.ok(drawerStart > 0 && drawerEnd > drawerStart, 'renderDrawer is where we think it is');
@@ -1633,30 +1680,224 @@ function freshChat(chatId, characterId, name2, firstMessage, opts = {}) {
         assert.ok(!/id="afa_sheet"/.test(drawer), 'the dialog host must live outside the repainted template');
         assert.ok(/ensureSheetNode/.test(drawer), 'and must be re-attached after every repaint');
 
-        // v1.17.0: the detached window is gone; the monitor lives at the top of the window body,
-        // ABOVE the tab content, so it can never drift under another panel.
-        assert.ok(!/afa_ctx_window/.test(src), 'the detached context window is gone');
-        assert.ok(!/attachDraggable\([^)]*'ctxPos'/.test(src), 'and nothing is draggable to a ctxPos any more');
-        assert.ok(/function renderContextPanelHtml/.test(src), 'the monitor is rendered as a panel');
-        assert.ok(/\$\{renderContextPanelHtml\(\)\}\s*\n\s*\$\{tabBody\}/.test(drawer), 'and it sits above the tab body');
-        assert.ok(/contextMonitorOpen/.test(src), 'its open state is a setting, so it survives a restart');
+        // The monitor is a window of its own (draggable, resizable), not a part of the main window's template.
+        // It shares one mechanism with the token window: both are declared in OVERLAY_WINDOWS.
+        assert.ok(/id = spec\.id;/.test(src) && /attachDraggable\(el, spec\.handle, spec\.posKey, null\)/.test(src) && /attachResizable\(el, spec\.sizeKey, spec\.posKey\)/.test(src), 'draggable and resizable');
+        assert.strictEqual(A.OVERLAY_WINDOWS.ctx.id, 'afa_ctx_window', 'the monitor has a window of its own');
+        assert.strictEqual(A.OVERLAY_WINDOWS.tok.id, 'afa_tok_window', 'and so has the token inspector');
+        assert.ok(!/renderContextPanelHtml|contextMonitorOpen/.test(src), 'the in-window panel is gone for good');
+        assert.ok(!/renderContextPanelHtml/.test(drawer), 'nothing monitor-shaped is rendered inside the main window');
 
-        // Safe without a DOM: reading the state is pure, toggling just writes the setting.
-        assert.strictEqual(typeof A.isContextMonitorOpen(), 'boolean', 'the open state is readable without a DOM');
-        const before = A.getSettings().contextMonitorOpen;
-        A.setContextMonitorOpen(!before);
-        assert.strictEqual(A.isContextMonitorOpen(), !before, 'the panel state follows the setting');
-        A.setContextMonitorOpen(before);
+        // THE BUG ("it sometimes opens under the extension window"): the monitor was stacked at 3045
+        // while the main window sits at 3050. Every overlay window must be stacked above the main
+        // window, in the stylesheet…
+        const zOf = (selector) => Number(new RegExp(`${selector.replace(/[.\\]/g, '\\$&')}\\s*\\{[^}]*z-index:\\s*(\\d+)`).exec(css)?.[1]);
+        const mainZ = zOf('.afa-window');
+        const overlayZ = zOf('.afa-overlay-window');
+        assert.strictEqual(mainZ, 3050, 'the main window layer is where we expect it');
+        assert.ok(overlayZ > mainZ, `the overlay windows' layer (${overlayZ}) is above the main window layer (${mainZ})`);
+        // …and in code, even if the main window were ever raised
+        const ctx = fakeElement('afa_ctx_window');
+        const tok = fakeElement('afa_tok_window');
+        const win = fakeElement('afa_window', { left: 300, top: 40, width: 690, height: 700, bottom: 740 });
+        const sheet = fakeElement('afa_sheet', { left: 0, top: 0, width: 0, height: 0, bottom: 0 });
+        sheet.classList.add('afa-hidden');
+        const pill = fakeElement('afa_pill', { left: 0, top: 0, width: 220, height: 40, bottom: 40 });
+        const restore = mountFakeDom({ afa_ctx_window: ctx, afa_tok_window: tok, afa_window: win, afa_sheet: sheet, afa_pill: pill }, '3050');
+        try {
+            const cfg = A.getSettings();
+            cfg.enabled = true;
+            cfg.windowOpen = true;
+            cfg.ctxPos = null;
+            cfg.ctxSize = null;
+            cfg.tokPos = null;
+            cfg.tokSize = null;
 
-        // And the body is still the same monitor: its cards, and a toolbar with its actions.
-        const html = A.buildContextMonitorHtml();
-        assert.ok(/afa-psyche-card/.test(html), 'the monitor still renders its cards');
-        assert.ok(!/data-ctx-action="refresh"/.test(html), 'the buttons moved out of the card markup into the panel toolbar');
-        const panel = A.renderContextPanelHtml();
-        assert.ok(/data-ctx-panel/.test(panel), 'the panel wraps the monitor');
-        assert.ok(/data-ctx-action="refresh"/.test(panel), 'and carries the refresh action');
-        assert.ok(/data-ctx-action="wipe-current"/.test(panel), 'including the wipe');
-        assert.ok(/data-action="toggle-context-monitor"/.test(panel), 'its header folds the panel');
+            assert.strictEqual(A.isContextWindowOpen(), false, 'closed until the button is pressed');
+            assert.strictEqual(A.setContextWindowOpen(false), true, 'closing a closed monitor is harmless');
+
+            // Open: stacked above the main window and placed ON TOP of it
+            assert.strictEqual(A.setContextWindowOpen(true), true, 'the monitor opens');
+            assert.strictEqual(A.isContextWindowOpen(), true);
+            assert.ok(!ctx.classList.contains('afa-hidden'), 'and is shown');
+            assert.strictEqual(ctx.style.zIndex, '3060', 'its layer is computed from the main window: 3050 + 10');
+            assert.strictEqual(ctx.style.width, '430px', 'default width');
+            assert.strictEqual(ctx.style.left, `${300 + Math.round((690 - 430) / 2)}px`, 'centred on the main window');
+            assert.strictEqual(ctx.style.top, `${40 + 80 + 8}px`, 'right under the main window\'s header, so the header stays reachable');
+            assert.strictEqual(ctx.style.height, `${740 - 8 - (40 + 80 + 8)}px`, 'as tall as the space left under that header');
+
+            // A main window on a higher layer takes the monitor with it: the monitor is never below it
+            globalThis.getComputedStyle = () => ({ zIndex: '4000' });
+            assert.strictEqual(A.ensureOverlayOnTop('ctx'), 4010, 'monitor goes 10 above a main window at 4000');
+            assert.strictEqual(ctx.style.zIndex, '4010');
+            globalThis.getComputedStyle = () => ({ zIndex: 'auto' });
+            assert.strictEqual(A.ensureOverlayOnTop('ctx'), 3060, 'an unknown main layer falls back to the stylesheet value');
+            globalThis.getComputedStyle = () => ({ zIndex: '3050' });
+
+            // The 👁 button is the same toggle both ways
+            A.toggleContextWindow();
+            assert.strictEqual(A.isContextWindowOpen(), false, 'the same button closes it');
+            assert.ok(ctx.classList.contains('afa-hidden'), 'and it is hidden');
+            A.toggleContextWindow();
+            assert.strictEqual(A.isContextWindowOpen(), true, '…and opens it again');
+
+            // Opening is not a saved setting: the monitor is transient and never covers the window unasked
+            assert.strictEqual(cfg.ctxWindowOpen, false, 'nothing is persisted as "open"');
+
+            // THE REQUEST ("let us have the same separate window for the tokens"): the ⚡ pill opens a window
+            // of the same kind. With the monitor already open the two cascade instead of hiding one another,
+            // and the one opened last lies on top.
+            assert.strictEqual(A.isTokenWindowOpen(), false, 'closed until the pill is pressed');
+            assert.ok(!('tokWindowOpen' in cfg), 'nothing is persisted as "open" here either');
+            assert.strictEqual(A.toggleTokenWindow(), true, 'the token window opens');
+            assert.strictEqual(A.isTokenWindowOpen(), true);
+            assert.ok(!tok.classList.contains('afa-hidden'), 'and is shown');
+            assert.strictEqual(tok.style.zIndex, '3061', 'a layer above the monitor that was opened earlier');
+            assert.strictEqual(ctx.style.zIndex, '3060', 'which stays a layer above the main window');
+            assert.strictEqual(tok.style.width, '470px', 'default width');
+            assert.strictEqual(tok.style.left, `${300 + Math.round((690 - 470) / 2) + 36}px`, 'stepped 36px aside from the monitor');
+            assert.strictEqual(tok.style.top, `${40 + 80 + 8 + 36}px`, '…in both directions');
+            assert.strictEqual(ctx.style.left, `${300 + Math.round((690 - 430) / 2)}px`, 'the monitor keeps its place');
+            assert.strictEqual(A.topmostOverlayKey(), 'tok', 'the window opened last is the one Esc closes first');
+
+            // Clicking the monitor puts it back on top of the token window
+            assert.strictEqual(A.ensureOverlayOnTop('ctx'), 3061, 'focus lifts a window to the top');
+            assert.strictEqual(tok.style.zIndex, '3060', 'the other one steps one layer down, never below the main window');
+            assert.strictEqual(A.topmostOverlayKey(), 'ctx');
+
+            // The same pill closes it, and leaves the monitor alone
+            A.toggleTokenWindow();
+            assert.strictEqual(A.isTokenWindowOpen(), false, 'the same pill closes the token window');
+            assert.ok(tok.classList.contains('afa-hidden'), 'and it is hidden');
+            assert.strictEqual(A.isContextWindowOpen(), true, 'the monitor stays open');
+            assert.strictEqual(ctx.style.zIndex, '3060', 'alone again, it takes the lowest overlay layer');
+
+            // A dialog in the main window takes precedence: both windows step aside and come back
+            A.toggleTokenWindow();
+            sheet.classList.remove('afa-hidden');
+            A.syncContextWindowSuppression();
+            assert.ok(ctx.classList.contains('afa-overlay-suppressed'), 'the monitor is hidden while a dialog is open');
+            assert.ok(tok.classList.contains('afa-overlay-suppressed'), 'and so is the token window');
+            assert.strictEqual(A.isContextWindowOpen(), true, 'but both are still counted as open');
+            assert.strictEqual(A.topmostOverlayKey(), null, 'Esc goes to the dialog first');
+            sheet.classList.add('afa-hidden');
+            A.syncContextWindowSuppression();
+            assert.ok(!ctx.classList.contains('afa-overlay-suppressed'), 'and back once the dialog closes');
+            assert.ok(!tok.classList.contains('afa-overlay-suppressed'), 'both of them');
+
+            // Closing the main window takes its windows with it: they open on top of it, never without it
+            A.setWindowOpen(false);
+            assert.strictEqual(A.isContextWindowOpen(), false, 'closed together with the main window');
+            assert.strictEqual(A.isTokenWindowOpen(), false, 'the token window too');
+            cfg.windowOpen = false;
+            assert.strictEqual(A.setContextWindowOpen(true), false, 'the monitor refuses to open without the main window');
+            assert.strictEqual(A.setTokenWindowOpen(true), false, 'the token window too');
+            cfg.windowOpen = true;
+
+            // The token window works on its own as well: no monitor, no cascade
+            assert.strictEqual(A.toggleTokenWindow(), true, 'it opens with the main window open');
+            assert.strictEqual(tok.style.zIndex, '3060', 'straight above the main window when it is alone');
+            assert.strictEqual(tok.style.left, `${300 + Math.round((690 - 470) / 2)}px`, 'centred on the main window, no step');
+            assert.strictEqual(tok.style.top, `${40 + 80 + 8}px`, 'right under the main window\'s header');
+            assert.strictEqual(A.ensureOverlayOnTop('tok'), 3060);
+            A.toggleTokenWindow();
+            assert.strictEqual(A.isTokenWindowOpen(), false);
+
+            // A placement the user dragged is kept; one saved by an older version (no mark) is not
+            cfg.ctxPos = { left: 10, top: 20 };
+            assert.strictEqual(A.hasFreeContextPosition(cfg), false, 'a legacy placement has no mark and does not count');
+            A.rememberFloatingPosition(cfg, 'ctxPos', { left: 11.4, top: 20.6 });
+            assert.deepStrictEqual(cfg.ctxPos, { left: 11, top: 21, free: true }, 'a dragged placement is marked as the user\'s own');
+            A.rememberFloatingPosition(cfg, 'tokPos', { left: 300.4, top: 400.4 });
+            assert.deepStrictEqual(cfg.tokPos, { left: 300, top: 400, free: true }, 'and so is the token window\'s');
+            A.rememberFloatingPosition(cfg, 'windowPos', { left: 11.4, top: 20.6 });
+            assert.deepStrictEqual(cfg.windowPos, { left: 11, top: 21 }, 'the main window\'s position is stored without the mark');
+            A.setContextWindowOpen(true);
+            assert.strictEqual(ctx.style.left, '11px', 'the dragged placement is where it opens');
+            // A dragged monitor does not push the token window aside: only an anchored one does
+            assert.strictEqual(A.toggleTokenWindow(), true);
+            assert.strictEqual(tok.style.left, '300px', 'the token window opens where it was dragged');
+            A.toggleTokenWindow();
+            A.resetContextWindowPosition();
+            assert.strictEqual(cfg.ctxPos, null, 'a double-click on the title forgets the dragged placement');
+            assert.strictEqual(ctx.style.left, `${300 + Math.round((690 - 430) / 2)}px`, 'and puts the monitor back over the main window');
+
+            // Esc closes the topmost window wherever the focus is, and swallows the key so nothing else closes with it
+            assert.ok(/addEventListener\('keydown', \(e\) => \{\s*if \(e\.key !== 'Escape'\) return;\s*const overlay = topmostOverlayKey\(\);\s*if \(!overlay\) return;\s*e\.stopPropagation\(\);\s*setOverlayOpen\(overlay, false\);\s*\}, true\);/u.test(src),
+                'a document-level Esc handler closes the topmost window first');
+            // …and Esc inside a window closes that window
+            assert.ok(/el\.addEventListener\('keydown', \(e\) => \{\s*if \(e\.key === 'Escape'\) \{\s*e\.stopPropagation\(\);\s*setOverlayOpen\(key, false\);/u.test(src), 'the window\'s own Esc handler closes it');
+
+            // And the body is still the same monitor: its cards and its buttons.
+            const html = A.buildContextMonitorHtml();
+            assert.ok(/afa-psyche-card/.test(html), 'the monitor still renders its cards');
+            assert.ok(/data-ctx-action="refresh"/.test(html) && /data-ctx-action="wipe-current"/.test(html), 'and carries its own buttons');
+        } finally {
+            A.setContextWindowOpen(false);
+            A.setTokenWindowOpen(false);
+            restore();
+            A.getSettings().ctxPos = null;
+            A.getSettings().tokPos = null;
+        }
+    });
+
+    await test('the token window is the former budget dialog, live and without the dialog', () => {
+        const src = fs.readFileSync(path.join(__dirname, 'index.js'), 'utf8');
+        assert.ok(!/openTokenBudgetModal|tokenBudgetOpen/.test(src), 'the sheet modal is gone: the pill no longer opens a dialog');
+        assert.ok(/data-action="open-token-budget"/.test(src) && /case 'open-token-budget': \{[^}]*toggleTokenWindow\(\)/.test(src), 'the ⚡ pill toggles the window');
+        assert.ok(/class="afa-tok-pill \$\{tokClass\} \$\{isTokenWindowOpen\(\) \? 'is-active' : ''\}"/.test(src), 'the pill shows its window as open');
+        assert.ok(/el\.addEventListener\('change', handleTokenWindowChange\);\s*el\.addEventListener\('input', handleTokenWindowInput\);/u.test(src), 'its switches and fields are wired');
+
+        // The body is the dialog's: the budget meter, the per-section switches, the prompt
+        const html = A.buildTokenWindowBodyHtml();
+        for (const marker of ['data-tok-cap', 'data-tok-compact', 'data-tok-knows', 'data-tok-cadence', 'data-tok-custom', 'data-tok-sec']) {
+            assert.ok(html.includes(marker), `the window carries ${marker}`);
+        }
+
+        // And its controls still write the settings they always wrote
+        const cfg = A.getSettings();
+        const before = { cap: cfg.maxOutletTokens, compact: cfg.compactInjection, knows: cfg.maxKnowsPerChar, cadence: cfg.autoPulseInterval };
+        try {
+            assert.strictEqual(A.applyTokenWindowControl({ checked: true, dataset: { tokCompact: '1' } }), true);
+            assert.strictEqual(cfg.compactInjection, true, 'the "compact" switch');
+            assert.strictEqual(A.applyTokenWindowControl({ value: '1200', dataset: { tokCap: '1' } }), true);
+            assert.strictEqual(cfg.maxOutletTokens, 1200, 'the budget cap');
+            assert.strictEqual(A.applyTokenWindowControl({ value: '99999', dataset: { tokCap: '1' } }), true);
+            assert.strictEqual(cfg.maxOutletTokens, 4000, 'capped at its maximum');
+            assert.strictEqual(A.applyTokenWindowControl({ value: '9', dataset: { tokKnows: '1' } }), true);
+            assert.strictEqual(cfg.maxKnowsPerChar, 9, 'the "knows per character" limit');
+            assert.strictEqual(A.applyTokenWindowControl({ value: '4', dataset: { tokCadence: '1' } }), true);
+            assert.strictEqual(cfg.autoPulseInterval, 4, 'the pulse cadence');
+            assert.strictEqual(A.applyTokenWindowControl({ checked: false, dataset: { tokSec: 'intel' } }), true);
+            assert.strictEqual(cfg.outletSections.intel, false, 'a per-section switch');
+            assert.strictEqual(A.applyTokenWindowControl({ value: 'Note', dataset: { tokCustom: '1' } }), true);
+            assert.strictEqual(cfg.customInjection, 'Note', 'the author-notes field');
+            assert.strictEqual(A.applyTokenWindowControl({ checked: true, dataset: {} }), false, 'an unknown control changes nothing');
+        } finally {
+            Object.assign(cfg, { maxOutletTokens: before.cap, compactInjection: before.compact, maxKnowsPerChar: before.knows, autoPulseInterval: before.cadence });
+        }
+    });
+
+    await test('the context window fits the main window it opens on', () => {
+        // The geometry is a pure function of the main window's rectangle and header height
+        const viewport = { width: 1920, height: 1080 };
+        const tall = A.computeOverlayAnchor({ left: 300, top: 40, width: 690, bottom: 740 }, 80, viewport);
+        assert.deepStrictEqual(
+            { width: tall.width, left: tall.left, top: tall.top, height: tall.height },
+            { width: 430, left: 430, top: 128, height: 604 },
+            'default size, centred on the main window, right under its header',
+        );
+        // A narrow main window: the monitor is never wider than the window it sits on
+        const narrow = A.computeOverlayAnchor({ left: 0, top: 0, width: 400, bottom: 600 }, 60, viewport);
+        assert.strictEqual(narrow.width, 384, 'narrower than a narrow main window');
+        assert.strictEqual(narrow.left, 8, 'still centred on it');
+        // A short main window: the monitor takes the room that is left, but never shrinks below its minimum
+        const short = A.computeOverlayAnchor({ left: 0, top: 10, width: 690, bottom: 300 }, 80, viewport);
+        assert.strictEqual(short.roomBelow, 240, 'the room never reads below the minimum height');
+        assert.strictEqual(short.height, 240, 'minimum height on a short main window');
+        // A small screen caps the default height at 76% of the viewport
+        const small = A.computeOverlayAnchor({ left: 0, top: 0, width: 690, bottom: 800 }, 0, { width: 1000, height: 600 });
+        assert.strictEqual(small.height, Math.round(600 * 0.76), 'capped at 76% of a small viewport');
     });
 
     await test('lore trace shows exact worker entries and never leaks across chats', async () => {
