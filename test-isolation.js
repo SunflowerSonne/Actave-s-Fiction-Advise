@@ -124,6 +124,10 @@ globalThis.__AFA__ = {
     callWorkerLLMJson, callWorkerLLM, stripJsonComments, quoteJsonKeys, singleToDoubleQuotes, sliceBalancedJson,
     confirmOutsideWindow, clearActionLogWithConfirm, tr,
     flushCharacterNoteWrites, isNoteScopeAvailable, getActiveCharacter,
+    mergeUserChanges, keepHandMadeArcs,
+    coerceWorkerResponse, sendSavedConnectionRequest, textFromStreamChunk, looksLikeAuthFailure,
+    resolveSavedSecretId, upsertSavedConnection, removeSavedConnection,
+    resetSecretStateCache: () => { secretStateCache = { at: 0, state: null, promise: null }; },
     get externalConfirmOpen() { return externalConfirmOpen; },
 };`;
 
@@ -2336,6 +2340,412 @@ function mountFakeDom(elements, mainLayer = '3050') {
             delete ctx.POPUP_RESULT;
             globalThis.confirm = nativeConfirm;
             A.clearActionLog();
+        }
+    });
+
+    /* 38. THE BUG of v1.17.4 and earlier (reproduced on a live SillyTavern 1.19.1): an arc written by hand
+       vanished at the next swipe or regenerate. The rollback that undoes a discarded reply threw the
+       user's work out together with the machine's. */
+    await test('a rollback keeps what the user did by hand and undoes only the machine work', async () => {
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const cfg = A.getSettings();
+        const context = SillyTavern.getContext();
+        const originalRaw = context.generateRaw;
+        // The model's answer is this test's own: another test's late worker must not swap it
+        let raw = '';
+        context.generateRaw = async () => raw;
+        const before = {
+            mode: cfg.generationMode, autoPulse: cfg.autoPulse, autoDirector: cfg.autoDirector, hooks: cfg.autoGenerateHooks,
+            pulseEnabled: cfg.workers?.pulse?.enabled, directorEnabled: cfg.workers?.director?.enabled,
+        };
+        Object.assign(cfg, { generationMode: 'auto', autoPulse: true, autoDirector: true, autoGenerateHooks: true });
+        cfg.workers = { ...cfg.workers, pulse: { ...cfg.workers?.pulse, enabled: true }, director: { ...cfg.workers?.director, enabled: true } };
+        const stamped = (n) => `﹝ Day ${n} · 10:00 (morning) · Harbour ﹞\nReply number ${n}.`;
+        const titles = () => A.getStoryState().chronicle.threads.map((t) => `${t.title}[${t.origin}]`);
+        const logTypes = () => A.getActionLog().map((e) => e.type);
+        try {
+            // An ordinary chat: the machine has processed two replies and snapshotted both
+            freshChat('Aria - rollback', '0', 'Aria', stamped(1));
+            state.chat = [{ is_user: true, mes: 'Hello', name: 'Sunflower' }, { is_user: false, mes: stamped(1), name: 'Aria', swipe_id: 0 }];
+            raw = '{"momentum":"continuous","newArc":{"title":"AI arc","secretPayoff":"payoff one"},"pacingMode":"drift"}';
+            A.handleCharacterReplyFinished();
+            await sleep(500);
+            assert.deepStrictEqual(titles(), ['AI arc[director]'], 'the first reply gave the machine an arc');
+
+            state.chat.push({ is_user: true, mes: 'And then?', name: 'Sunflower' }, { is_user: false, mes: stamped(2), name: 'Aria', swipe_id: 0 });
+            raw = '{"momentum":"scene_shift","scene":{"atmosphere":"tense"},"newArc":{"title":"Machine Arc","secretPayoff":"payoff two"},"arcUpdates":[],"pacingMode":"drift"}';
+            A.handleCharacterReplyFinished();
+            await sleep(500);
+            assert.deepStrictEqual(titles(), ['AI arc[director]', 'Machine Arc[director]'], 'the second reply gave it another arc');
+            assert.strictEqual(A.getStoryState().scene.atmosphere, 'tense', 'and a scene reading');
+            const liveRev = A.getStoryState().revision;
+
+            // The user works by hand: writes an arc, corrects the scene, deletes a machine arc
+            const live = A.getStoryState();
+            live.chronicle.threads.push({ ...A.normalizeArcEntry({ title: 'My hand-written arc', secretPayoff: 'kept because a person wrote it' }), origin: 'user' });
+            live.scene.atmosphere = 'calm';
+            const aiArc = live.chronicle.threads.find((t) => t.title === 'AI arc');
+            A.markArcDeleted(aiArc.id, aiArc.title);
+            live.chronicle.threads = live.chronicle.threads.filter((t) => t.id !== aiArc.id);
+            await A.saveStoryState(live);
+
+            // …and then regenerates the last reply: the ledger rolls back to the earlier snapshot
+            state.chat[3].mes = stamped(2) + ' (regenerated)';
+            assert.strictEqual(A.reconcileTimelineWithChat(), true, 'a rollback happened');
+            assert.ok(logTypes().includes('reconcile.rollback'), 'and it is on the action log');
+
+            assert.deepStrictEqual(titles(), ['My hand-written arc[user]'], 'the hand-written arc is still there; the discarded reply\'s machine arc is gone; the deleted arc stays deleted');
+            assert.strictEqual(A.getStoryState().scene.atmosphere, 'calm', 'the scene correction made by hand is kept');
+            assert.ok(A.getStoryState().revision >= liveRev, 'the revision keeps counting');
+
+            // Without a snapshot of the discarded reply there is nothing to compare against — the arcs
+            // written by hand are still put back, and only those
+            const store = SillyTavern.getContext().chatMetadata[A.STORE_ROOT_KEY];
+            const container = Object.values(store.chats)[0];
+            state.chat.push({ is_user: true, mes: 'Once more', name: 'Sunflower' }, { is_user: false, mes: stamped(3), name: 'Aria', swipe_id: 0 });
+            raw = '{"momentum":"scene_shift","newArc":{"title":"Later machine arc","secretPayoff":"payoff three"},"pacingMode":"drift"}';
+            A.handleCharacterReplyFinished();
+            await sleep(500);
+            assert.deepStrictEqual(titles(), ['My hand-written arc[user]', 'Later machine arc[director]']);
+            container.snapshots = container.snapshots.filter((s) => s.mesId !== 5);
+            state.chat[5].swipe_id = 1;
+            assert.strictEqual(A.reconcileTimelineWithChat(), true);
+            assert.deepStrictEqual(titles(), ['My hand-written arc[user]'], 'the hand-written arc survives even without a snapshot to compare with');
+
+            // How SillyTavern itself regenerates: it removes the last reply BEFORE generating again,
+            // so the reconcile sees a chat that no longer has it. The snapshot of that reply must
+            // still be found, or every hand edit but the arcs is lost
+            state.chat[5].swipe_id = 0;
+            state.chat.push({ is_user: true, mes: 'One last time', name: 'Sunflower' }, { is_user: false, mes: stamped(4), name: 'Aria', swipe_id: 0 });
+            raw = '{"momentum":"scene_shift","newArc":{"title":"Final machine arc","secretPayoff":"payoff four"},"pacingMode":"drift"}';
+            A.handleCharacterReplyFinished();
+            await sleep(500);
+            assert.deepStrictEqual(titles(), ['My hand-written arc[user]', 'Final machine arc[director]']);
+            const edited = A.getStoryState();
+            edited.scene.atmosphere = 'foggy';
+            // …and renames a machine arc by hand
+            const finalArc = edited.chronicle.threads.find((t) => t.title === 'Final machine arc');
+            finalArc.title = 'Final machine arc, renamed by hand';
+            finalArc.userEditedAt = Date.now();
+            await A.saveStoryState(edited);
+            state.chat.pop();
+            assert.strictEqual(A.reconcileTimelineWithChat(), true);
+            assert.deepStrictEqual(titles(), ['My hand-written arc[user]', 'Final machine arc, renamed by hand[director]'], 'the arc written by hand and the arc changed by hand are still there; nothing else of the discarded reply is');
+            assert.strictEqual(A.getStoryState().scene.atmosphere, 'foggy', 'a scene correction made by hand survives the way SillyTavern really regenerates');
+            const rollback = A.getActionLog().filter((e) => e.type === 'reconcile.rollback').at(-1);
+            assert.strictEqual(rollback?.data?.kept, 'changes', 'found the snapshot of the reply SillyTavern had already removed');
+        } finally {
+            context.generateRaw = originalRaw;
+            Object.assign(cfg, {
+                generationMode: before.mode, autoPulse: before.autoPulse, autoDirector: before.autoDirector, autoGenerateHooks: before.hooks,
+            });
+            cfg.workers = { ...cfg.workers, pulse: { ...cfg.workers.pulse, enabled: before.pulseEnabled }, director: { ...cfg.workers.director, enabled: before.directorEnabled } };
+            A.clearActionLog();
+        }
+    });
+
+    /* 38b. the merge itself, on plain data */
+    await test('the rollback merge copies exactly the changes made after the snapshot', () => {
+        const base = {
+            scene: { location: 'Quay', atmosphere: 'tense', lockLocation: true },
+            list: [{ id: 'a', title: 'old', phase: 'seed' }, { id: 'b', title: 'kept', phase: 'seed' }, { id: 'c', title: 'gone' }],
+            byName: [{ name: 'Aria', knows: ['x'] }],
+            words: ['one', 'two'],
+            machineOnly: 'in base and live',
+            stale: 'still there when the snapshot was taken',
+        };
+        const live = {
+            scene: { location: 'Quay', atmosphere: 'calm', lockLocation: true },
+            list: [{ id: 'a', title: 'renamed by hand', phase: 'seed' }, { id: 'b', title: 'kept', phase: 'seed' }, { id: 'n', title: 'added by hand' }],
+            byName: [{ name: 'Aria', knows: ['x', 'y'] }],
+            words: ['one', 'two'],
+            machineOnly: 'in base and live',
+            userOnly: 'added by hand',
+        };
+        const earlier = {
+            scene: { location: 'Harbour', atmosphere: '', lockLocation: false },
+            list: [{ id: 'a', title: 'old', phase: 'dormant' }, { id: 'b', title: 'kept', phase: 'dormant' }, { id: 'c', title: 'gone' }, { id: 'z', title: 'removed by the machine' }],
+            byName: [{ name: 'Aria', knows: [] }, { name: 'Boris', knows: ['q'] }],
+            words: ['zero'],
+            machineOnly: 'old machine value',
+            stale: 'the same text',
+            neverTouched: 'in the earlier snapshot only',
+        };
+        const out = A.mergeUserChanges(base, live, structuredClone(earlier));
+        // changed by hand: copied; unchanged: the earlier value stays (the machine's change is undone)
+        assert.deepStrictEqual(out.scene, { location: 'Harbour', atmosphere: 'calm', lockLocation: false }, 'only the field the user touched is taken from the live ledger');
+        assert.deepStrictEqual(out.list, [
+            { id: 'a', title: 'renamed by hand', phase: 'dormant' },
+            { id: 'b', title: 'kept', phase: 'dormant' },
+            { id: 'z', title: 'removed by the machine' },
+            { id: 'n', title: 'added by hand' },
+        ], 'renamed, kept, restored, added — and "c", deleted by hand, is gone');
+        assert.deepStrictEqual(out.byName, [{ name: 'Aria', knows: ['x', 'y'] }, { name: 'Boris', knows: ['q'] }], 'lists keyed by name work the same way');
+        assert.deepStrictEqual(out.words, ['zero'], 'a list nobody touched keeps the earlier value');
+        assert.strictEqual(out.machineOnly, 'old machine value', 'a machine change is undone');
+        assert.strictEqual(out.userOnly, 'added by hand');
+        assert.strictEqual('stale' in out, false, 'a key the user removed is removed here too');
+        assert.strictEqual(out.neverTouched, 'in the earlier snapshot only', 'and a key nobody touched is left alone');
+
+        // Lists without an identity are replaced as a whole when the user touched them
+        const whole = A.mergeUserChanges({ crumbs: [{ detail: 'a' }] }, { crumbs: [{ detail: 'a' }, { detail: 'b' }] }, { crumbs: [{ detail: 'old' }] });
+        assert.deepStrictEqual(whole.crumbs, [{ detail: 'a' }, { detail: 'b' }]);
+
+        // Nothing changed by hand: the earlier snapshot comes back exactly
+        const same = A.mergeUserChanges(base, structuredClone(base), structuredClone(earlier));
+        assert.deepStrictEqual(same, earlier);
+
+        // And the fallback keeps hand-written arcs when there is no snapshot at all
+        const restored = A.keepHandMadeArcs(
+            { chronicle: { threads: [{ id: 'u', origin: 'user', title: 'mine' }, { id: 'm', origin: 'director', title: 'theirs' }] } },
+            { chronicle: { threads: [{ id: 'm', origin: 'director', title: 'theirs' }] } },
+        );
+        assert.deepStrictEqual(restored.chronicle.threads.map((t) => t.id), ['m', 'u']);
+
+        // …and an arc the user only changed by hand, marked with the time of the change, which the
+        // loader must keep
+        const late = Date.now();
+        const edited = A.keepHandMadeArcs(
+            { chronicle: { threads: [{ id: 'e', origin: 'director', title: 'new name', userEditedAt: late }, { id: 'o', origin: 'director', title: 'untouched' }] } },
+            { chronicle: { threads: [{ id: 'e', origin: 'director', title: 'old name' }] } },
+            late - 1000,
+        );
+        assert.deepStrictEqual(edited.chronicle.threads.map((t) => t.title), ['new name'], 'the hand-edited arc keeps the user\'s version; the untouched machine arc is not resurrected');
+        assert.strictEqual(A.normalizeArcEntry({ title: 'x', userEditedAt: late }).userEditedAt, late, 'the time of a hand edit survives loading');
+    });
+
+    /* 30. a worker on its own connection while SillyTavern's main connection is another provider */
+    const sseBody = (chunks) => {
+        let i = 0;
+        return {
+            getReader() {
+                return {
+                    read: async () => (i < chunks.length
+                        ? { done: false, value: Buffer.from(chunks[i++], 'utf8') }
+                        : { done: true, value: undefined }),
+                    releaseLock() {},
+                };
+            },
+        };
+    };
+
+    await test('the stream reader accepts every chunk shape SillyTavern\'s own reader accepts', async () => {
+        const wire = [
+            'data: {"choices":[{"delta":{"content":"a"}}]}\n\n',
+            ': keep-alive\n\n',
+            'event: message\ndata: {"choices":[{"delta":{"content":null},"message":{"content":"b"}}]}\n\n',
+            'data: {"choices":[{"delta":{"content":[{"type":"text","text":"c"}]}}]}\n\n',
+            '{"choices":[{"delta":{"content":"d"}}]}\n\n',
+            'data: {"choices":[{"delta":\ndata: {"content":"e"}}]}\n\n',
+            'data: {"choices":[{"delta":{"reasoning_content":"(think)"}}]}\n\n',
+            'data: {"type":"response.output_text.delta","delta":"f"}\n\n',
+            'data: [DONE]\n\n',
+        ];
+        assert.strictEqual(await A.readSseCompletion({ body: sseBody(wire) }), 'abcde(think)f',
+            'delta.content, a whole message in place of a delta, text parts, a bare JSON line, an event on two lines, reasoning, a Responses-style event');
+        assert.strictEqual(await A.readSseCompletion({ body: sseBody(['data: {"choices":[{"del', 'ta":{"content":"x"}}]}\n\n']) }), 'x',
+            'a frame split in the middle of a line is still one line');
+        assert.strictEqual(await A.readSseCompletion({ body: sseBody(['data: {"choices":[{"delta":{"role":"assistant"}}]}\n\n', 'data: [DONE]\n\n']) }), '',
+            'a stream with no text in it reads as an empty answer, not as an error');
+        await assert.rejects(() => A.readSseCompletion({ body: sseBody(['data: {"error":{"message":"bad key"}}\n\n']) }), /bad key/);
+    });
+
+    await test('a Connection Manager stream is read as the model\'s text, in the shape SillyTavern 1.19 returns it', async () => {
+        const cfg = A.getSettings();
+        const original = { mode: cfg.workers.pulse.connectionMode, profile: cfg.workers.pulse.profileId, streaming: cfg.streaming, raw: context.generateRaw, service: context.ConnectionManagerRequestService };
+        // The main connection is another provider: a worker that went through it would fail
+        context.generateRaw = async () => { throw new Error('the main connection must not be used'); };
+        cfg.workers.pulse.connectionMode = 'profile';
+        cfg.workers.pulse.profileId = 'p1';
+        cfg.streaming = true;
+        try {
+            // SillyTavern 1.19.1: a streaming request resolves to a FUNCTION that creates an async
+            // generator, and that generator yields the text accumulated so far
+            const seen = [];
+            context.ConnectionManagerRequestService = {
+                sendRequest: async (profileId, messages, maxTokens, custom) => {
+                    seen.push({ profileId, stream: custom.stream });
+                    if (!custom.stream) return { content: '{"momentum":"continuous"}', reasoning: '' };
+                    return async function* streamData() {
+                        let text = '';
+                        for (const piece of ['{"mom', 'entum":', '"shift"}']) {
+                            text += piece;
+                            yield { text, swipes: [], state: { reasoning: '', images: [], signature: '', toolSignatures: {} } };
+                        }
+                    };
+                },
+            };
+            A.clearActionLog();
+            const first = await A.callWorkerLLMJson('pulse', { systemPrompt: 'sys', userPrompt: 'user' });
+            assert.deepStrictEqual(first.json, { momentum: 'shift' }, 'the answer is the streamed text, not the generator\'s source code');
+            assert.strictEqual(first.repaired, false, 'it parses on the first try');
+            assert.deepStrictEqual(seen, [{ profileId: 'p1', stream: true }], 'one streamed request to the selected profile');
+            assert.ok(!A.getActionLog().some((e) => e.type === 'worker.json-retry'), 'a clean answer needs no repair round');
+
+            // The same stream as older SillyTavern builds hand it out: the generator itself, string deltas
+            assert.strictEqual(await A.coerceWorkerResponse(async function* deltas() { yield '{"x":'; yield '1}'; }), '{"x":1}');
+            assert.strictEqual(await A.coerceWorkerResponse(async function* chunks() {
+                yield { choices: [{ delta: { content: '{"x":' } }] };
+                yield { choices: [{ delta: { content: '1}' } }] };
+            }), '{"x":1}', 'raw provider chunks are read as deltas too');
+            assert.strictEqual(await A.coerceWorkerResponse({ content: 'plain', reasoning: 'r' }), 'plain', 'a blocking answer is its content');
+
+            // A stream that closes without a readable piece is repeated once as a blocking answer
+            seen.length = 0;
+            context.ConnectionManagerRequestService.sendRequest = async (profileId, messages, maxTokens, custom) => {
+                seen.push(custom.stream);
+                if (custom.stream) return async function* nothing() { yield { text: '', swipes: [], state: {} }; };
+                return { content: '{"momentum":"continuous"}', reasoning: '' };
+            };
+            const second = await A.callWorkerLLMJson('pulse', { systemPrompt: 'sys', userPrompt: 'user' });
+            assert.deepStrictEqual(second.json, { momentum: 'continuous' });
+            assert.deepStrictEqual(seen, [true, false], 'streamed first, then repeated without streaming');
+            assert.ok(A.getActionLog().some((e) => e.type === 'worker.stream-empty'), 'the empty stream is on the action log');
+        } finally {
+            context.ConnectionManagerRequestService = original.service;
+            context.generateRaw = original.raw;
+            cfg.workers.pulse.connectionMode = original.mode;
+            cfg.workers.pulse.profileId = original.profile;
+            cfg.streaming = original.streaming;
+        }
+    });
+
+    await test('a saved connection keeps working when the main connection is another provider', async () => {
+        const originalFetch = globalThis.fetch;
+        const cfg = A.getSettings();
+        const own = { id: 'c-own', name: 'Elysium', source: 'custom', apiUrl: 'http://elysium.test/v1', model: 'm', secretKeyType: 'api_key_custom', secretId: 'k-ext' };
+        const bare = { id: 'c-bare', name: 'Elysium', source: 'custom', apiUrl: 'http://elysium.test/v1', model: 'm', secretKeyType: 'api_key_custom', secretId: '' };
+        const messages = [{ role: 'user', content: 'ping' }];
+        const answer = '{"momentum":"continuous"}';
+        const streamedAnswer = () => ({ ok: true, body: sseBody([`data: ${JSON.stringify({ choices: [{ delta: { content: answer } }] })}\n\n`, 'data: [DONE]\n\n']) });
+        // SillyTavern's server: the keys it stores, and a provider that refuses any key but its own
+        const server = { secrets: [{ id: 'k-main', active: true }, { id: 'k-ext', active: false }], requests: [], reply: null };
+        const blocking = () => ({ ok: true, json: async () => ({ choices: [{ message: { content: answer } }] }) });
+        globalThis.fetch = async (url, init = {}) => {
+            const body = init.body ? JSON.parse(init.body) : {};
+            server.requests.push({ url, body });
+            if (url === '/api/secrets/read') return { ok: true, json: async () => ({ api_key_custom: server.secrets }) };
+            if (url === '/api/secrets/write') return { ok: true, headers: { get: () => 'application/json' }, json: async () => ({ id: 'k-new' }) };
+            if (url === '/api/secrets/rotate' || url === '/api/secrets/delete') return { ok: true };
+            if (url === '/api/backends/chat-completions/generate') {
+                if (server.reply) return server.reply(body);
+                if (body.secret_id === 'k-ext') return blocking();
+                // A refused key; SillyTavern passes a stream's 401 on as a 400
+                return { ok: false, status: body.stream ? 400 : 401, json: async () => ({ error: { message: 'Invalid API key' } }) };
+            }
+            return { ok: false, status: 404, json: async () => ({}) };
+        };
+        const generateRequests = () => server.requests.filter((r) => r.url === '/api/backends/chat-completions/generate');
+        const mainIsKlodex = () => { server.secrets = [{ id: 'k-main', active: true }, { id: 'k-ext', active: false }]; A.resetSecretStateCache(); };
+        const mainIsElysium = () => { server.secrets = [{ id: 'k-main', active: false }, { id: 'k-ext', active: true }]; A.resetSecretStateCache(); };
+        try {
+            // A key entered in the extension travels with the connection, whatever the main connection is
+            assert.strictEqual(await A.sendSavedConnectionRequest(own, messages, 64, 0.2, null), answer);
+            assert.strictEqual(generateRequests().length, 1);
+            assert.strictEqual(generateRequests()[0].body.secret_id, 'k-ext', 'the request carries the connection\'s own key');
+            assert.strictEqual(generateRequests()[0].body.custom_url, 'http://elysium.test/v1', 'and goes to the connection\'s own address');
+            assert.ok(!server.requests.some((r) => r.url === '/api/secrets/read'), 'an own key needs no lookup');
+
+            // Saved without a key while another provider is the main connection: the request went with
+            // the main connection's key, was refused, and the error says why
+            server.requests.length = 0;
+            await assert.rejects(() => A.sendSavedConnectionRequest(bare, messages, 64, 0.2, null), (err) => {
+                assert.ok(/Invalid API key/.test(err.message));
+                assert.ok(err.message.includes(A.tr('errConnNoOwnKey', { name: 'Elysium' })), 'the error says where the key came from');
+                return true;
+            });
+            assert.strictEqual(generateRequests()[0].body.secret_id, 'k-main');
+            assert.strictEqual(bare.secretId, '');
+
+            // The same service is the main connection now, so its key is active and the request succeeds:
+            // the key that answered is remembered on the connection
+            mainIsElysium();
+            assert.strictEqual(await A.sendSavedConnectionRequest(bare, messages, 64, 0.2, null), answer);
+            assert.strictEqual(bare.secretId, 'k-ext');
+            assert.strictEqual(bare.keyRemembered, true);
+            assert.ok(A.getActionLog().some((e) => e.type === 'conn.key-remembered'));
+
+            // …and the main connection changes back: the connection still goes with the key that answered
+            mainIsKlodex();
+            server.requests.length = 0;
+            assert.strictEqual(await A.sendSavedConnectionRequest(bare, messages, 64, 0.2, null), answer);
+            assert.strictEqual(generateRequests()[0].body.secret_id, 'k-ext', 'not the main connection\'s key any more');
+
+            // The remembered key was deleted in SillyTavern: the active one is used instead, and when
+            // that one is refused the memory is dropped and the error explains itself
+            server.secrets = [{ id: 'k-main', active: true }];
+            A.resetSecretStateCache();
+            await assert.rejects(() => A.sendSavedConnectionRequest(bare, messages, 64, 0.2, null), /Invalid API key/);
+            assert.strictEqual(generateRequests().at(-1).body.secret_id, 'k-main');
+            assert.strictEqual(bare.secretId, '');
+            assert.strictEqual(bare.keyRemembered, false);
+
+            // A network slip must not throw away a key that works
+            mainIsElysium();
+            await A.sendSavedConnectionRequest(bare, messages, 64, 0.2, null);
+            assert.strictEqual(bare.secretId, 'k-ext');
+            server.reply = () => { throw new Error('network down'); };
+            await assert.rejects(() => A.sendSavedConnectionRequest(bare, messages, 64, 0.2, null), (err) => !/errConnNoOwnKey|no API key of its own/.test(err.message) && /network down/.test(err.message));
+            assert.strictEqual(bare.secretId, 'k-ext', 'the remembered key stays');
+            assert.strictEqual(bare.keyRemembered, true);
+            server.reply = null;
+            mainIsKlodex();
+
+            // A stream with nothing readable in it is repeated once as a blocking answer
+            server.requests.length = 0;
+            const sizes = [];
+            const onDelta = (text) => sizes.push(String(text).length);
+            server.reply = (body) => (body.stream
+                ? { ok: true, body: sseBody(['data: {"choices":[{"delta":{"role":"assistant"}}]}\n\n', 'data: [DONE]\n\n']) }
+                : blocking());
+            assert.strictEqual(await A.sendSavedConnectionRequest(own, messages, 64, 0.2, null, { streaming: true, onDelta }), answer);
+            assert.deepStrictEqual(generateRequests().map((r) => Boolean(r.body.stream)), [true, false], 'streamed first, then asked again without streaming');
+            assert.deepStrictEqual(sizes, [], 'an empty stream shows no progress');
+            assert.ok(A.getActionLog().some((e) => e.type === 'worker.stream-empty' && e.data.mode === 'saved'));
+
+            // …while a readable stream is the answer itself
+            server.requests.length = 0;
+            server.reply = streamedAnswer;
+            assert.strictEqual(await A.sendSavedConnectionRequest(own, messages, 64, 0.2, null, { streaming: true, onDelta }), answer);
+            assert.strictEqual(generateRequests().length, 1, 'no second request');
+            assert.deepStrictEqual(sizes, [answer.length], 'progress follows the text as it arrives');
+            server.reply = null;
+
+            // A key only borrowed from SillyTavern is not the extension's to delete
+            cfg.savedConnections = [{ ...bare, secretId: 'k-ext', keyRemembered: true }, { ...own }];
+            server.requests.length = 0;
+            await A.removeSavedConnection('c-bare');
+            assert.ok(!server.requests.some((r) => r.url === '/api/secrets/delete'), 'deleting the connection leaves SillyTavern\'s key alone');
+            await A.removeSavedConnection('c-own');
+            assert.ok(server.requests.some((r) => r.url === '/api/secrets/delete' && r.body.id === 'k-ext'), 'the extension\'s own key goes with its connection');
+
+            // A key entered in place of a borrowed one replaces it without deleting the old one, and a
+            // later edit without a key keeps the new one
+            cfg.savedConnections = [{ ...bare, secretId: 'k-ext', keyRemembered: true }];
+            server.requests.length = 0;
+            const replaced = await A.upsertSavedConnection({ id: 'c-bare', name: 'Elysium', source: 'custom', apiUrl: 'http://elysium.test/v1', model: 'm', rawApiKey: 'sk-new' });
+            assert.strictEqual(replaced.secretId, 'k-new');
+            assert.strictEqual(replaced.keyRemembered, false);
+            assert.ok(!server.requests.some((r) => r.url === '/api/secrets/delete'), 'the borrowed key stays in SillyTavern');
+            const edited = await A.upsertSavedConnection({ id: 'c-bare', name: 'Elysium', source: 'custom', apiUrl: 'http://elysium.test/v2', model: 'm2' });
+            assert.strictEqual(edited.secretId, 'k-new', 'an edit without a key keeps the stored one');
+            assert.strictEqual(edited.apiUrl, 'http://elysium.test/v2');
+
+            // The wording exists in both languages, and only a refused key counts as one
+            for (const lang of ['en', 'ru']) {
+                assert.ok(A.I18N[lang].errConnNoOwnKey.includes('{name}'), `${lang}: the key hint names the connection`);
+                assert.ok(A.I18N[lang].keyRememberedBadge, `${lang}: a remembered key has its own badge`);
+            }
+            for (const refused of ['HTTP 401', 'HTTP 403', 'Invalid API key', 'Unauthorized', 'invalid x-api-key']) {
+                assert.strictEqual(A.looksLikeAuthFailure(new Error(`Provider answered: ${refused}`)), true, `"${refused}" is a refused key`);
+            }
+            for (const other of ['network down', 'HTTP 500', 'HTTP 400', 'Response not OK', 'Unexpected end of JSON input']) {
+                assert.strictEqual(A.looksLikeAuthFailure(new Error(other)), false, `"${other}" is not about the key`);
+            }
+        } finally {
+            globalThis.fetch = originalFetch;
+            cfg.savedConnections = [];
+            A.resetSecretStateCache();
         }
     });
 

@@ -7,7 +7,7 @@
 
 /* ================= Constants & Default Configuration ================= */
 
-const EXTENSION_VERSION = '1.17.4';
+const EXTENSION_VERSION = '1.17.6';
 const MODULE_NAME = 'actaves_fiction_advise';
 const EXTENSION_PROMPT_KEY = 'actaves_fiction_advise_prompt';
 const METADATA_KEY = 'actaves_fiction_advise_state_v1'; // Legacy flat container (v1.5 – v1.8.0)
@@ -720,7 +720,9 @@ const I18N = Object.freeze({
         btnNewConn: '+ add api',
         emptySavedApis: "Save a dedicated fast or secondary endpoint (OpenRouter, Custom /v1, DeepSeek, Gemini, Claude) specifically for backstage tracking. Raw keys stay exclusively in SillyTavern's server secrets.json.",
         keySavedBadge: 'key stored',
+        keyRememberedBadge: 'SillyTavern key',
         noKeyBadge: 'no key',
+        errConnNoOwnKey: 'Connection "{name}" has no API key of its own, so its requests go with the key that is active in SillyTavern — the main connection\'s key. Enter this service\'s API key in the connection settings and it will stop depending on which connection is the main one.',
         modelUnset: 'model unset',
         btnTestConn: 'test ping',
 
@@ -1437,7 +1439,9 @@ const I18N = Object.freeze({
         btnNewConn: '+ добавить api',
         emptySavedApis: 'Здесь можно сохранить отдельную быструю модель (OpenRouter, Custom /v1, DeepSeek, Gemini, Claude) специально для закулисной работы трекеров. Ключи хранятся исключительно в серверном secrets.json Таверны.',
         keySavedBadge: 'ключ на сервере',
+        keyRememberedBadge: 'ключ из SillyTavern',
         noKeyBadge: 'без ключа',
+        errConnNoOwnKey: 'У подключения «{name}» нет своего API-ключа, поэтому его запросы уходят с ключом, который активен в SillyTavern, — то есть с ключом основного подключения. Впишите API-ключ этого сервиса в настройках подключения, и оно перестанет зависеть от того, какое подключение выбрано основным.',
         modelUnset: 'модель не указана',
         btnTestConn: 'проверить',
 
@@ -1770,7 +1774,7 @@ const HELP_TIPS = Object.freeze({
         },
         saved_apis: {
             title: 'Saved Custom API Connections',
-            body: 'Standalone OpenAI-compatible, OpenRouter, Anthropic, Gemini, or DeepSeek presets. API keys are stored server-side in SillyTavern\'s secrets.json via /api/secrets/write — never exposed in plain settings JSON.',
+            body: 'Standalone OpenAI-compatible, OpenRouter, Anthropic, Gemini, or DeepSeek presets. API keys are stored server-side in SillyTavern\'s secrets.json via /api/secrets/write — never exposed in plain settings JSON.\nA connection saved without an API key sends its requests with whatever key is active for that provider in SillyTavern — the main connection\'s. Give a connection its own key and it works no matter which connection SillyTavern is using; without one, the key that answered is remembered for that connection.',
         },
         worker_prompts: {
             title: 'Editable Worker System Prompts',
@@ -1782,7 +1786,7 @@ const HELP_TIPS = Object.freeze({
         },
         streaming: {
             title: 'Streaming Worker Responses',
-            body: 'When ON, worker requests are read as a token stream instead of one blocking response — you see progress in the status line ("streaming… N chars").\nWhere it applies: Saved Custom API connections (own SSE reader) and SillyTavern Connection Profiles.\nWhere it does not: the "Active SillyTavern API" transport uses generateRaw(), which has no stream flag — the response is awaited whole.\nEvery worker can override the global switch individually.',
+            body: 'When ON, worker requests are read as a token stream instead of one blocking response — you see progress in the status line ("streaming… N chars").\nWhere it applies: Saved Custom API connections (own SSE reader) and SillyTavern Connection Profiles.\nWhere it does not: the "Active SillyTavern API" transport uses generateRaw(), which has no stream flag — the response is awaited whole.\nIf the stream closes without a readable piece (a provider whose stream format is not understood), the same request is repeated once as a blocking answer.\nEvery worker can override the global switch individually.',
         },
         pending_advice: {
             title: 'Pending Sync (Manual Mode)',
@@ -1988,7 +1992,7 @@ const HELP_TIPS = Object.freeze({
         },
         saved_apis: {
             title: 'Сохранённые API-подключения',
-            body: 'Собственные подключения внутри расширения (OpenRouter, OpenAI, Claude, Gemini, DeepSeek или любой совместимый URL). API-ключи сохраняются на сервере в secrets.json через штатный /api/secrets/write и не светятся в настройках.',
+            body: 'Собственные подключения внутри расширения (OpenRouter, OpenAI, Claude, Gemini, DeepSeek или любой совместимый URL). API-ключи сохраняются на сервере в secrets.json через штатный /api/secrets/write и не светятся в настройках.\nПодключение, сохранённое без API-ключа, отправляет запросы с тем ключом, который активен для этого провайдера в SillyTavern, — то есть с ключом основного подключения. Впишите в подключение его собственный ключ, и оно будет работать при любом основном подключении; без своего ключа подключение запоминает ключ, с которым получило ответ.',
         },
         worker_prompts: {
             title: 'Редактируемые системные промпты воркеров',
@@ -2000,7 +2004,7 @@ const HELP_TIPS = Object.freeze({
         },
         streaming: {
             title: 'Стриминг ответов воркеров',
-            body: 'Когда включено, запрос воркера читается как поток токенов, а не как один блокирующий ответ — прогресс виден в строке статуса («поток… N симв.»).\nГде работает: сохранённые свои API (собственный SSE-ридер) и Connection Profile SillyTavern.\nГде не работает: путь «текущий API SillyTavern» использует generateRaw(), у которого нет флага стриминга — ответ ожидается целиком.\nКаждый воркер может переопределить общий переключатель.',
+            body: 'Когда включено, запрос воркера читается как поток токенов, а не как один блокирующий ответ — прогресс виден в строке статуса («поток… N симв.»).\nГде работает: сохранённые свои API (собственный SSE-ридер) и Connection Profile SillyTavern.\nГде не работает: путь «текущий API SillyTavern» использует generateRaw(), у которого нет флага стриминга — ответ ожидается целиком.\nЕсли поток закрылся без единого читаемого фрагмента (провайдер с непонятным форматом потока), тот же запрос один раз повторяется как обычный ответ без стриминга.\nКаждый воркер может переопределить общий переключатель.',
         },
         pending_advice: {
             title: 'Ожидающая сверка (ручной режим)',
@@ -2369,6 +2373,8 @@ function normalizeArcEntry(raw) {
         },
         payoffWindow: String(raw.payoffWindow || '').trim(),
         lastShift: String(raw.lastShift || '').trim(),
+        // When the user last changed this arc by hand; a rollback of the ledger keeps such arcs
+        ...(Number(raw.userEditedAt) > 0 ? { userEditedAt: Number(raw.userEditedAt) } : {}),
     };
 }
 
@@ -2908,6 +2914,114 @@ function applyArcTombstones(state) {
     return state;
 }
 
+/* ---- What a rollback keeps ---------------------------------------------------
+ * Rolling the ledger back to an earlier snapshot undoes what the MACHINE learned from a reply
+ * that no longer exists (swiped, regenerated, edited or deleted). It used to undo the user's own
+ * work just the same: an arc written by hand, a scene field corrected by hand — everything done
+ * after that snapshot vanished at the first swipe (v1.17.4 and earlier).
+ *
+ * The last snapshot of the discarded reply is the base. Nothing but the user changes the ledger
+ * after such a snapshot, so everything in which the live ledger differs from it was changed by the
+ * user, and is put back on top of the earlier snapshot. What the machine itself changed in the
+ * meantime is left out, as before. */
+
+/** Bookkeeping of the restored ledger: never taken from the ledger that is being rolled back. */
+const ROLLBACK_KEPT_KEYS = new Set(['revision', 'updatedAt', 'lastProcessedMesId', 'lastProcessedSwipeId']);
+
+function isPlainObjectValue(value) {
+    return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function sameJson(a, b) {
+    return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/** The field by which the items of a list keep their identity, or null for a list without one. */
+function listItemKey(list) {
+    if (!Array.isArray(list) || !list.length || !list.every(isPlainObjectValue)) return null;
+    if (list.every((item) => typeof item.id === 'string' && item.id)) return 'id';
+    if (list.every((item) => typeof item.name === 'string' && item.name)) return 'name';
+    return null;
+}
+
+/**
+ * Returns `target` with every change from `base` to `live` applied onto it.
+ * @param {*} base   the state the machine last wrote (the snapshot of the discarded reply)
+ * @param {*} live   the state as it is now
+ * @param {*} target the state being restored (the earlier snapshot)
+ */
+function mergeUserChanges(base, live, target, depth = 0) {
+    if (sameJson(base, live)) return target;
+    if (isPlainObjectValue(base) && isPlainObjectValue(live) && isPlainObjectValue(target)) {
+        const out = { ...target };
+        for (const key of Object.keys(live)) {
+            if (depth === 0 && ROLLBACK_KEPT_KEYS.has(key)) continue;
+            // Untouched by the user: the restored ledger keeps its own value
+            if (sameJson(base[key], live[key])) continue;
+            out[key] = key in base && key in target
+                ? mergeUserChanges(base[key], live[key], target[key], depth + 1)
+                : deepClone(live[key]);
+        }
+        for (const key of Object.keys(base)) {
+            // Removed by the user
+            if (!(key in live)) delete out[key];
+        }
+        return out;
+    }
+    if (Array.isArray(base) && Array.isArray(live) && Array.isArray(target)) {
+        return mergeUserList(base, live, target, depth + 1);
+    }
+    return deepClone(live);
+}
+
+function mergeUserList(base, live, target, depth) {
+    const key = listItemKey(base) || listItemKey(live);
+    // A list whose items have no identity of their own is replaced as a whole
+    if (!key) return deepClone(live);
+    const baseKeys = new Set(base.map((item) => item[key]));
+    const liveByKey = new Map(live.map((item) => [item[key], item]));
+    const out = [];
+    for (const item of target) {
+        const id = item?.[key];
+        const inBase = baseKeys.has(id);
+        const inLive = liveByKey.has(id);
+        // Present when the snapshot was taken and gone now: the user removed it
+        if (inBase && !inLive) continue;
+        if (inLive) {
+            const was = base.find((x) => x[key] === id);
+            out.push(mergeUserChanges(was, liveByKey.get(id), item, depth));
+        } else {
+            // Removed by the machine in the meantime: the restored ledger keeps it
+            out.push(item);
+        }
+    }
+    for (const item of live) {
+        // Added by the user
+        if (!baseKeys.has(item[key]) && !out.some((x) => x?.[key] === item[key])) out.push(deepClone(item));
+    }
+    return out;
+}
+
+/**
+ * The arcs the user made or changed by hand are put back onto a ledger that is being rolled back,
+ * whatever the snapshots say: written by hand (origin 'user'), drafted at the Desk, or changed by
+ * hand since the snapshot being restored (`userEditedAt` after `restoredAt`).
+ */
+function keepHandMadeArcs(live, restored, restoredAt = 0) {
+    if (!live?.chronicle?.threads || !Array.isArray(restored?.chronicle?.threads)) return restored;
+    for (const arc of live.chronicle.threads) {
+        const editedAt = Number(arc.userEditedAt) || 0;
+        if (arc.origin !== 'user' && !(editedAt > 0)) continue;
+        const at = restored.chronicle.threads.findIndex((t) => t.id === arc.id);
+        if (at === -1) {
+            if (arc.origin === 'user' || editedAt > restoredAt) restored.chronicle.threads.push(deepClone(arc));
+        } else if (editedAt > restoredAt) {
+            restored.chronicle.threads[at] = deepClone(arc);
+        }
+    }
+    return restored;
+}
+
 function reconcileTimelineWithChat() {
     const context = SillyTavern.getContext();
     const store = ensureChatContainer();
@@ -2925,16 +3039,40 @@ function reconcileTimelineWithChat() {
     const activeSwipeId = lastMes?.swipe_id ?? 0;
     const exactKey = `${lastIdx}:${activeSwipeId}`;
 
+    // The newest snapshot of the reply that is being discarded — looked up BEFORE any snapshot is
+    // dropped: SillyTavern removes the last reply itself before a regeneration starts, so by then
+    // it is no longer among the messages of the chat
+    const processedMesId = Number(store.current?.lastProcessedMesId);
+    const baseSnap = [...store.snapshots]
+        .filter((s) => s.mesId === lastIdx || (Number.isFinite(processedMesId) && s.mesId === processedMesId))
+        .sort((a, b) => b.timestamp - a.timestamp)[0] || null;
+
     store.snapshots = store.snapshots.filter((s) => s.mesId <= lastIdx);
 
     const liveFingerprint = messageFingerprint(lastMes?.mes || '');
 
     const rollBackToEarlier = () => {
+        const liveState = store.current;
         const earlier = [...store.snapshots]
             .filter((s) => s.mesId < lastIdx)
             .sort((a, b) => b.mesId - a.mesId)[0];
-        store.current = applyArcTombstones(earlier ? deepClone(earlier.state) : createEmptyStoryState());
-        if (typeof logEvent === 'function') logEvent('reconcile.rollback', { toMesId: earlier ? earlier.mesId : null });
+        // The snapshot of the reply that is being discarded: what the machine last wrote
+        const base = baseSnap;
+        let restored = earlier ? deepClone(earlier.state) : createEmptyStoryState();
+        // The user's own changes go back on top, whatever else is rolled back
+        if (base) restored = mergeUserChanges(base.state, liveState, restored);
+        restored = keepHandMadeArcs(liveState, restored, Number(earlier?.timestamp) || 0);
+        const kept = base ? 'changes' : 'hand-made arcs';
+        // The revision keeps counting: a rolled-back ledger is still the newest there is
+        restored.revision = Math.max(Number(restored.revision) || 0, Number(liveState?.revision) || 0);
+        store.current = applyArcTombstones(restored);
+        if (typeof logEvent === 'function') {
+            logEvent('reconcile.rollback', {
+                toMesId: earlier ? earlier.mesId : null,
+                kept,
+                arcs: Array.isArray(store.current?.chronicle?.threads) ? store.current.chronicle.threads.length : 0,
+            });
+        }
         // Never let stale snapshots of the regenerated message resurrect old prose info
         store.snapshots = store.snapshots.filter((s) => s.mesId < lastIdx);
         store.undoStack = Array.isArray(store.undoStack) ? store.undoStack : [];
@@ -3572,21 +3710,25 @@ async function upsertSavedConnection({ id, name, source, apiUrl, model, rawApiKe
     let secretId = existing?.secretId || '';
     let secretKeyType = existing?.secretKeyType || SOURCE_TO_SECRET_KEY[cleanSource];
     let maskedKey = existing?.maskedKey || '';
+    // A key that was only borrowed from SillyTavern is not the extension's to delete
+    let keyRemembered = Boolean(existing?.keyRemembered) && Boolean(secretId);
 
     if (existing && existing.source !== cleanSource && !rawApiKey) {
         secretId = '';
         secretKeyType = SOURCE_TO_SECRET_KEY[cleanSource];
         maskedKey = '';
+        keyRemembered = false;
     }
 
     if (rawApiKey && String(rawApiKey).trim().length > 0) {
-        if (existing?.secretId && existing?.secretKeyType) {
+        if (existing?.secretId && existing?.secretKeyType && !keyRemembered) {
             await deleteServerSecret(existing.secretKeyType, existing.secretId);
         }
         const savedSecret = await writeServerSecret(cleanSource, rawApiKey, cleanName);
         secretId = savedSecret.secretId;
         secretKeyType = savedSecret.secretKeyType;
         maskedKey = savedSecret.maskedKey;
+        keyRemembered = false;
     }
 
     const record = {
@@ -3598,6 +3740,7 @@ async function upsertSavedConnection({ id, name, source, apiUrl, model, rawApiKe
         secretKeyType,
         secretId,
         maskedKey,
+        keyRemembered,
         postProcessing: postProcessing || '',
     };
 
@@ -3617,7 +3760,7 @@ async function removeSavedConnection(connId) {
     if (idx === -1) return;
 
     const conn = settings.savedConnections[idx];
-    if (conn.secretId && conn.secretKeyType) {
+    if (conn.secretId && conn.secretKeyType && !conn.keyRemembered) {
         await deleteServerSecret(conn.secretKeyType, conn.secretId);
     }
     settings.savedConnections.splice(idx, 1);
@@ -3682,6 +3825,38 @@ function resolveWorkerStreaming(role, settings = null) {
     return Boolean(flags.streaming);
 }
 
+/** Joins the text parts of a streamed chunk value: a string, or a list of { text } parts as Mistral sends. */
+function streamPartsToText(value) {
+    if (typeof value === 'string') return value;
+    if (Array.isArray(value)) {
+        return value
+            .map((part) => (typeof part === 'string' ? part : (part?.text ?? part?.content ?? '')))
+            .filter(Boolean)
+            .join('');
+    }
+    return '';
+}
+
+/**
+ * The new text in one streamed chat-completion chunk. Providers disagree on where they put it, so every
+ * shape SillyTavern's own reader accepts is accepted here too; a reasoning delta still counts as text
+ * (some models answer inside reasoning_content only).
+ */
+function textFromStreamChunk(json) {
+    if (!json || typeof json !== 'object') return '';
+    const choice = Array.isArray(json.choices) ? (json.choices[0] || null) : null;
+    const delta = choice?.delta;
+    const direct = streamPartsToText(
+        delta?.content ?? delta?.reasoning_content ?? delta?.reasoning ?? choice?.text ?? choice?.message?.content,
+    );
+    if (direct) return direct;
+    // A whole message in place of a delta (some gateways), or a Responses-API style event
+    if (typeof json.delta === 'string') return json.delta;
+    if (typeof json.delta?.text === 'string') return json.delta.text;
+    const parts = Array.isArray(json.candidates?.[0]?.content?.parts) ? json.candidates[0].content.parts : [];
+    return parts.filter((part) => part && !part.thought).map((part) => part.text || '').join('');
+}
+
 /** Reads a Server-Sent-Events chat completion body and concatenates the deltas. */
 async function readSseCompletion(response, onDelta = null) {
     if (!response || !response.body || typeof response.body.getReader !== 'function') {
@@ -3693,11 +3868,9 @@ async function readSseCompletion(response, onDelta = null) {
     const decoder = new TextDecoder();
     let buffer = '';
     let text = '';
+    let pendingData = [];   // "data:" lines of the event being read
 
-    const consumeLine = (rawLine) => {
-        const line = String(rawLine || '').trim();
-        if (!line || line.startsWith(':')) return;
-        const payload = line.startsWith('data:') ? line.slice(5).trim() : line;
+    const consumePayload = (payload) => {
         if (!payload || payload === '[DONE]') return;
         let json;
         try {
@@ -3708,12 +3881,32 @@ async function readSseCompletion(response, onDelta = null) {
         if (json?.error) {
             throw new Error(json.error?.message || 'Streaming error');
         }
-        const choice = json?.choices?.[0];
-        const delta = choice?.delta?.content ?? choice?.delta?.reasoning_content ?? choice?.text ?? '';
-        if (typeof delta === 'string' && delta) {
+        const delta = textFromStreamChunk(json);
+        if (delta) {
             text += delta;
             if (typeof onDelta === 'function') onDelta(text, delta);
         }
+    };
+    const emitPending = () => {
+        if (!pendingData.length) return;
+        const payload = pendingData.join('\n').trim();
+        pendingData = [];
+        consumePayload(payload);
+    };
+    const consumeLine = (rawLine) => {
+        const line = String(rawLine || '').trim();
+        if (!line) {
+            emitPending(); // A blank line ends an event
+            return;
+        }
+        if (line.startsWith(':') || line.startsWith('event:')) return;
+        if (line.startsWith('data:')) {
+            pendingData.push(line.slice(5).trim());
+            return;
+        }
+        // A bare JSON line without the "data:" prefix — some servers answer that way
+        emitPending();
+        consumePayload(line);
     };
 
     try {
@@ -3726,6 +3919,7 @@ async function readSseCompletion(response, onDelta = null) {
             for (const line of lines) consumeLine(line);
         }
         if (buffer) consumeLine(buffer);
+        emitPending();
     } finally {
         try {
             reader.releaseLock?.();
@@ -3737,25 +3931,41 @@ async function readSseCompletion(response, onDelta = null) {
     return text;
 }
 
-/** Normalizes whatever a transport returns (string, SSE body, async iterable of chunks) into text. */
-async function coerceWorkerResponse(res) {
+/**
+ * Normalizes whatever a transport returns (string, SSE body, async iterable of chunks) into text.
+ * A streaming Connection Manager request resolves to a FUNCTION that creates the async generator, and
+ * that generator yields the whole text accumulated so far ({ text, swipes, state }) — not the deltas.
+ */
+async function coerceWorkerResponse(res, onDelta = null) {
     if (res == null) return '';
     if (typeof res === 'string') return res;
     if (typeof res.getReader === 'function') {
-        return readSseCompletion({ body: res });
+        return readSseCompletion({ body: res }, onDelta);
     }
-    if (typeof res[Symbol.asyncIterator] === 'function') {
+
+    let source = res;
+    if (typeof source === 'function') {
+        try {
+            source = source();
+        } catch {
+            source = null;
+        }
+    }
+    if (source && typeof source[Symbol.asyncIterator] === 'function') {
         let text = '';
-        for await (const chunk of res) {
+        for await (const chunk of source) {
             if (typeof chunk === 'string') {
                 text += chunk;
+            } else if (chunk && typeof chunk.text === 'string') {
+                text = chunk.text;
             } else {
                 try {
-                    text += extractTextFromResponse(chunk);
+                    text += textFromStreamChunk(chunk);
                 } catch {
                     // Ignore non-text chunks
                 }
             }
+            if (typeof onDelta === 'function') onDelta(text);
         }
         return text;
     }
@@ -3784,6 +3994,63 @@ async function sendStreamingChatCompletion(payload, signal, onDelta = null) {
     return readSseCompletion(response, onDelta);
 }
 
+/* ---- Keys of saved connections ----------------------------------------------
+ * A request goes out with a key by its server-side id. A connection whose key was entered in the
+ * extension has an id of its own. One saved without a key had none, so the server took whatever key
+ * was active for that provider — the main connection's key — and the worker worked only while the main
+ * connection happened to be that service. Once such a connection has answered, the key that answered
+ * is remembered on it; a remembered key deleted in SillyTavern falls back to the active one again.
+ */
+// Only long enough to spare a second lookup inside one pulse + director run: switching the main
+// connection changes the active key, and a borrowed one must follow at once
+const SECRET_STATE_TTL_MS = 2000;
+let secretStateCache = { at: 0, state: null, promise: null };
+
+/** Whether a failed request was refused because of its key (SillyTavern passes a stream's 401 on as a 400). */
+function looksLikeAuthFailure(err) {
+    return /(^|\D)(401|403)(\D|$)|unauthori[sz]ed|forbidden|authenticat|invalid[^\n]{0,24}key|api[ _-]?key|access denied|invalid token/i
+        .test(unwrapError(err));
+}
+
+/** SillyTavern's list of stored keys per provider: ids, labels and the active flag (values stay masked). */
+async function readServerSecretState() {
+    if (secretStateCache.state && Date.now() - secretStateCache.at < SECRET_STATE_TTL_MS) {
+        return secretStateCache.state;
+    }
+    if (!secretStateCache.promise) {
+        const headers = SillyTavern.getContext().getRequestHeaders();
+        secretStateCache.promise = fetch('/api/secrets/read', { method: 'POST', headers, body: JSON.stringify({}) })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((list) => {
+                secretStateCache = { at: Date.now(), state: list && typeof list === 'object' ? list : {}, promise: null };
+                return secretStateCache.state;
+            })
+            .catch(() => {
+                secretStateCache.promise = null;
+                return null;
+            });
+    }
+    return secretStateCache.promise;
+}
+
+/** The server-side key id a saved connection's request goes with. */
+async function resolveSavedSecretId(conn) {
+    if (!conn) return '';
+    if (conn.secretId && !conn.keyRemembered) return conn.secretId;
+    const list = await readServerSecretState();
+    const entries = Array.isArray(list?.[conn.secretKeyType]) ? list[conn.secretKeyType] : [];
+    if (conn.secretId && entries.some((entry) => entry?.id === conn.secretId)) return conn.secretId;
+    return entries.find((entry) => entry?.active)?.id || '';
+}
+
+function rememberSavedConnectionKey(conn, secretId) {
+    if (!conn || !secretId || conn.secretId === secretId) return;
+    conn.secretId = secretId;
+    conn.keyRemembered = true;
+    saveSettings();
+    logEvent('conn.key-remembered', { source: conn.source, keyType: conn.secretKeyType }, 'info');
+}
+
 async function sendSavedConnectionRequest(conn, messages, maxTokens, temperature, signal, options = {}) {
     const context = SillyTavern.getContext();
     if (!conn) throw new Error('Saved connection not found');
@@ -3795,6 +4062,7 @@ async function sendSavedConnectionRequest(conn, messages, maxTokens, temperature
     }
 
     const streaming = Boolean(options.streaming);
+    const secretId = await resolveSavedSecretId(conn);
     const payload = {
         stream: streaming,
         messages,
@@ -3805,8 +4073,8 @@ async function sendSavedConnectionRequest(conn, messages, maxTokens, temperature
         use_sysprompt: true,
     };
 
-    if (conn.secretId) {
-        payload.secret_id = conn.secretId;
+    if (secretId) {
+        payload.secret_id = secretId;
     }
     if (conn.source === 'custom') {
         payload.custom_url = normalizeBaseUrl(conn.apiUrl);
@@ -3815,31 +4083,61 @@ async function sendSavedConnectionRequest(conn, messages, maxTokens, temperature
         payload.custom_prompt_post_processing = conn.postProcessing;
     }
 
-    // Streaming is handled by our own SSE reader so the deltas can drive the live status label.
-    if (streaming) {
-        return await sendStreamingChatCompletion(payload, signal, options.onDelta || null);
+    let text = '';
+    try {
+        // Streaming is handled by our own SSE reader so the deltas can drive the live status label.
+        if (streaming) {
+            text = await sendStreamingChatCompletion(payload, signal, options.onDelta || null);
+            if (!text.trim()) {
+                // The stream closed without a readable piece (a provider whose stream format nothing
+                // parses): ask once more as one blocking answer instead of failing on an empty reply
+                logEvent('worker.stream-empty', { mode: 'saved', source: conn.source }, 'warn');
+            }
+        }
+        if (!text.trim()) {
+            const blocking = { ...payload, stream: false };
+            if (context.ChatCompletionService && typeof context.ChatCompletionService.sendRequest === 'function') {
+                const res = await context.ChatCompletionService.sendRequest(blocking, true, signal);
+                text = extractTextFromResponse(res);
+            } else {
+                const response = await fetch('/api/backends/chat-completions/generate', {
+                    method: 'POST',
+                    headers: context.getRequestHeaders(),
+                    cache: 'no-cache',
+                    body: JSON.stringify(blocking),
+                    signal,
+                });
+                const json = await response.json();
+                if (!response.ok || json?.error) {
+                    throw new Error(json?.error?.message || `HTTP ${response.status}`);
+                }
+                text = typeof context.extractMessageFromData === 'function'
+                    ? context.extractMessageFromData(json, 'openai')
+                    : extractTextFromResponse(json);
+            }
+        }
+    } catch (err) {
+        if (!signal?.aborted && looksLikeAuthFailure(err)) {
+            // A request with a borrowed key: say where that key came from, or the worker keeps failing
+            // for as long as another connection is the main one. Only a rejected key forgets a
+            // remembered one — a network slip must not throw away a key that works.
+            if (conn.keyRemembered) {
+                conn.secretId = '';
+                conn.keyRemembered = false;
+                saveSettings();
+                secretStateCache = { at: 0, state: null, promise: null };
+            }
+            if (!conn.secretId) {
+                // No cause on purpose: the refused-key message is already the first words of this one
+                throw new Error(`${unwrapError(err)} ${tr('errConnNoOwnKey', { name: conn.name })}`);
+            }
+        }
+        throw err;
     }
-
-    if (context.ChatCompletionService && typeof context.ChatCompletionService.sendRequest === 'function') {
-        const res = await context.ChatCompletionService.sendRequest(payload, true, signal);
-        return extractTextFromResponse(res);
+    if (String(text || '').trim()) {
+        rememberSavedConnectionKey(conn, secretId);
     }
-
-    const response = await fetch('/api/backends/chat-completions/generate', {
-        method: 'POST',
-        headers: context.getRequestHeaders(),
-        cache: 'no-cache',
-        body: JSON.stringify(payload),
-        signal,
-    });
-    const json = await response.json();
-    if (!response.ok || json?.error) {
-        throw new Error(json?.error?.message || `HTTP ${response.status}`);
-    }
-    if (typeof context.extractMessageFromData === 'function') {
-        return context.extractMessageFromData(json, 'openai');
-    }
-    return extractTextFromResponse(json);
+    return text;
 }
 
 
@@ -4144,22 +4442,31 @@ async function callWorkerLLM(role, { systemPrompt, userPrompt, signal = null }) 
             if (!service || typeof service.sendRequest !== 'function') {
                 throw new Error('ConnectionManagerRequestService is unavailable in this SillyTavern version');
             }
-            const res = await service.sendRequest(
-                profileId,
-                messages,
-                maxTokens,
-                {
-                    stream: streaming,
-                    signal,
-                    extractData: true,
-                    includePreset: Boolean(workerCfg.includePreset),
-                    includeInstruct: false,
-                },
-                {
-                    temperature,
-                },
-            );
-            const out = await coerceWorkerResponse(res);
+            const requestProfile = async (stream) => {
+                const res = await service.sendRequest(
+                    profileId,
+                    messages,
+                    maxTokens,
+                    {
+                        stream,
+                        signal,
+                        extractData: true,
+                        includePreset: Boolean(workerCfg.includePreset),
+                        includeInstruct: false,
+                    },
+                    {
+                        temperature,
+                    },
+                );
+                return coerceWorkerResponse(res, stream ? onDelta : null);
+            };
+            let out = streaming ? await requestProfile(true) : await requestProfile(false);
+            if (streaming && !String(out || '').trim()) {
+                // Nothing readable arrived through the stream: the same request is repeated as one
+                // blocking answer instead of failing the worker on an empty reply
+                logEvent('worker.stream-empty', { role, mode }, 'warn');
+                out = await requestProfile(false);
+            }
             logEvent('worker.end', { role, mode, ms: Date.now() - logStartedAt, chars: String(out || '').length });
             return out;
         }
@@ -7752,6 +8059,8 @@ async function workshopCreateThreadFromIdea(arg1, arg2) {
             },
             payoffWindow: String(parsed.payoffWindow || 'When all setups are in place').trim(),
             lastShift: surpriseMe ? 'Drafted blind at the Desk' : 'Drafted at the Desk',
+            // Asked for by the user: a rollback of the ledger must not take it away
+            userEditedAt: Date.now(),
         };
 
         state.chronicle.threads.push(newArc);
@@ -8679,7 +8988,7 @@ function renderExtensionsControlCenterHtml() {
                         <div class="afa-psyche-card">
                             <div class="afa-entry-top">
                                 <span class="afa-psyche-tag is-bright">✦ ${escapeHtml(c.name)} ── .✦</span>
-                                <span class="afa-entry-meta">${escapeHtml(c.secretId ? tr('keySavedBadge') : tr('noKeyBadge'))}</span>
+                                <span class="afa-entry-meta">${escapeHtml(c.keyRemembered ? tr('keyRememberedBadge') : c.secretId ? tr('keySavedBadge') : tr('noKeyBadge'))}</span>
                             </div>
                             <div class="afa-sub-line">${escapeHtml(c.source)} · ${escapeHtml(c.model || tr('modelUnset'))}${c.apiUrl ? ` · ${escapeHtml(c.apiUrl)}` : ''}</div>
                             <div class="afa-card-actions">
@@ -12591,6 +12900,8 @@ async function handleWindowClick(e) {
                     opportunityWindow: String(res.opportunityWindow || '').trim(),
                 };
                 existing.payoffWindow = String(res.payoffWindow || '').trim();
+                // Changed by hand: a rollback of the ledger keeps this version
+                existing.userEditedAt = Date.now();
                 if (res.makeBrief && (existing.currentBreadcrumb.clue || existing.phase === 'ready')) {
                     state.activeBrief = {
                         mode: existing.phase === 'ready' ? 'payoff' : 'seed',
@@ -12621,6 +12932,7 @@ async function handleWindowClick(e) {
                     },
                     payoffWindow: String(res.payoffWindow || '').trim(),
                     lastShift: 'Created manually',
+                    userEditedAt: Date.now(),
                 };
                 state.chronicle.threads.push(created);
                 if (res.makeBrief && created.currentBreadcrumb.clue) {
@@ -12643,6 +12955,7 @@ async function handleWindowClick(e) {
             const t = state.chronicle.threads.find((x) => x.id === id);
             if (t) {
                 t.status = t.status === 'paused' ? 'active' : 'paused';
+                t.userEditedAt = Date.now();
                 await saveStoryState(state);
                 refreshPromptInjection();
                 renderDrawer();
@@ -12670,6 +12983,7 @@ async function handleWindowClick(e) {
                     mesId: state.lastProcessedMesId,
                 });
                 t.lastPlantedScene = state.scene.sceneNumber || 1;
+                t.userEditedAt = Date.now();
                 if (t.plantedBreadcrumbs.length >= (t.requiredSeeds || 2)) {
                     t.phase = 'ready';
                 } else if (t.phase === 'dormant') {
@@ -12694,6 +13008,7 @@ async function handleWindowClick(e) {
                 }
                 t.phase = 'ready';
                 t.spoilerHidden = false;
+                t.userEditedAt = Date.now();
                 state.activeBrief = {
                     mode: 'payoff',
                     targetThreadId: t.id,
@@ -12715,6 +13030,7 @@ async function handleWindowClick(e) {
                 t.status = 'resolved';
                 t.phase = 'resolved';
                 t.spoilerHidden = false;
+                t.userEditedAt = Date.now();
                 if (state.activeBrief?.targetThreadId === t.id) {
                     state.activeBrief = { mode: 'breathe', targetThreadId: null, writerInstruction: '', opportunityWindow: '', generatedAtScene: state.scene.sceneNumber || 1 };
                 }
@@ -12730,6 +13046,7 @@ async function handleWindowClick(e) {
             if (t) {
                 t.status = 'active';
                 t.phase = t.plantedBreadcrumbs.length >= (t.requiredSeeds || 2) ? 'ready' : 'pressure';
+                t.userEditedAt = Date.now();
                 await saveStoryState(state);
                 refreshPromptInjection();
                 renderDrawer();
